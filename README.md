@@ -19,20 +19,27 @@ and optional scripts, references and assets.
 
 ## Install
 
-Copy or symlink a skill directory into the agent's skills folder, keeping the directory name:
+Clone the repo, then link its skills into the agent's skills folder:
 
 ```bash
-ln -s "$PWD/skills/writing-mr-descriptions" ~/.claude/skills/writing-mr-descriptions   # Claude Code
+scripts/install.sh                     # Claude Code: ~/.claude/skills
+scripts/install.sh ~/.agents/skills    # any other agent's skills folder
 ```
 
-Some skills call their own scripts by the path `~/.claude/skills/<name>/...`; install them there or adjust the path.
+Each skill becomes a symlink to this clone, so `git pull` updates it; edit skills here, not in the
+skills folder. A skill folder or symlink that already has the same name is moved to
+`<skills-dir>/.trash/<name>-<date>` first, never deleted. An agent asked to install these skills should run
+this script rather than copy files: copies drift from the repo.
+
+Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
+loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
 
 ## Claude Code fields
 
 The spec allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` in the
-frontmatter. The Claude Code fields `argument-hint` (ai-consilium, task-status) and `disable-model-invocation`
-(export-dialogs, code-architect) are kept under `metadata`, where Claude Code does not read them. To get that behaviour back
-in Claude Code, move them to the top level of the frontmatter in the installed copy.
+frontmatter. Four skills also set Claude Code fields at the top level, as Anthropic's own skills do:
+`argument-hint` (ai-consilium, task-status) and `disable-model-invocation` (export-dialogs, code-architect).
+The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
 
@@ -59,9 +66,8 @@ appears in them.
    - internal structure: module layout, file lists, shared variables, initiative names;
    - "real example" stories and lines such as "from the repo this was written in".
 5. **Check:** `scripts/check-anon.sh`, then the validator above.
-6. **List it** in the table above and replace the installed copy with a symlink to this repo:
-   `rm -r ~/.claude/skills/<name> && ln -s "$PWD/skills/<name>" ~/.claude/skills/<name>`.
-   From then on, edit only here. `skill-creator` run against the symlink writes its workspace under
+6. **List it** in the table above and run `scripts/install.sh`: the draft moves to `.trash` and a symlink to
+   this repo takes its place. From then on, edit only here. `skill-creator` run against the symlink writes its workspace under
    `skills/`; `.gitignore` excludes it.
 
 ### check-anon.sh

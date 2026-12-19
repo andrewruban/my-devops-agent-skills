@@ -1,8 +1,7 @@
 ---
 name: ai-consilium
 description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-consilium. Not for deciding on your own that something needs an outside review.
-metadata:
-  argument-hint: "[plan|diff|mr <id>|questions|tests|status|answer] [codex|agy|both] [cmd] [path or topic]"
+argument-hint: "[plan|diff|mr <id>|questions|tests|status|answer] [codex|agy|both] [cmd] [path or topic]"
 ---
 
 # ai-consilium
@@ -79,7 +78,7 @@ If the task keeps a review log (`REVIEW-LOG-*.md`), write the entry there per th
 ## Run
 
 Shell variables do not persist between Bash calls: each block below sets its own. Fill `<scratchpad>`, `<topic>`,
-`<N>` and the directories before running. `AGY_MODEL` is the one place the Antigravity model is set
+`<N>`, `<skill base directory>` (given when this skill loads) and the directories before running. `AGY_MODEL` is the one place the Antigravity model is set
 (Gemini 4 Neon needs `GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway; check `agy models`).
 
 **Directories given to participants** (`-C`, `--add-dir`): only the repos the review needs. Never a directory that
@@ -90,7 +89,7 @@ secret-shaped untracked file. The secret rule in request §1 is an instruction, 
 Codex (codex-cli 0.172+):
 
 ```bash
-S=<scratchpad>/consilium; K=$HOME/.claude/skills/ai-consilium; R=<topic>-r<N>
+S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>
 command rm -f "${S:?}/${R:?}.codex.json" "${S:?}/${R:?}.codex.exit"
 timeout --kill-after=30s 25m codex exec -s read-only -c approval_policy=never --skip-git-repo-check \
   -C <repo root> [--add-dir <other repo> ...] \
@@ -102,7 +101,7 @@ Antigravity (agy 1.5.29). The prompt is one line pointing at the request file, s
 limit; agy gets `$S/in`, not `$S`:
 
 ```bash
-S=<scratchpad>/consilium; K=$HOME/.claude/skills/ai-consilium; R=<topic>-r<N>; AGY_MODEL=gemini-4-hydrogen-high
+S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>; AGY_MODEL=gemini-4-hydrogen-high
 command rm -f "${S:?}/${R:?}.agy-raw.json" "${S:?}/${R:?}.agy.json" "${S:?}/${R:?}.agy.exit"
 cd <repo root> || { echo cd-failed > "$S/$R.agy.exit"; echo "exit=cd-failed"; exit 1; }
 timeout --kill-after=30s 25m agy -p "Read $S/in/$R-request.md and follow it exactly." \

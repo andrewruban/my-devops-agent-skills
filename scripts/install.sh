@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Links every skill of this repo into an agent's skills folder, so `git pull` updates them in place.
+#
+# Usage: scripts/install.sh [skills-dir]      default: ~/.claude/skills
+#
+# A symlink that already points here is left alone. Anything else with the same name (an old copy,
+# a symlink elsewhere) moves to <skills-dir>/.trash/<name>-<YYYY-MM-DD> first; nothing is deleted.
+# Exit 0 when every link resolves to a SKILL.md, 1 otherwise, 2 on a setup error.
+set -u
+repo=$(cd "$(dirname "$0")/.." && pwd -P) || exit 2
+dest=${1:-$HOME/.claude/skills}
+day=$(date +%F)
+mkdir -p "$dest" || exit 2
+fail=0
+
+for src in "$repo"/skills/*/; do
+  src=${src%/}
+  name=$(basename "$src")
+  link="$dest/$name"
+  case $name in *-workspace) continue ;; esac
+  [ -f "$src/SKILL.md" ] || continue
+
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$src" ]; then
+    echo "ok      $name"
+    continue
+  fi
+  if [ -e "$link" ] || [ -L "$link" ]; then
+    mkdir -p "$dest/.trash" || exit 2
+    bak="$dest/.trash/$name-$day"
+    n=2
+    while [ -e "$bak" ] || [ -L "$bak" ]; do bak="$dest/.trash/$name-$day-$n"; n=$((n + 1)); done
+    if ! mv "$link" "$bak"; then
+      echo "FAIL    $name: cannot move the existing one to $bak" >&2
+      fail=1
+      continue
+    fi
+    echo "moved   $name -> $bak"
+  fi
+  ln -s "$src" "$link" && echo "linked  $name"
+  [ -f "$link/SKILL.md" ] || { echo "FAIL    $name: $link does not resolve" >&2; fail=1; }
+done
+exit $fail

@@ -12,8 +12,8 @@ description: >-
   middleware, write task, specifications, create project, build app, new project,
   ТЗ для AI, задача для разработки, спроектируй, напиши промт, сформулируй задачу,
   фича, страница, схема БД, створи проект, новий проект.
+disable-model-invocation: true
 metadata:
-  disable-model-invocation: "true"
   version: "0.2.0"
 ---
 

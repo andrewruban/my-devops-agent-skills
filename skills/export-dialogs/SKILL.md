@@ -1,8 +1,7 @@
 ---
 name: export-dialogs
 description: Export Claude Code and Codex CLI dialog sessions to structured markdown files, then generate an analysis report. Triggers on /export-dialogs.
-metadata:
-  disable-model-invocation: "true"
+disable-model-invocation: true
 ---
 
 # Export & Analyze AI Dialogs
@@ -11,14 +10,16 @@ Export all Claude Code and Codex CLI sessions to `~/Documents/ai-dialogs/` as st
 
 ## When invoked via /export-dialogs
 
+`<skill base directory>` below is the path given when this skill loads.
+
 Run both steps in sequence:
 
 ```bash
 # Step 1: Export sessions
-python3 ~/.claude/skills/export-dialogs/assets/export_dialogs.py
+python3 <skill base directory>/assets/export_dialogs.py
 
 # Step 2: Generate analysis report
-python3 ~/.claude/skills/export-dialogs/assets/analyze_dialogs.py
+python3 <skill base directory>/assets/analyze_dialogs.py
 ```
 
 Report both summary lines to the user, plus the report path.
@@ -26,7 +27,7 @@ Report both summary lines to the user, plus the report path.
 ## Export options
 
 ```bash
-python3 ~/.claude/skills/export-dialogs/assets/export_dialogs.py [OPTIONS]
+python3 <skill base directory>/assets/export_dialogs.py [OPTIONS]
 ```
 
 - `--source claude|codex|all` — which source to export (default: all)
@@ -37,7 +38,7 @@ python3 ~/.claude/skills/export-dialogs/assets/export_dialogs.py [OPTIONS]
 ## Analysis options
 
 ```bash
-python3 ~/.claude/skills/export-dialogs/assets/analyze_dialogs.py [OPTIONS]
+python3 <skill base directory>/assets/analyze_dialogs.py [OPTIONS]
 ```
 
 - `--source claude|codex|all` — which source to analyze (default: all)

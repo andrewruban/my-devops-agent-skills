@@ -10,7 +10,7 @@ fact against the live page, and the user has the path to the report. Nothing is 
 report stays on disk unless the user asks to share it.
 
 `<ROOT>` is the research folder, `~/research/<YYYYMMDD>-<slug>` unless the user names another.
-`K=~/.claude/skills/evidence-research`.
+`K` is this skill's base directory, given when the skill loads.
 
 ## Pipeline
 
@@ -63,7 +63,7 @@ A younger model of the same family adds nothing.
 `run_in_background: true` and wait for the notification:
 
 ```bash
-R=<ROOT>; K=~/.claude/skills/evidence-research
+R=<ROOT>; K=<skill base directory>
 sed "s#<ROOT>#$R#g" "$K/references/checker-prompt.md" > "$R/checker-request.md"
 timeout --kill-after=30s 25m codex --search exec -s read-only --skip-git-repo-check -C "$R" \
   --output-schema "$K/references/verdicts-schema.json" -o "$R/verdicts.json" \

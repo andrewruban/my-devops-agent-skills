@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Read-only: local git evidence for one Jira key in every repo under a root.
-# Usage: bash git-evidence.sh <KEY> [root, default ~/work] [since, default 180.days]
+# Usage: bash git-evidence.sh <KEY> [root, default $TASK_STATUS_ROOT, else ~/work] [since, default 180.days]
 # Prints, per repo that mentions the key: origin, hours since the last fetch, commits on the
 # default branch (merge commits excluded), reverts on the default branch, and each matching branch as
 # merged, merged then reverted, or not merged.
@@ -8,7 +8,7 @@
 # which also covers squashed and rebased MRs. Never fetches: results are as fresh as the last fetch.
 set -u
 key=${1:?usage: git-evidence.sh <KEY> [root] [since]}
-root=${2:-$HOME/work}
+root=${2:-${TASK_STATUS_ROOT:-$HOME/work}}
 since=${3:-180.days}
 now=$(date +%s)
 
