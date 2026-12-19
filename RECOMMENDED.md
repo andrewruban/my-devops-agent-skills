@@ -1,0 +1,24 @@
+# Recommended skills
+
+Skills from other sources that work well next to the ones in this repo. Each one is here because it is in
+regular use, not because it looked useful.
+
+All four come from Anthropic's official Claude Code marketplace. In Claude Code:
+
+```text
+/plugin marketplace add anthropics/claude-plugins-official   # once, if the marketplace is not listed yet
+/plugin install <plugin>@claude-plugins-official
+```
+
+| Plugin | Skills worth knowing | Use it for |
+|---|---|---|
+| `superpowers` | `brainstorming`, `writing-plans`, `executing-plans`, `systematic-debugging`, `writing-skills` | the process around a change: shape it, plan it, carry the plan out, debug from evidence |
+| `skill-creator` | `skill-creator` | drafting and evaluating a new skill before it comes into this repo (see [AGENTS.md](AGENTS.md), "Add a skill") |
+| `mattpocock-skills` | `writing-for-agents` | writing a `SKILL.md`, `AGENTS.md` or `CLAUDE.md` that an agent follows the same way every run |
+| `claude-code-setup` | `claude-automation-recommender` | finding which hooks, subagents, skills or MCP servers a repository would benefit from |
+
+## Needed by skills in this repo
+
+- `research-economy` routes overview work to a subagent named `research-free`: a cheap, read-only research
+  agent with web search and fetch. This repo does not ship it; define one under that name in your agent
+  runtime, or edit the skill to name the subagent you have.

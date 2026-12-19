@@ -1,0 +1,56 @@
+# AGENTS.md
+
+Agent skills in the Agent Skills format: `skills/<name>/SKILL.md` plus optional `scripts/`, `references/`,
+`assets/` and `evals/`. An agent comes here to **install** the skills or to **add** one. Repo prose is English.
+
+## Install
+
+1. Pick the skills folder your runtime loads skills from: `~/.claude/skills` for Claude Code. For any other
+   runtime, use the folder its documentation names; ask the user when you cannot find one.
+2. From the repo root, run `scripts/install.sh <skills-folder>`. It links each skill folder into the skills
+   folder and moves anything already there under the same name to `<skills-folder>/.trash/<name>-<date>`.
+   Done when it exits 0 and every line reads `ok`, `linked` or `moved`.
+3. Tell the user which folders moved to `.trash`, and which of these local settings the skills they plan to
+   use still need:
+   - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (task-status);
+   - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.
+
+Installed skills are symlinks into this clone: `git pull` updates them, and every edit happens here.
+
+### Running these skills outside Claude Code
+
+- A skill calls its scripts by `<skill base directory>`: the folder that holds its `SKILL.md`, after resolving
+  the symlink.
+- `disable-model-invocation: true` (code-architect, export-dialogs): run the skill only when the user names it.
+  `argument-hint` lists the arguments the skill expects.
+- What each skill needs besides a shell; check it is available before you start:
+
+| Skill | Needs |
+|---|---|
+| ai-consilium | `codex` and/or `agy` CLI, GNU `timeout`, `python3`; `glab` for the MR case |
+| evidence-research | web access, `python3`, `codex` CLI as the checker (else a second, independent model) |
+| export-dialogs | `python3`; reads Claude Code and Codex session files under the home folder |
+| task-status | Jira and GitLab MCP tools, `git`, `TASK_STATUS_ROOT` |
+| writing-mr-descriptions | `gh` or `glab` to send the description (optional) |
+| code-architect, jira-ticket-writer, research-economy | nothing |
+
+## Add a skill
+
+Every skill here is for general use, free of any employer, client, colleague, internal host, repo or ticket.
+
+1. **Origin.** State who wrote the skill and what it is for. A skill whose value is an employer's specifics,
+   or one written by someone else without a licence that allows redistribution, stays out: tell the user and
+   stop. Done when you can name the author and the skill holds general know-how only.
+2. **Copy** `SKILL.md`, `scripts/`, `references/`, `assets/` and `evals/` into `skills/<name>/`, where `<name>`
+   is kebab-case and equals the `name` field. The draft's `<name>-workspace/` stays behind.
+3. **De-identify.** Examples and evals use an invented domain and placeholders such as `PROJ-1234`, `!123`,
+   `example.com`, `service-a`; module layouts, file lists, initiative names and "real example" stories become
+   generic. Done when every example, eval and story reads as invented.
+4. **Paths.** Scripts are called relative to `<skill base directory>`. Done when
+   `grep -rn '\.claude/skills/' skills/<name>` prints nothing.
+5. **Check.** `scripts/check-anon.sh` exits 0 (exit 2 means the private denylist is missing: ask the user for
+   it). `uvx --from skills-ref agentskills validate skills/<name>` reports nothing beyond `argument-hint` and
+   `disable-model-invocation`, which Claude Code reads at the top level of the frontmatter.
+6. **List and install.** Add a row to the Skills table in `README.md`, then run `scripts/install.sh`.
+7. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
+   personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` again.

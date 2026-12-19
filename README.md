@@ -17,9 +17,11 @@ and optional scripts, references and assets.
 | [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 | [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
 
+Skills from other sources that work well alongside these: [RECOMMENDED.md](RECOMMENDED.md).
+
 ## Install
 
-Clone the repo, then link its skills into the agent's skills folder:
+Agents installing or adding skills follow [AGENTS.md](AGENTS.md). Clone the repo, then link its skills into the agent's skills folder:
 
 ```bash
 scripts/install.sh                     # Claude Code: ~/.claude/skills
