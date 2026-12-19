@@ -1,12 +1,14 @@
 # AGENTS.md
 
 Agent skills in the Agent Skills format: `skills/<name>/SKILL.md` plus optional `scripts/`, `references/`,
-`assets/` and `evals/`. An agent comes here to **install** the skills or to **add** one. Repo prose is English.
+`assets/` and `evals/`, for Claude Code and Codex. An agent comes here to **install** the skills, **develop** one
+from a spec, or **add** one drafted elsewhere. Repo prose is English.
 
 ## Install
 
-1. Pick the skills folder your runtime loads skills from: `~/.claude/skills` for Claude Code. For any other
-   runtime, use the folder its documentation names; ask the user when you cannot find one.
+1. Pick the skills folder your runtime loads skills from: `~/.claude/skills` for Claude Code, `~/.agents/skills`
+   for Codex. For any other runtime, use the folder its documentation names; ask the user when you cannot find
+   one. A user of both clients runs step 2 once per folder.
 2. From the repo root, run `scripts/install.sh <skills-folder>`. It links each skill folder into the skills
    folder and moves anything already there under the same name to `<skills-folder>/.trash/<name>-<date>`.
    Done when it exits 0 and every line reads `ok`, `linked` or `moved`.
@@ -34,6 +36,23 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | writing-mr-descriptions | `gh` or `glab` to send the description (optional); `humanizer` skill (optional) |
 | jira-ticket-writer | `humanizer` skill (optional) |
 | code-architect, research-economy | nothing |
+
+## Develop a skill
+
+Behaviour comes first, the skill second. Each step ends on its criterion.
+
+1. **Spec.** Write or update `specs/<name>.md`: input, output, scope, acceptance criteria. Done when every
+   criterion names the fixtures that check it.
+2. **Fixtures.** Write the inputs under `skills/<name>/evals/fixtures/` and the expectations in
+   `skills/<name>/evals/evals.json`, before the skill body. Fixtures are invented, as in "Add a skill", step 3.
+3. **Skill.** Write `skills/<name>/SKILL.md` and its files against the spec. Done when steps 4 and 5 of
+   "Add a skill" pass.
+4. **Run.** Run each fixture in every client the spec names, from a scratch directory that holds only that
+   fixture's input files. Done when every fixture has a recorded result per client.
+5. **Report** each check with client, version and result, and each check not run with the reason. A check
+   counts as run only when its output is in front of you; the rest are "not run".
+
+Then continue with "Add a skill" from step 6.
 
 ## Add a skill
 

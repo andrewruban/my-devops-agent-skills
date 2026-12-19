@@ -1,8 +1,11 @@
 # my-devops-agent-skills
 
-The agent skills I use most, in the [Agent Skills](https://agentskills.io/specification) format:
-one directory per skill under `skills/`, each with a `SKILL.md` (YAML frontmatter + Markdown instructions)
-and optional scripts, references and assets.
+Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use the
+[Agent Skills](https://agentskills.io/specification) format: one directory per skill under `skills/`, each
+with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
+
+The next skill reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
+behaviour is in [specs/terraform-review.md](specs/terraform-review.md); the skill itself comes in Phase 2.
 
 ## Skills
 
@@ -25,7 +28,7 @@ Agents installing or adding skills follow [AGENTS.md](AGENTS.md). Clone the repo
 
 ```bash
 scripts/install.sh                     # Claude Code: ~/.claude/skills
-scripts/install.sh ~/.agents/skills    # any other agent's skills folder
+scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.agents/skills
 ```
 
 Each skill becomes a symlink to this clone, so `git pull` updates it; edit skills here, not in the
@@ -35,6 +38,35 @@ this script rather than copy files: copies drift from the repo.
 
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
 loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `skills/<name>/` | the canonical skill, the only copy; clients load it through symlinks |
+| `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format |
+| `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
+| `specs/<name>.md` | expected behaviour of a skill, written before the skill |
+| `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
+
+### One skill, two clients
+
+Claude Code and Codex look for skills in different folders, and both follow a symlinked skill folder to its
+target:
+
+| Client | User-level skills folder | Project instructions |
+|---|---|---|
+| Claude Code | `~/.claude/skills/<name>/` ([docs](https://code.claude.com/docs/en/skills)) | `CLAUDE.md`, here a one-line `@AGENTS.md` import ([docs](https://code.claude.com/docs/en/memory)) |
+| Codex | `~/.agents/skills/<name>/` ([docs](https://developers.openai.com/codex/skills)) | `AGENTS.md` |
+
+`scripts/install.sh` links `skills/<name>/` into each folder, so both clients load the same files and a
+`git pull` updates both. The rules live only in `AGENTS.md`: Codex reads it directly, and `CLAUDE.md` imports
+it, because Claude Code skips `AGENTS.md` once a `CLAUDE.md` exists.
+
+## Developing a skill
+
+Write the spec in `specs/<name>.md` first, then the fixtures and evals, then the skill. Run the evals in both
+clients and record which checks ran. The steps are in [AGENTS.md](AGENTS.md), "Develop a skill".
 
 ## Claude Code fields
 
