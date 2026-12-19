@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks a commit when the working tree contains a denylisted term (see scripts/check-anon.sh).
+exec "$(git rev-parse --show-toplevel)/scripts/check-anon.sh"

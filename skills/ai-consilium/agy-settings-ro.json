@@ -1,0 +1,1 @@
+{"permissions":{"allow":["command(cat)","command(ls)","command(head)","command(tail)","command(grep)","command(wc)"]}}

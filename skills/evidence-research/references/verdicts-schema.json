@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdicts"],
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "verdict", "url", "quote", "note"],
+        "properties": {
+          "id": { "type": "string" },
+          "verdict": { "type": "string", "enum": ["SUPPORTED", "NOT_SUPPORTED", "CONTRADICTED"] },
+          "url": { "type": "string" },
+          "quote": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

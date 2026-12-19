@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "summary", "findings", "answers", "missing", "not_verified"],
+  "properties": {
+    "verdict": { "type": "string", "enum": ["GO", "GO_WITH_CHANGES", "NO_GO"] },
+    "summary": { "type": "string" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "location", "claim", "evidence", "fix"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "type": "string", "enum": ["Blocker", "High", "Medium", "Low", "Nit"] },
+          "location": { "type": "string" },
+          "claim": { "type": "string" },
+          "evidence": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "choice", "reason"],
+        "properties": {
+          "question": { "type": "integer" },
+          "choice": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "missing": { "type": "array", "items": { "type": "string" } },
+    "not_verified": { "type": "array", "items": { "type": "string" } }
+  }
+}
