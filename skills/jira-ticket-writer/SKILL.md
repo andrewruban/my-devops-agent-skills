@@ -74,6 +74,8 @@ Write for a reader who understands distributed systems but doesn't know this spe
 
 If input contains a stack trace, pull out which service failed, which operation, and what the error was — then discard the rest.
 
+**Last pass:** when the `humanizer` skill is installed, run the draft through it in Embedded mode before output. The 4-section format above wins: section headers, their order and every specific (names, numbers, error codes) stay; humanizer rewrites sentences only.
+
 ## Examples
 
 ### Example 1 — Bug/Incident

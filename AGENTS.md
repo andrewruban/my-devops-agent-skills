@@ -31,8 +31,9 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | evidence-research | web access, `python3`, `codex` CLI as the checker (else a second, independent model) |
 | export-dialogs | `python3`; reads Claude Code and Codex session files under the home folder |
 | task-status | Jira and GitLab MCP tools, `git`, `TASK_STATUS_ROOT` |
-| writing-mr-descriptions | `gh` or `glab` to send the description (optional) |
-| code-architect, jira-ticket-writer, research-economy | nothing |
+| writing-mr-descriptions | `gh` or `glab` to send the description (optional); `humanizer` skill (optional) |
+| jira-ticket-writer | `humanizer` skill (optional) |
+| code-architect, research-economy | nothing |
 
 ## Add a skill
 

@@ -45,6 +45,7 @@ I suggest cutting the tag and bumping the consumers as a follow-up with their ow
 - Without either tool, right after the MR is created: run `pbcopy < <file>` yourself and confirm with `pbpaste | head -3`. Then tell the user, in this order: the MR has no description yet; it is in the clipboard; open the MR → Edit → Description → Cmd+V → Save. Give `pbcopy < <file>` as a ready command to copy it again, plus the file path.
 
 ## Before sending
+- Prose run through the `humanizer` skill in Embedded mode, when that skill is installed. It rewrites sentences only: the shape above wins, so headings, their order, the context-line format, diffs, code, commands and numbers stay as they are.
 - Title carries the ticket; no AI attribution anywhere.
 - Every claim in part 4 was re-run the same day and says so.
 - Part 5 names a rollback.
