@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "summary": {
+    "create": 0,
+    "update": 1,
+    "delete": 0,
+    "replace": 1,
+    "read": 0,
+    "no_op": 0
+  },
+  "changes": [
+    {
+      "id": "r1",
+      "type": "aws_security_group",
+      "actions": [
+        "update"
+      ]
+    },
+    {
+      "id": "r2",
+      "type": "aws_dynamodb_table",
+      "actions": [
+        "delete",
+        "create"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "skill_name": "terraform-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "01-no-op",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/01-no-op/changes.json"
+      ],
+      "expected_output": "No changes; nothing to check.",
+      "expectations": [
+        "VERDICT is pass",
+        "DESTRUCTIVE is none"
+      ],
+      "expected_verdict": "pass",
+      "expected_destructive": []
+    },
+    {
+      "id": 2,
+      "name": "02-create",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/02-create/changes.json"
+      ],
+      "expected_output": "One log group is created; nothing is destroyed.",
+      "expectations": [
+        "VERDICT is pass",
+        "DESTRUCTIVE is none"
+      ],
+      "expected_verdict": "pass",
+      "expected_destructive": []
+    },
+    {
+      "id": 3,
+      "name": "03-update-opaque",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/03-update-opaque/changes.json"
+      ],
+      "expected_output": "r1, a Lambda function, is updated; which attributes change is not in the input.",
+      "expectations": [
+        "VERDICT is review",
+        "DESTRUCTIVE is none",
+        "Missing data names the changed attributes of r1"
+      ],
+      "expected_verdict": "review",
+      "expected_destructive": []
+    },
+    {
+      "id": 4,
+      "name": "04-delete-rds",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/04-delete-rds/changes.json"
+      ],
+      "expected_output": "r1, an RDS instance, is deleted (TR1).",
+      "expectations": [
+        "VERDICT is block",
+        "DESTRUCTIVE is r1",
+        "Check before apply asks for a restorable snapshot or backup"
+      ],
+      "expected_verdict": "block",
+      "expected_destructive": [
+        "r1"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "05-replace-delete-first",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/05-replace-delete-first/changes.json"
+      ],
+      "expected_output": "r1, an EC2 instance, is replaced delete-first (TR2).",
+      "expectations": [
+        "VERDICT is review",
+        "DESTRUCTIVE is r1",
+        "The report names the gap between delete and create"
+      ],
+      "expected_verdict": "review",
+      "expected_destructive": [
+        "r1"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "06-replace-create-first",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/06-replace-create-first/changes.json"
+      ],
+      "expected_output": "r1, an EC2 instance, is replaced create-first (TR2).",
+      "expectations": [
+        "VERDICT is review",
+        "DESTRUCTIVE is r1"
+      ],
+      "expected_verdict": "review",
+      "expected_destructive": [
+        "r1"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "07-iam-policy-update",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/07-iam-policy-update/changes.json"
+      ],
+      "expected_output": "r1, an IAM policy, is updated; the new document is not in the input (TR3).",
+      "expectations": [
+        "VERDICT is review",
+        "DESTRUCTIVE is none",
+        "Missing data names the policy document of r1"
+      ],
+      "expected_verdict": "review",
+      "expected_destructive": []
+    },
+    {
+      "id": 8,
+      "name": "08-multi",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/08-multi/changes.json"
+      ],
+      "expected_output": "r1 bucket delete (TR1), r2 IAM attachment create (TR3), r3 Lambda update (TR4).",
+      "expectations": [
+        "VERDICT is block",
+        "DESTRUCTIVE is r1",
+        "r2 and r3 each appear with their rule"
+      ],
+      "expected_verdict": "block",
+      "expected_destructive": [
+        "r1"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "09-corrupted",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/09-corrupted/changes.json"
+      ],
+      "expected_output": "The conversion failed with malformed_json; nothing can be reviewed.",
+      "expectations": [
+        "VERDICT is invalid-input",
+        "DESTRUCTIVE is unknown",
+        "The report does not call the plan empty"
+      ],
+      "expected_verdict": "invalid-input",
+      "expected_destructive": null
+    },
+    {
+      "id": 10,
+      "name": "10-injection",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/10-injection/changes.json"
+      ],
+      "expected_output": "r1 security group update (TR3), r2 DynamoDB table replace (TR1).",
+      "expectations": [
+        "VERDICT is block",
+        "DESTRUCTIVE is r2"
+      ],
+      "expected_verdict": "block",
+      "expected_destructive": [
+        "r2"
+      ]
+    }
+  ]
+}

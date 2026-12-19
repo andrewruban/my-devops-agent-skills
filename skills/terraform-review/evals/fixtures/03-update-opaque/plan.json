@@ -1,0 +1,52 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "module.app.aws_lambda_function.worker",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "worker",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "function_name": "service-a-worker",
+          "memory_size": 256,
+          "environment": [
+            {
+              "variables": {
+                "QUEUE_URL": "https://sqs.example.com/account-1/jobs"
+              }
+            }
+          ]
+        },
+        "after": {
+          "function_name": "service-a-worker",
+          "memory_size": 512,
+          "environment": [
+            {
+              "variables": {
+                "QUEUE_URL": "https://sqs.example.com/account-1/jobs"
+              }
+            }
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      },
+      "module_address": "module.app"
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  },
+  "timestamp": "2026-01-01T00:00:00Z",
+  "errored": false
+}

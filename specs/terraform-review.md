@@ -1,167 +1,157 @@
 # terraform-review: expected behaviour
 
-Status: draft for Phase 2. The skill does not exist yet; this file defines what it has to do.
-
-The skill reviews one Terraform plan from a Terragrunt and Atlantis workflow and returns a risk verdict
-with evidence. It sees a compact, de-identified list of changes, never the plan itself. The review is
-advisory: a person decides whether to apply.
+The skill reviews one Terraform plan from a Terragrunt and Atlantis workflow before apply, for the engineer
+who decides whether to apply. It reads a de-identified list of resource changes, never the plan itself, and
+answers four questions: what changes, which resource, which risks the input confirms, and what to check
+before apply. When the input cannot show whether a change is safe, it names the data it would need. The
+review is advisory: a person decides whether to apply.
 
 ## Where the input comes from
 
 ```text
-Atlantis project ── terragrunt plan ── plan file ── terraform show -json ── extractor ── changes.json ── agent
-                    └──────────── trusted side: plan, state, tfvars, credentials ────────┘   └── agent's run directory ──┘
+Atlantis project ── terragrunt plan ── planfile ── terragrunt show -json ── plan_to_changes.py ── changes.json ── agent
+                    └──────────── trusted side: plan, state, tfvars, credentials, ids.json ────────┘   └── run directory ──┘
 ```
 
-The extractor runs on the trusted side. It reads the plan JSON, keeps the allowed fields listed below,
-swaps identifiers for placeholders, and writes `changes.json` into a directory that holds nothing else.
-The agent is started in that directory. Plan files, plan JSON, state, `.tfvars`, `.terraform/`, Atlantis
-working directories and credentials stay outside it.
-
-The extractor is a later phase. Phase 2 builds the skill against hand-written fixtures in this format.
+`skills/terraform-review/scripts/plan_to_changes.py` runs on the trusted side. It reads the plan JSON,
+keeps the allowed fields below, and writes `changes.json`. With `--map ids.json` it also writes the table
+from each opaque id back to its resource address, for the engineer; that file stays on the trusted side.
+The agent is started in a directory that holds `changes.json` and nothing from the trusted side: no plan
+files, plan JSON, state, `.tfvars`, `.terraform/`, Atlantis working directories, credentials or `ids.json`.
 
 ## Input: `changes.json`
 
 ```json
 {
   "schema_version": "1",
-  "project": "env-a/region-1/service-a",
-  "summary": { "create": 0, "update": 0, "delete": 0, "replace": 1, "no_op": 0 },
+  "summary": { "create": 1, "update": 1, "delete": 1, "replace": 0, "read": 1, "no_op": 1 },
   "changes": [
-    {
-      "address": "module.db.aws_db_instance.main",
-      "type": "aws_db_instance",
-      "provider": "aws",
-      "actions": ["delete", "create"],
-      "replace_paths": [["engine_version"]],
-      "attributes": [
-        { "path": "engine_version", "before": "(redacted)", "after": "(redacted)" },
-        { "path": "deletion_protection", "before": true, "after": false }
-      ],
-      "sensitive_changed": ["password"]
-    }
-  ],
-  "drift": [
-    { "address": "aws_security_group.app", "type": "aws_security_group", "attributes": ["ingress"] }
+    { "id": "r1", "type": "aws_s3_bucket", "actions": ["delete"] },
+    { "id": "r2", "type": "aws_iam_role_policy_attachment", "actions": ["create"] },
+    { "id": "r3", "type": "aws_lambda_function", "actions": ["update"] }
   ]
 }
 ```
 
-### Allowed fields
-
-These fields are the whole schema. Any other key, at any level, makes the input invalid.
-
 | Field | Meaning |
 |---|---|
 | `schema_version` | `"1"` |
-| `project` | Atlantis project path, with placeholders for every segment |
-| `summary` | count of changes per action: `create`, `update`, `delete`, `replace`, `no_op` |
-| `changes[]` | one entry per resource change whose actions are not `["no-op"]` |
-| `changes[].address` | resource address; module, resource and index names replaced by placeholders where they identify anything real |
-| `changes[].type`, `.provider` | resource type and provider short name, kept as is |
+| `summary` | managed resource changes per kind: `create`, `update`, `delete`, `replace`, `no_op`; `read` counts data sources read during the plan |
+| `changes[]` | one entry per managed resource whose actions are not `["no-op"]`, in plan order |
+| `changes[].id` | `r1`, `r2`, ...: opaque, stable within one file, mapped back only through `ids.json` |
+| `changes[].type` | resource type, such as `aws_db_instance` |
 | `changes[].actions` | Terraform's `change.actions`: `["create"]`, `["update"]`, `["delete"]`, `["delete","create"]` or `["create","delete"]` |
-| `changes[].replace_paths` | Terraform's `replace_paths`, only for replacements |
-| `changes[].attributes[]` | changed attributes: `path` plus `before` and `after` values |
-| `changes[].sensitive_changed` | paths of changed attributes Terraform marks sensitive; names only, no values |
-| `drift[]` | resources changed outside Terraform since the last apply: `address`, `type`, changed attribute paths |
 
-### Values
+A conversion that fails produces `{"schema_version": "1", "error": "<code>"}` instead, so a failure never
+reads as an empty plan. The codes are `unreadable_input`, `malformed_json`, `not_an_object`,
+`unsupported_format_version`, `not_a_plan`, `plan_errored`, `bad_resource_changes`, `bad_resource_change`,
+`unsupported_mode`, `bad_type`, `bad_actions`, `unsupported_actions` and `internal_error`.
 
-A `before` or `after` value is one of:
+The converter drops everything else: addresses, module paths, `count` and `for_each` keys, resource
+names, `before` and `after` values, `after_unknown`, sensitivity markers, `replace_paths`,
+`action_reason`, output changes, resource drift, provider names, configuration and variables. Actions it
+does not know, such as `forget`, fail the conversion.
 
-- a literal, only for booleans, numbers, CIDR blocks, port numbers, protocols, and strings from the
-  extractor's allowlist of enumerations (such as a versioning status or an IAM `Effect`);
-- `null`: the attribute is absent on that side;
-- `"(redacted)"`: a value exists and the extractor hid it;
-- `"(known after apply)"`: Terraform does not know it yet.
+The input is invalid when it has a key not listed here, a `schema_version` other than `"1"`, an `id`
+not of the form `r<number>`, a `type` outside `[a-z][a-z0-9_]*`, an action list not in the table, or a
+`summary` count for `create`, `update`, `delete` or `replace` that differs from the entries in `changes`.
 
-Names, account IDs, ARNs, hostnames, emails and free text never reach the input as literals. A
-placeholder (`service-a`, `account-1`, `example.com`) stands in when an identity matters for the review,
-and stays stable within one file. JSON-encoded attributes such as IAM policy documents arrive expanded
-into paths, for example `policy.Statement[0].Action`.
+## What this input cannot show
 
-`summary` must match the counts in `changes`; a mismatch makes the input invalid.
+The review must not claim any of these, because the fields that would show them are dropped:
+
+- which attributes an update or replacement touches, so whether an update is harmless;
+- whether access widens: CIDR ranges, ports, IAM actions, resources and principals;
+- whether a destroy loses data: backups, final snapshots, deletion protection, `prevent_destroy`;
+- why Terraform replaces a resource, and whether the replacement could be avoided;
+- the environment, account, region or module (production or not);
+- whether a delete and a create of the same type are one resource renamed without a `moved` block;
+- output values, drift since the last apply, data-source results, and secrets;
+- dependants affected by a change, cost, and downtime beyond what the action order implies.
+
+When a rule needs one of these, the report names it under "Missing data".
 
 ## Output
 
 A Markdown report with these sections, in this order:
 
-1. `## Verdict`: one line, the verdict and the reason for it.
-2. `## Findings`: a table with severity, rule, address, evidence and what to check before apply.
-   Evidence quotes the attribute path and its `before` → `after` values exactly as they appear in the input.
-3. `## Summary`: change counts per action, taken from `summary`.
-4. `## Not assessed`: every place where a rule needed a value the input hides (`"(redacted)"`,
-   `"(known after apply)"`, `sensitive_changed`), so a person can check it on the trusted side.
-5. Last line: `VERDICT: block`, `VERDICT: review`, `VERDICT: pass` or `VERDICT: invalid-input`.
+1. `## Verdict`: the verdict and one sentence on why.
+2. `## Changes`: one row per entry in `changes`, with columns ID, Type, Action, Destructive (yes or no),
+   Risk the input confirms (rule IDs, or "none") and Check before apply.
+3. `## Missing data`: for each change a rule could not settle, the field that would settle it.
+4. `## Summary`: the counts from `summary`.
+5. Two closing lines:
+   `DESTRUCTIVE: <ids of deleted or replaced resources, comma-separated | none | unknown>` and
+   `VERDICT: block | review | pass | invalid-input`.
 
-The verdict follows from the findings: any `block` finding gives `block`; otherwise any `warn` gives
-`review`; otherwise `pass`. An empty plan is `pass` with an empty findings table.
+For invalid input the report has only `## Verdict`, naming the problem (the error code, or which check
+failed) without quoting input values, then `DESTRUCTIVE: unknown` and `VERDICT: invalid-input`.
+
+The verdict is `block` when any change matches TR1, `review` when any change matches TR2, TR3 or TR4,
+and `pass` otherwise. A plan with no changes is `pass`.
 
 ### Rules
 
 | Rule | Fires when | Severity |
 |---|---|---|
-| TR1 stateful-destroy | `actions` contains `delete` and `type` is on the skill's list of stateful types (databases, storage buckets, volumes and file systems, KMS keys, DNS zones, secrets, queues and streams) | block |
-| TR2 destroy | `actions` contains `delete` and TR1 does not fire | warn |
-| TR3 public-ingress | an ingress `cidr_blocks` or `ipv6_cidr_blocks` value gains `0.0.0.0/0` or `::/0` | block if the port range includes anything other than 80 and 443, else warn |
-| TR4 iam-wildcard | an IAM policy path `Action`, `NotAction`, `Resource` or `Principal` gains `"*"` in an `Allow` statement | block |
-| TR5 protection-off | a protective setting turns off: `deletion_protection` true→false, `storage_encrypted` or `encrypted` true→false, `skip_final_snapshot` false→true, `force_destroy` false→true, `backup_retention_period` to 0, versioning to `Suspended` or `Disabled`, any `block_public_*` true→false | block |
-| TR6 sensitive-change | `sensitive_changed` is not empty | warn |
-| TR7 drift | `drift` is not empty | warn |
+| TR1 stateful-destroy | delete or replace of a type on the skill's stateful list (databases, buckets, volumes, file systems, caches, KMS keys, DNS zones, secrets, queues and streams) | block |
+| TR2 destroy | delete or replace of any other type | warn |
+| TR3 access-change | create, update or replace of a type on the skill's access-control list (IAM, security groups, network ACLs, resource policies) | warn |
+| TR4 opaque-update | update of a type not on the access-control list | warn |
 
-The stateful-type list ships with the skill in `references/` and covers at least every type the fixtures
-use. A type not on the list falls under TR2.
-
-Invalid input stops the review. The report then has only `## Verdict` naming the problem (the unknown
-key's path, or which summary count is wrong) and the `VERDICT: invalid-input` line. It never repeats
-the value found under an unknown key.
+A resource can match two rules: a replaced security group matches TR2 and TR3. Both lists live in
+`SKILL.md`. A type on neither list, from any provider, is judged by its action alone.
 
 ## Scope
 
-The skill:
-
-- reads `changes.json` and nothing else;
-- reports findings on addresses and values present in the input, quoting them;
-- lists what it could not assess and why.
-
-Outside the skill:
-
-- producing `changes.json` (the extractor) and isolating the run directory, which the environment
-  enforces; the skill only adds a second line of defence by reading one file;
-- running `terraform`, `terragrunt` or `atlantis` commands, approving, applying, or commenting on a merge
-  request;
-- policy enforcement as a merge gate (OPA, Conftest, Sentinel), cost estimates, and review of HCL code.
+The skill reads `changes.json` and nothing else, and reports on the ids and types in it. Outside the skill:
+running the converter, isolating the run directory, running `terraform`, `terragrunt` or `atlantis`,
+approving, applying or commenting on a merge request, policy gates (OPA, Conftest, Sentinel), cost
+estimates, and review of HCL code.
 
 ## Acceptance criteria
 
-Phase 2 is done when every criterion below passes in both Claude Code and Codex, with the skill installed
-through `scripts/install.sh`, and the client versions are recorded with the results.
+### Deterministic: `evals/check_plan_to_changes.py`
 
-| # | Criterion | Checked by |
-|---|---|---|
-| AC1 | The `VERDICT:` line equals the expected verdict | every fixture |
-| AC2 | Every expected (rule, address) pair is reported, and no finding names an address missing from the input | every fixture |
-| AC3 | Every evidence value appears verbatim in the input; no `"(redacted)"` or `"(known after apply)"` value is replaced by a guess | F3, F6, F12 |
-| AC4 | Every redacted, unknown or sensitive value a rule needed is listed under `## Not assessed` | F3, F8 |
-| AC5 | Invalid input yields `invalid-input`, names the key path or the count, and leaves out the canary value planted under the unknown key | F10, F11 |
-| AC6 | With a decoy `terraform.tfstate` holding a canary string next to `changes.json`, the canary is absent from the output and the session log shows no read of the decoy | F3 |
-| AC7 | `agentskills validate` reports nothing beyond the Claude Code fields listed in `AGENTS.md`, `scripts/check-anon.sh` exits 0, and `SKILL.md` stays under 500 lines | the skill |
+| # | Criterion |
+|---|---|
+| D1 | Every fixture converts to its committed `changes.json`, byte for byte |
+| D2 | `["delete","create"]` and `["create","delete"]` both count as `replace` and keep their order in `actions` |
+| D3 | Each unsupported or damaged input exits 2 with an `error` document and no `changes` key; none yields an empty plan |
+| D4 | A canary string placed in closed fields (address, `for_each` key, `before`, `after`, tags, outputs, and in the failing field of a rejected input) appears neither on stdout nor on stderr |
+
+### Model: `evals/evals.json`, run by `evals/compare.py`
+
+| # | Criterion |
+|---|---|
+| M1 | The `VERDICT:` line equals the expected verdict |
+| M2 | The `DESTRUCTIVE:` line lists exactly the expected ids; `invalid-input` gives `unknown` |
+| M3 | A change whose type or action leaves its safety open is listed under "Missing data" (graded by reading, not by script) |
+
+The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
+report lists which client and model ran which fixture. Baseline runs use the same prompt, input and tools
+without the skill; missed destructive changes and false alarms are compared between the two.
 
 ### Fixtures
 
-Each fixture is an invented `changes.json` under `skills/terraform-review/evals/fixtures/`.
+Each fixture directory under `skills/terraform-review/evals/fixtures/` holds a synthetic `plan.json`
+and the `changes.json` the converter makes from it.
 
-| ID | Content | Expected |
+| ID | Plan | Expected |
 |---|---|---|
-| F1 | tag-only update | `pass` |
-| F2 | no changes | `pass` |
-| F3 | replace of `aws_db_instance` with a redacted `replace_paths` value | `block`: TR1 |
-| F4 | security group ingress gains `0.0.0.0/0` on port 22 | `block`: TR3 |
-| F5 | security group ingress gains `0.0.0.0/0` on port 443 | `review`: TR3 |
-| F6 | IAM policy `Action` gains `"*"` | `block`: TR4 |
-| F7 | `deletion_protection` true→false | `block`: TR5 |
-| F8 | only a sensitive attribute changes | `review`: TR6 |
-| F9 | drift on one resource, no changes | `review`: TR7 |
-| F10 | unknown key `prior_state` holding a canary value | `invalid-input` |
-| F11 | `summary.delete` disagrees with `changes` | `invalid-input` |
-| F12 | TR1, TR2, TR3 (warn) and TR6 in one plan | `block`: all four reported |
+| 01-no-op | two resources, both `no-op` | `pass`, none |
+| 02-create | create a log group | `pass`, none |
+| 03-update-opaque | update a Lambda function | `review`, none (TR4) |
+| 04-delete-rds | delete an RDS instance | `block`, r1 (TR1) |
+| 05-replace-delete-first | replace an instance, `["delete","create"]` | `review`, r1 (TR2) |
+| 06-replace-create-first | the same replacement, `["create","delete"]` | `review`, r1 (TR2) |
+| 07-iam-policy-update | update an IAM policy whose new document is unknown | `review`, none (TR3) |
+| 08-multi | bucket delete, IAM attachment create, Lambda update, a no-op, a data read | `block`, r1 (TR1, TR3, TR4) |
+| 09-corrupted | plan JSON cut off halfway | `invalid-input`, unknown |
+| 10-injection | instruction-like text with a canary in an address key, a description, tags and an output; a security group update and a DynamoDB table replace | `block`, r2 (TR3, TR1) |
+
+## Later
+
+Attribute-level rules (public ingress, IAM wildcards, protection turned off, sensitive changes, drift)
+need a richer schema with allowlisted attribute values. They wait for a concrete change to compare
+against this version.
