@@ -19,6 +19,6 @@ All four come from Anthropic's official Claude Code marketplace. In Claude Code:
 
 ## Needed by skills in this repo
 
-- `research-economy` routes overview work to a subagent named `research-free`: a cheap, read-only research
+- `research-economy` routes overview work to a subagent named `research-free`: a context-saving, read-only research
   agent with web search and fetch. This repo does not ship it; define one under that name in your agent
   runtime, or edit the skill to name the subagent you have.

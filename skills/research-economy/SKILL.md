@@ -1,6 +1,6 @@
 ---
 name: research-economy
-description: Use before web research, large source reads, or other context-expensive investigation to budget tokens and route overview work to the cheap research-free subagent.
+description: Use before web research, large source reads, or other context-expensive investigation to budget tokens and route overview work to the context-saving research-free subagent.
 ---
 
 # Research Economy
@@ -14,7 +14,7 @@ Protect the main session's practical context budget without reducing useful auto
 
 ## Route work by cost
 
-- Use the `research-free` subagent (runs on Haiku) for a general overview or broad source discovery. Request a compact answer with sources and uncertainties.
+- Use the `research-free` subagent for a general overview or broad source discovery. Request a compact answer with sources and uncertainties.
 - Add a second subagent only for genuinely parallel coverage or focused criticism, not duplicate work.
 - Keep synthesis and project-specific judgment in the main model.
 - Verify only decision-critical claims.
