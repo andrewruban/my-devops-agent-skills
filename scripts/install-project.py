@@ -193,7 +193,10 @@ def tree_blobs(commit, name):
 
 
 def known_commit(dst, name):
-    """The newest catalog commit at which skills/<name> holds exactly the files of dst, or None."""
+    """(ref, id) for the files of dst, or None when no commit of the catalog holds exactly them. `ref` is
+    the newest commit that touched skills/<name> and has these files, so going back to it also brings the
+    evals/ as last fixed for them; `id` is the commit that last changed a file an install carries there,
+    the one a version is named by."""
     if dst.is_symlink() or not dst.is_dir():
         return None
     rels = sorted(target_files(dst))
@@ -204,10 +207,11 @@ def known_commit(dst, name):
     if code != 0:
         return None
     have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--all", "--format=%H", "--", *installed_paths(name))
+    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
     for commit in out.decode().split() if code == 0 else []:
         if tree_blobs(commit, name) == have:
-            return commit
+            code, out = git("log", "-1", "--format=%H", commit, "--", *installed_paths(name))
+            return commit, (out.decode().strip() if code == 0 else "") or commit
     return None
 
 
@@ -288,6 +292,7 @@ def deploy(args, src, commit):
             print("          it matches no commit of the catalog's Git history, so it may hold local edits")
             print("          nothing changed; move the target aside and run again to replace it")
             return 1
+        back, old = old
         was = label(dst, old)
     try:
         install(src, dst)
@@ -298,7 +303,7 @@ def deploy(args, src, commit):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
     if old:
-        print(f"replaced  {args.skill} {was} -> {new}; to go back: --ref {old[:7]}")
+        print(f"replaced  {args.skill} {was} -> {new}; to go back: --ref {back[:7]}")
     else:
         print(f"installed {args.skill} {new}")
     return 0

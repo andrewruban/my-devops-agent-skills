@@ -155,5 +155,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I10 a skill whose evals/ was fixed by a later commit installs from the ref",
           p.returncode == 0 and "installed demo-two 0.1.0" in p.stdout, p.stdout + p.stderr)
 
+    # The way back that an upgrade prints leads to a commit that installs: the one with the fixed evals/.
+    def install_two(ref):
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "--ref", ref, "demo-two"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    target = project / ".claude" / "skills" / "demo-two"
+    before = snapshot(target)
+    named = p.stdout.split("installed demo-two 0.1.0 (")[-1].split(")")[0]
+    (two / "SKILL.md").write_text(SKILL.format(version="0.2.0", body="A second skill, changed.").replace("demo-skill", "demo-two"))
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two 0.2.0")
+    p = install_two("main")
+    back = p.stdout.split("to go back: --ref ")[-1].split()[0] if "to go back: --ref " in p.stdout else ""
+    check("I11 an upgrade names the version it replaced by the commit that released it",
+          p.returncode == 0 and f"replaced  demo-two 0.1.0 ({named}) -> 0.2.0" in p.stdout and back, p.stdout + p.stderr)
+    p = install_two(back) if back else p
+    check("I11 the way back it prints installs, and brings the files back byte for byte",
+          bool(back) and p.returncode == 0 and f"0.2.0" in p.stdout and f"-> 0.1.0 ({named})" in p.stdout
+          and snapshot(target) == before, p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)
