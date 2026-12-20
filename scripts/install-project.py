@@ -22,8 +22,12 @@ Running it again is safe:
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
+  SHADOWED    the client's user skills folder (~/.claude/skills or ~/.agents/skills, where
+              scripts/install.sh links skills) holds a skill of the same name, so the project copy would
+              not be the one that runs: Claude Code prefers the user's copy, Codex lists both. Nothing is
+              changed. Move the user's copy aside to install.
 The skill is validated before anything is written.
-Exit 0 installed, unchanged or replaced, 1 conflict, 2 usage, validation, Git or I/O error.
+Exit 0 installed, unchanged or replaced, 1 conflict or shadowed, 2 usage, validation, Git or I/O error.
 """
 import argparse
 import difflib
@@ -198,6 +202,15 @@ def known_commit(dst, name):
     return None
 
 
+def shadowing(client, name, dst):
+    """The user-level copy of skill `name` for this client, or None. Claude Code runs a personal skill over
+    a project skill of the same name, and Codex lists both, so with one the project copy is not pinned."""
+    user = pathlib.Path.home().joinpath(*CLIENT_DIRS[client], name)
+    if (user / "SKILL.md").is_file() and user.parent.resolve() != dst.parent.resolve():
+        return user
+    return None
+
+
 def label(skill_dir, commit):
     """'<metadata.version> (<commit>)' for messages; the version is 'unversioned' when SKILL.md has none."""
     m = re.match(r"---\n(.*?)\n---", (skill_dir / "SKILL.md").read_text(errors="replace"), re.S)
@@ -247,6 +260,14 @@ def deploy(args, src, commit):
     dst = project.resolve().joinpath(*CLIENT_DIRS[args.client], args.skill)
     new = label(src, commit)
     print(f"target    {args.client}: {dst}")
+    user = shadowing(args.client, args.skill, dst)
+    if user:
+        kind = "a link to " + os.readlink(user) if user.is_symlink() else "a folder"
+        print(f"SHADOWED  {user} is {kind} with the same skill name")
+        print("          Claude Code runs the user's copy instead of the project one" if args.client == "claude"
+              else "          Codex lists both copies under one name, so either may run")
+        print(f"          nothing changed; move it aside (for example to {user.parent}.trash/) and run again")
+        return 1
     old = None
     if dst.exists() or dst.is_symlink():
         if not conflict(src, dst, quiet=True):

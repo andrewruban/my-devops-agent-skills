@@ -68,7 +68,11 @@ commit) instead of the working tree; installing an older ref is the rollback. Ru
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
 goes back. If the target differs from every commit (local edits, extra files, a file or a
 symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes nothing and exits
-1. Move the target aside and run it again to replace it. Versions and tags: [PILOT.md](PILOT.md).
+1. Move the target aside and run it again to replace it. If the skill is also installed for the user, in
+`~/.claude/skills/<name>` (Claude Code) or `~/.agents/skills/<name>` (Codex) as `scripts/install.sh` installs
+it, the project copy is not the one that runs. Claude Code loads the user's copy, and Codex lists both under one
+name. In that case the script prints `SHADOWED`, changes nothing and exits 1. Move the user's copy aside and run
+it again. Versions and tags: [PILOT.md](PILOT.md).
 
 ## Layout
 
