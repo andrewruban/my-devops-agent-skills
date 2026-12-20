@@ -11,25 +11,92 @@ are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PI
 
 ## Skills
 
+The skills are grouped by topic here. On disk every skill is a folder directly under `skills/`, because
+both clients load `<skills-folder>/<name>/SKILL.md` and the install scripts, CI and release tags use the
+path `skills/<name>`.
+
+### Infrastructure
+
 | Skill | What it does |
 |---|---|
-| [ai-consilium](skills/ai-consilium/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
-| [writing-mr-descriptions](skills/writing-mr-descriptions/SKILL.md) | Structure for MR/PR descriptions: why, what, what is load-bearing, what was verified, what to do after merge |
-| [task-status](skills/task-status/SKILL.md) | Read-only report of what is done on a Jira task and whether it can be closed, from Jira, GitLab and local clones |
-| [jira-ticket-writer](skills/jira-ticket-writer/SKILL.md) | Turns debug notes, logs or research into a four-section Jira description |
-| [research-economy](skills/research-economy/SKILL.md) | Token budget and routing rules for context-heavy research |
-| [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
-| [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 | [terraform-review](skills/terraform-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
 | [flux-debugging](skills/flux-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
-| [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
+
+### Tasks and descriptions
+
+| Skill | What it does |
+|---|---|
+| [task-status](skills/task-status/SKILL.md) | Read-only report of what is done on a Jira task and whether it can be closed, from Jira, GitLab and local clones |
+| [jira-ticket-writer](skills/jira-ticket-writer/SKILL.md) | Turns debug notes, logs or research into a four-section Jira description |
+| [writing-mr-descriptions](skills/writing-mr-descriptions/SKILL.md) | Structure for MR/PR descriptions: why, what, what is load-bearing, what was verified, what to do after merge |
+
+### Research and second opinions
+
+| Skill | What it does |
+|---|---|
+| [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
+| [research-economy](skills/research-economy/SKILL.md) | Token budget and routing rules for context-heavy research |
+| [ai-consilium](skills/ai-consilium/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
+
+### Skills, prompts and sessions
+
+| Skill | What it does |
+|---|---|
 | [skill-forge](skills/skill-forge/SKILL.md) | Turns a short task into a new skill of this catalog: spec, `SKILL.md`, one invented fixture and an eval graded by its marker lines, then validates it |
+| [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
+| [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 
 Skills from other sources that work well alongside these: [RECOMMENDED.md](RECOMMENDED.md).
 
+## Set up from scratch
+
+The steps for a person. An agent follows [AGENTS.md](AGENTS.md), "Install", which has the same steps with a
+criterion for each.
+
+1. **Clone.** You need `git`, `python3`, and Claude Code or Codex, logged in.
+
+   ```bash
+   git clone https://github.com/andrewruban/my-devops-agent-skills.git
+   cd my-devops-agent-skills
+   ```
+
+2. **Link the skills** into the skills folder of each client you use. Every line of output reads `linked`,
+   `ok` or `moved`.
+
+   ```bash
+   scripts/install.sh                     # Claude Code: ~/.claude/skills
+   scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.agents/skills
+   ```
+
+3. **Check.** `scripts/validate.sh` ends with `no errors`, and `ls -l ~/.claude/skills` shows one link per
+   skill into this clone. A client session that was already open may need a restart to list the skills.
+4. **Add what your skills need.** The table in [AGENTS.md](AGENTS.md), "Running these skills outside Claude
+   Code", lists the tools each skill calls. `task-status` reads `TASK_STATUS_ROOT`. `research-economy` needs a
+   subagent named `research-free`, which you define ([RECOMMENDED.md](RECOMMENDED.md)).
+5. **Optional: recommended plugins** from [RECOMMENDED.md](RECOMMENDED.md).
+6. **Only if you will commit here:** write the private denylist and enable the pre-commit hook
+   ([check-anon.sh](#check-anonsh)). Once the hook is on, a commit without a denylist is refused.
+7. **Update** with `git pull`. The links follow the clone.
+
+To try one skill in a scratch project first, without step 2, follow [ONBOARDING.md](ONBOARDING.md).
+
+### Make the catalog your own
+
+A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
+
+- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `task-status`, `skill-forge`
+  and `code-architect` quotes phrases in Russian next to the English ones, and `ai-consilium` presents its
+  results in Russian. Replace them with the words you type.
+- **Trackers.** `task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
+- **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
+- **Denylist.** Yours names your employer and stays outside the repo.
+
+Release tags (`<skill>/v<version>`) and `metadata.version` describe this repo's history. A fork keeps them
+or starts its own numbering.
+
 ## Install
 
-Agents installing or adding skills follow [AGENTS.md](AGENTS.md). Clone the repo, then link its skills into the agent's skills folder:
+The user-level install is step 2 above:
 
 ```bash
 scripts/install.sh                     # Claude Code: ~/.claude/skills
@@ -219,9 +286,9 @@ appears in them.
    - internal structure: module layout, file lists, shared variables, initiative names;
    - "real example" stories and lines such as "from the repo this was written in".
 5. **Check:** `scripts/check-anon.sh`, then `scripts/validate.sh` and the spec validator above.
-6. **List it** in the table above and run `scripts/install.sh`: the draft moves to `<skills-dir>.trash` and
-   a symlink to this repo takes its place. From then on, edit only here. `skill-creator` run against the
-   symlink writes its workspace under `skills/`; `.gitignore` excludes it.
+6. **List it** in the table of its group under "Skills" and run `scripts/install.sh`: the draft moves to
+   `<skills-dir>.trash` and a symlink to this repo takes its place. From then on, edit only here.
+   `skill-creator` run against the symlink writes its workspace under `skills/`; `.gitignore` excludes it.
 
 ### check-anon.sh
 
