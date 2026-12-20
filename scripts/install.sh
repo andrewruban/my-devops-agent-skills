@@ -6,6 +6,8 @@
 # A symlink that already points here is left alone. Anything else with the same name (an old copy,
 # a symlink elsewhere) moves to <skills-dir>.trash/<name>-<YYYY-MM-DD> first: a sibling of the skills
 # folder, so no client scanning that folder loads the backup. Nothing is deleted.
+# A link that points into this clone's skills/ at a skill that is gone (removed from the catalog) is
+# removed; links to anywhere else are left alone.
 # Exit 0 when every link resolves to a SKILL.md, 1 otherwise, 2 on a setup error.
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd -P) || exit 2
@@ -40,5 +42,12 @@ for src in "$repo"/skills/*/; do
   fi
   ln -s "$src" "$link" && echo "linked  $name"
   [ -f "$link/SKILL.md" ] || { echo "FAIL    $name: $link does not resolve" >&2; fail=1; }
+done
+
+for link in "$dest"/*; do
+  [ -L "$link" ] && [ ! -e "$link" ] || continue
+  case $(readlink "$link") in
+    "$repo"/skills/*) command rm -- "$link" && echo "removed $(basename "$link") (no longer in the catalog)" ;;
+  esac
 done
 exit $fail

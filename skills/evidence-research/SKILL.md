@@ -26,8 +26,9 @@ report stays on disk unless the user asks to share it.
 ## 1. Scope
 
 State the research question, what the user gets (comparison, shortlist, recommendation) and when to stop.
-For a topic wider than one search session, follow `research-economy` and split it into 4–8 independent
-sections, each researched by its own subagent into its own file: `evidence/<section>.jsonl`.
+For a topic wider than one search session, split it into 4–8 independent sections, each researched by its
+own subagent into its own file: `evidence/<section>.jsonl`. Ask each subagent for the evidence lines and a
+short summary, so the pages it read stay out of this session's context.
 
 ## 2. Facts with evidence
 

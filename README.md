@@ -35,7 +35,6 @@ path `skills/<name>`.
 | Skill | What it does |
 |---|---|
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
-| [research-economy](skills/research-economy/SKILL.md) | Token budget and routing rules for context-heavy research |
 | [ai-consilium](skills/ai-consilium/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
 
 ### Skills, prompts and sessions
@@ -71,12 +70,12 @@ criterion for each.
 3. **Check.** `scripts/validate.sh` ends with `no errors`, and `ls -l ~/.claude/skills` shows one link per
    skill into this clone. A client session that was already open may need a restart to list the skills.
 4. **Add what your skills need.** The table in [AGENTS.md](AGENTS.md), "Running these skills outside Claude
-   Code", lists the tools each skill calls. `task-status` reads `TASK_STATUS_ROOT`. `research-economy` needs a
-   subagent named `research-free`, which you define ([RECOMMENDED.md](RECOMMENDED.md)).
+   Code", lists the tools each skill calls. `task-status` reads `TASK_STATUS_ROOT`.
 5. **Optional: recommended plugins** from [RECOMMENDED.md](RECOMMENDED.md).
 6. **Only if you will commit here:** write the private denylist and enable the pre-commit hook
    ([check-anon.sh](#check-anonsh)). Once the hook is on, a commit without a denylist is refused.
-7. **Update** with `git pull`. The links follow the clone.
+7. **Update** with `git pull`. The links follow the clone. When a pull adds or removes a skill, run
+   `scripts/install.sh` again: it links the new one and removes the link of a skill that is gone.
 
 To try one skill in a scratch project first, without step 2, follow [ONBOARDING.md](ONBOARDING.md).
 
