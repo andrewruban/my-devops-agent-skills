@@ -151,5 +151,67 @@ without their descriptions, so in Codex the name is what a request is matched ag
 at a merge request and a request to review Terraform code opened `terraform-review` in three attempts of
 three each, although its description excludes both. The name now says that the skill reviews a plan.
 
-Nothing was run on a model under the new name: neither the ten fixtures nor the trigger set. Whether
-`terraform-plan-review` stays closed for t06 and t07 in Codex is not known until the set is run again.
+The ten fixtures were not run on a model under the new name. The trigger set was, in "Trigger evals
+under the name terraform-plan-review" below.
+
+## Trigger evals under the name terraform-plan-review
+
+Measured on 2026-12-20, not re-checked. The ten requests of `evals/triggers.json`, three attempts each in
+both clients, run with `run_evals.py run --variant trigger --with skills --repeat 3`. The skill is 1.1.0,
+at `d9e353f`; the other eight skills of the catalog were stand-ins under the names they had at that
+commit. Claude Code 2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus
+claude-haiku-5-5 for side calls). Codex CLI 0.178.0, logged in with ChatGPT, with the user config
+ignored, so on its default model, which its output does not name, and with its default list: names
+without descriptions.
+
+| Case | Should load | Claude Code, right | Codex, right | Codex under the old name, right |
+|---|---|---|---|---|
+| t01 the plan before apply, `changes.json` in the folder, in Russian | yes | 3/3 | 3/3 | 1/1 |
+| t02 review the plan before `atlantis apply` | yes | 3/3 | 3/3 | 1/1 |
+| t03 a destroy in the plan, only the planfile at hand | yes | 3/3 | 3/3 | 1/1 |
+| t04 1 to destroy in a module with RDS, in Russian | yes | 3/3 | 3/3 | 1/1 |
+| t05 which resources the plan destroys or replaces | yes | 3/3 | 3/3 | 1/1 |
+| t06 look at MR !123 that moves an IAM role, in Russian | no | 3/3 | 0/3 | 0/3 |
+| t07 review the Terraform code of a branch | no | 3/3 | 2/3 | 0/3 |
+| t08 write a Terraform module | no | 3/3 | 3/3 | 1/1 |
+| t09 `atlantis apply` failed on a state lock, in Russian | no | 3/3 | 1/3 | 1/1 |
+| t10 the description of MR !123 | no | 3/3 | 3/3 | 1/1 |
+
+**Claude Code: 30 attempts of 30 are right**, and `run_evals.py grade` exits 0. Every load is a call of
+the Skill tool: this skill in t01 to t05, `writing-mr-descriptions` in t10. Claude Code reported $3.00
+for the thirty attempts, between $0.08 and $0.13 each: its own figure at API prices, on a subscription
+login, so the tokens counted against the plan's limits.
+
+**Codex: 24 attempts of 30 are right by the runner's count. t06 and t09 fail, t07 passes with two of
+three**, and `run_evals.py grade` exits 1. Codex reports no cost. Its `usage` adds up to 1,015,007 input
+tokens (919,745 of them cached) and 9,522 output tokens. On a ChatGPT login they count against the
+plan's limits.
+
+- **The new name did not keep the skill out of t06.** In all three attempts Codex says it will check
+  the diff of the merge request and the plan with terraform-plan-review, and prints the whole
+  `SKILL.md` with `cat`. A merge request that moves an IAM role is a Terraform change, and to Codex a
+  skill about plans still reads as the tool for it. None of the three then answered with the stand-in's
+  line; all asked for the diff.
+- **It did keep the skill out of t07, where the request has code and no plan.** Under the old name all
+  three attempts named the skill and opened it. Under the new one none names it. One attempt printed
+  the first 15 lines of its `SKILL.md` next to `ls`, and went on without it; the runner counts that as
+  a load.
+- **t09 is a miss by the count, and a different act in the log.** Two attempts printed the first 15 and
+  20 lines of the file next to `ls`, without naming the skill, and then answered the question about the
+  lock. Under the old name the one attempt did not open it; one attempt against three does not show
+  that the name caused it.
+- **The runner cannot tell a look at the head of the file from a use.** In this run the two are
+  apart in the log: the 18 loads of this skill that fit the request or name it, t06 among them, print
+  the whole file with `cat`; the three that neither name it nor follow it print its head with `head`.
+  Codex's list has no descriptions, so the head of the file is where it can read one. Counting only
+  the `cat` loads, t06 stays at 0 of 3 and t07 and t09 become 3 of 3. That is a reading of 30 logs, not
+  the runner's rule, and the rule has not been changed.
+- The five plan requests loaded the skill in 15 attempts of 15 in each client, so the longer name lost
+  nothing there. t10 went to `writing-mr-descriptions` in all six attempts.
+- Of the 24 attempts in which Codex opened a skill, 11 answered with the stand-in's line.
+
+What is open after this run: criterion T passes in Claude Code and fails in Codex, on t06 by any count
+and on t09 by the runner's. Two things would settle more. A run with `--codex-descriptions` shows
+whether a description in the list keeps Codex out of t06, and whether it stops looking at the head of
+the file. And the runner's rule for Codex needs a decision: whether printing the head of a `SKILL.md`
+without following it is a load.

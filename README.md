@@ -295,9 +295,13 @@ first run of `terraform-plan-review`, made while it was named `terraform-review`
 Claude Code and in 8 of 10 in Codex: there a request to review a merge request or Terraform code opened the
 skill in three attempts of three, because Codex picks a skill by its name
 ([results.md](skills/terraform-plan-review/evals/results.md), "Trigger evals, first run"). The skill was renamed
-for that, and its set has not been run under the new name. The sets of `jira-ticket-writer` and
-`jira-task-status` have not been run in Codex, and the set of `jira-task-status` has not been run under its new
-name. How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
+for that. Under the new name, with three attempts per request, Claude Code is right in 30 of 30 and Codex in 24
+of 30: the code review no longer opens the skill, the merge request review still does in three attempts of
+three, and in three attempts Codex printed the head of the skill's file without using it, which the runner
+counts as a load (same file, "Trigger evals under the name terraform-plan-review"). The sets of
+`jira-ticket-writer` and `jira-task-status` have not been run in Codex, and the set of `jira-task-status` has
+not been run under its new name. How to write the requests is in `skills/skill-forge/references/evals.md`,
+"Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.

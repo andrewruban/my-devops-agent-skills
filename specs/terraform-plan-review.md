@@ -139,8 +139,9 @@ the plan's `changes.json` and the request is answered without it.
 
 T is checked by `run_evals.py run --variant trigger`. In the first run, made while the skill was named
 `terraform-review`, it passes in Claude Code and fails in Codex, where t06 and t07 open the skill by its
-name; the run is in `evals/results.md`. The skill was renamed for that, and T has not been run under the
-new name.
+name; the run is in `evals/results.md`. The skill was renamed for that. Under the new name T passes in
+Claude Code in 30 attempts of 30 and still fails in Codex: t06 opens the skill in three attempts of three,
+and t09 in two of three, where Codex only prints the head of the file.
 
 The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
 report lists which client and model ran which fixture. Baseline runs use the same prompt, input and tools
