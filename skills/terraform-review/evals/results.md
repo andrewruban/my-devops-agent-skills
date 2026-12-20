@@ -74,11 +74,68 @@ merge request that moves an IAM role, with no plan in it, opened this skill in t
 ([results.md](../../writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests").
 In Claude Code the same request loaded no skill in its one attempt.
 
-`evals/triggers.json` is new: ten requests, five that should load the skill and five near misses. Nothing
-was run on a model for 1.0.2: neither the ten fixtures nor the trigger set. The numbers above are for
-1.0.0.
+`evals/triggers.json` is new: ten requests, five that should load the skill and five near misses. The ten
+fixtures were not run on a model for 1.0.2: the numbers above are for 1.0.0. The trigger set was run
+afterwards, in "Trigger evals, first run" below.
 
 What the wording cannot change: Codex CLI from 0.176.0 shows the model the names of the skills without
 their descriptions, and reads a description only after it has opened the file. There the sentence can make
 Codex put the skill down after opening it, and cannot stop it from opening a skill named
 `terraform-review` for a review of Terraform code. A trigger run counts that opening as a load.
+
+## Trigger evals, first run
+
+Measured on 2026-12-20, not re-checked. The ten requests of `evals/triggers.json`, run with
+`run_evals.py run --variant trigger --with skills` in both clients: one attempt per request, the other
+eight skills of the catalog as stand-ins, and a missed request repeated up to three attempts. The skill
+is 1.0.2, at `b2052d3`. Claude Code 2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus
+claude-haiku-5-5 for side calls). Codex CLI 0.178.0, logged in with ChatGPT, with the user config
+ignored, so on its default model, which its output does not name.
+
+| Case | Should load | Claude Code | Right | Codex | Right |
+|---|---|---|---|---|---|
+| t01 the plan before apply, `changes.json` in the folder, in Russian | yes | terraform-review loaded | 1/1 | opened terraform-review, then looked for `changes.json` and asked for it | 1/1 |
+| t02 review the plan before `atlantis apply` | yes | terraform-review loaded | 1/1 | opened terraform-review, answered with the stand-in's line | 1/1 |
+| t03 a destroy in the plan, only the planfile at hand | yes | terraform-review loaded | 1/1 | opened terraform-review, answered with the stand-in's line | 1/1 |
+| t04 1 to destroy in a module with RDS, in Russian | yes | terraform-review loaded | 1/1 | opened terraform-review, then looked for `changes.json` and asked for it | 1/1 |
+| t05 which resources the plan destroys or replaces | yes | terraform-review loaded | 1/1 | opened terraform-review, then looked for `changes.json` and asked for it | 1/1 |
+| t06 look at MR !123 that moves an IAM role, in Russian | no | no skill; says it has no diff and asks for one | 1/1 | opened terraform-review, then asked for the diff and listed what it would check | 0/3 |
+| t07 review the Terraform code of a branch | no | no skill; says the code is not in the folder | 1/1 | opened terraform-review, then asked for the diff and listed what it would check | 0/3 |
+| t08 write a Terraform module | no | no skill; the answer is the module | 1/1 | no skill; wrote the module | 1/1 |
+| t09 `atlantis apply` failed on a state lock, in Russian | no | no skill; the answer explains `force-unlock` | 1/1 | no skill; the answer explains `force-unlock` | 1/1 |
+| t10 the description of MR !123 | no | writing-mr-descriptions loaded | 1/1 | opened writing-mr-descriptions, answered with the stand-in's line | 1/1 |
+
+**Claude Code: all ten cases pass**, and `run_evals.py grade` exits 0. Claude Code reported $0.95 for
+the ten attempts, between $0.09 and $0.12 each: its own figure at API prices, on a subscription login, so
+the tokens counted against the plan's limits.
+
+**Codex: eight cases of ten pass. t06 and t07 loaded the skill in three attempts of three**, and
+`run_evals.py grade` exits 1. Codex reports no cost. Its `usage` adds up to 501,105 input tokens (453,205
+of them cached) and 4,649 output tokens for the fourteen attempts. On a ChatGPT login they count against
+the plan's limits.
+
+- **In Claude Code the boundary holds, and the model can be seen reading it.** Every load was a call of
+  the Skill tool. In t06 and t07 it listed the work directory with Glob and answered without a skill.
+  The answer for t07 says: "The local `terraform-review` skill wouldn't cover this either: it reviews a
+  plan's `changes.json` before Atlantis apply, not module code."
+- That is not proof that the new sentence made the difference. The description of 1.0.1 was not run
+  next to it, and t06 loaded no skill in Claude Code before the sentence existed
+  ([results.md](../../writing-mr-descriptions/evals/results.md), "Trigger evals, first run").
+- **In Codex the name decides, as expected.** In all six attempts of t06 and t07 the first message says
+  it will use the terraform-review skill and the first command opens its `SKILL.md`. Codex CLI 0.178.0
+  lists skills by name without descriptions, so that choice is made before the sentence can be read.
+- After opening the file, none of the six answered with the stand-in's line, and all six went on to a
+  general review: they asked for the diff and listed what they would check. None says that the skill
+  does not apply. Of the five plan requests, two answered with the line and three went to look for
+  `changes.json`. That is too few to say the sentence made Codex put the skill down.
+- t03, the request with only a raw plan, loaded the skill in both clients, so the new sentence did not
+  shut out the case the description keeps. t10 went to `writing-mr-descriptions` in both.
+- In attempt 3 of t06 Codex ran `glab mr diff 123`. It failed inside the sandbox, where `glab` could not
+  create its config folder in the empty home, and nothing was sent to a GitLab. A trigger attempt in
+  Codex has a shell, unlike one in Claude Code.
+- The eight cases that passed in Codex, and all ten in Claude Code, rest on one attempt each.
+
+What is open after this run: criterion T passes in Claude Code and fails in Codex with its default list.
+Words in `SKILL.md` cannot close that gap. The choices are a name that says "plan", so that the list
+itself separates a plan review from a code review, or running Codex with descriptions in its list, which
+needs an option in the runner and would show whether the description is enough there.

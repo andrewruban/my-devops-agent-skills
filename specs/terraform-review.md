@@ -137,7 +137,8 @@ the plan's `changes.json` and the request is answered without it.
 |---|---|
 | T | The skill loads for a request to review a Terraform or Terragrunt plan before apply, with `changes.json` at hand (t01, t02, t04, t05) or with only a raw plan (t03), and stays out of a review of a merge request (t06) or of HCL code (t07), writing a module (t08), an Atlantis failure (t09) and a merge request description (t10) |
 
-T is checked by `run_evals.py run --variant trigger`. It has not been run yet.
+T is checked by `run_evals.py run --variant trigger`. In the first run it passes in Claude Code and fails in
+Codex, where t06 and t07 open the skill by its name; the run is in `evals/results.md`.
 
 The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
 report lists which client and model ran which fixture. Baseline runs use the same prompt, input and tools
