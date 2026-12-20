@@ -13,8 +13,8 @@ from a spec, or **add** one drafted elsewhere. Repo prose is English.
    folder and moves anything already there under the same name to `<skills-folder>.trash/<name>-<date>`,
    next to the skills folder, not inside it.
    Done when it exits 0 and every line reads `ok`, `linked` or `moved`.
-3. Tell the user which folders moved to `<skills-folder>.trash`, and which of these local settings the skills they plan to
-   use still need:
+3. Tell the user which folders moved to `<skills-folder>.trash`, and which of these local settings the skills
+   they plan to use still need:
    - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (task-status);
    - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.
 
