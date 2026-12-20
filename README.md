@@ -362,9 +362,9 @@ uvx --from skills-ref agentskills validate skills/<name>
 `scripts/validate.sh` checks that the frontmatter is the YAML it looks like (an unquoted value with a colon
 followed by a space, or one cut short by ` #`, is an error that says to quote the value), that `name` and
 `description` are present and valid, that `compatibility`, when present, is 1 to 500 characters, that `name`
-equals the folder and is unique in the catalog, that every local file a skill names (Markdown links, `<skill
-base directory>/...`, `scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/`
-hardcodes a user skills path, that `evals/evals.json` parses and lists existing files, and that
+equals the folder and is unique in the catalog, that every local file a skill names (Markdown links,
+`<skill base directory>/...`, `scripts/...`, `references/...`, `assets/...`) exists, that no file outside
+`evals/` hardcodes a user skills path, that `evals/evals.json` parses and lists existing files, and that
 `evals/triggers.json` is a list of `query` and `should_trigger` pairs. It exits 1 on any error, and on a folder
 that holds no skill. The checks live in `skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs
 the same checks in any catalog. It reads the frontmatter without a YAML library, so the reference validator
