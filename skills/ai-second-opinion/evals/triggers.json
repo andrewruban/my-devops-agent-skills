@@ -1,0 +1,46 @@
+[
+  {
+    "query": "собери консилиум по плану миграции в docs/migration-plan.md: codex и agy, пусть найдут, где он может сломаться при откате",
+    "should_trigger": true
+  },
+  {
+    "query": "отдай кодексу дифф текущей ветки на ревью. Меня интересует, нет ли гонки в повторных попытках orders-worker",
+    "should_trigger": true
+  },
+  {
+    "query": "Get a second opinion from Codex on docs/runbook-failover.md before I send it to the team: is any step unsafe or out of order?",
+    "should_trigger": true
+  },
+  {
+    "query": "что ответил антигравити по плану отката? я отправлял ему вопросы минут десять назад",
+    "should_trigger": true
+  },
+  {
+    "query": "Ask agy and codex the same open question and compare what they say: should the session token live in an httpOnly cookie or in memory with a silent refresh?",
+    "should_trigger": true
+  },
+  {
+    "query": "кодекс видел последние изменения в плане? я переписал шаг 3 после его замечаний",
+    "should_trigger": true
+  },
+  {
+    "query": "Review my diff on this branch yourself: does the retry loop in orders-worker handle a timeout on the last attempt?",
+    "should_trigger": false
+  },
+  {
+    "query": "установи codex cli на эту машину и проверь, что он залогинен",
+    "should_trigger": false
+  },
+  {
+    "query": "Compare the API prices of GPT and Gemini models for a batch summarisation job of about 40M input tokens a month, with links to the pricing pages.",
+    "should_trigger": false
+  },
+  {
+    "query": "Is Codex or Claude Code better at large refactors? Just your own view, no need to look anything up.",
+    "should_trigger": false
+  },
+  {
+    "query": "посмотри MR !123 перед мержем: он переносит IAM-роль service-a на общий модуль. Что в диффе может сломаться и чего там не хватает?",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "query": "HelmRelease service-a не стал Ready после обновления чарта с 1.4.2 до 1.5.0. Вывод kubectl get helmrelease -o yaml я сохранил в helmrelease.yaml, имена заменил. В чём причина?",
+    "should_trigger": true
+  },
+  {
+    "query": "After I bumped the chart of service-a to 1.5.0, flux get helmreleases shows it as Ready False with \"Helm upgrade failed\". The status with the names replaced is in status.yaml. Why did it fail and what should I look at next?",
+    "should_trigger": true
+  },
+  {
+    "query": "Our HelmRelease has been stuck since the chart version update. Its Ready condition says: HelmChart 'flux-system/apps-service-a' is not ready: latest generation of object has not been reconciled. helmrelease.yaml and helmchart.yaml are in this folder, de-identified. Is it the source or the upgrade?",
+    "should_trigger": true
+  },
+  {
+    "query": "после бампа версии чарта helmrelease висит в Reconciling уже двадцать минут. Статусы HelmRepository и HelmChart выгрузил в файлы рядом, хосты и имена заменены. Не подтянулся источник или упал сам upgrade?",
+    "should_trigger": true
+  },
+  {
+    "query": "The HelmRelease for the ingress controller has been Ready=False since we moved its chart to 4.11.0 through an OCIRepository. I exported helmrelease.yaml and ocirepository.yaml with the names scrubbed. Tell me which side failed.",
+    "should_trigger": true
+  },
+  {
+    "query": "The Flux Kustomization apps is stuck with \"dependency 'flux-system/infra' is not ready\" after I added a new overlay. How do I find out which dependency blocks it?",
+    "should_trigger": false
+  },
+  {
+    "query": "Pods of service-a have been in CrashLoopBackOff since the last deploy. The logs say connection refused to Postgres on 5432. Help me debug it.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a HelmRelease manifest for service-a: the chart comes from an OCI repository, version 1.5.x, values from a ConfigMap, and three retries on a failed upgrade.",
+    "should_trigger": false
+  },
+  {
+    "query": "как в Flux настроить image automation, чтобы тег образа в репозитории обновлялся сам после каждой сборки?",
+    "should_trigger": false
+  },
+  {
+    "query": "helm upgrade --install service-a ./chart fails on my laptop with \"rendered manifests contain a resource that already exists\". There is no Flux here, I run helm by hand. What does the error mean?",
+    "should_trigger": false
+  }
+]

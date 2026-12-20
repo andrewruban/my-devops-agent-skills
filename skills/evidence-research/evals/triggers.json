@@ -1,0 +1,42 @@
+[
+  {
+    "query": "сделай ресерч: какие managed Kafka доступны в регионах ЕС, сколько стоит кластер на три брокера и что у них с SLA",
+    "should_trigger": true
+  },
+  {
+    "query": "Research how Vault, AWS Secrets Manager and Doppler rotate database credentials. I need a comparison with sources I can show the security team.",
+    "should_trigger": true
+  },
+  {
+    "query": "подбери варианты ноутбука для разработки до 2000 евро с 32 ГБ памяти, сравни по цене и времени работы от батареи",
+    "should_trigger": true
+  },
+  {
+    "query": "What is known about the retirement of the ingress-nginx controller? Collect everything with links: the dates, what replaces it and what the maintainers said.",
+    "should_trigger": true
+  },
+  {
+    "query": "сколько стоит хранить 50 ТБ в S3 Glacier Deep Archive и в Backblaze B2, если раз в год всё выгружать? Нужны цифры со ссылками на прайсы.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I roll back a Deployment to its previous revision with kubectl?",
+    "should_trigger": false
+  },
+  {
+    "query": "сравни values-staging.yaml и values-prod.yaml в этой папке и скажи, чем они отличаются",
+    "should_trigger": false
+  },
+  {
+    "query": "make a jira ticket from this incident log: 14:02 alert, queue depth 40k on orders-worker; 14:05 consumer pods OOMKilled with a 512Mi limit; 14:20 limit raised to 1Gi; 14:50 backlog drained.",
+    "should_trigger": false
+  },
+  {
+    "query": "разберись, почему падает тест test_retry_backoff в orders-worker: локально он проходит, а в CI нет",
+    "should_trigger": false
+  },
+  {
+    "query": "Ask Codex for a second opinion on my migration plan in docs/plan.md before I start.",
+    "should_trigger": false
+  }
+]
