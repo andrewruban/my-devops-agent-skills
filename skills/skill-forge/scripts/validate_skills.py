@@ -50,6 +50,7 @@ STRING_KEYS = {"name", "description", "license", "compatibility", "argument-hint
 BLOCK_RE = re.compile(r"^[|>][+-]?\d?[+-]?(\s+#.*)?$")  # the header of a block scalar: >, |-, >+2, ">- # note"
 RESERVED = "&*!|>%@`,#"
 ESCAPES = set('0abt\tnvfre "/\\N_LPxuU')
+HEX_ESCAPES = {"x": 2, "u": 4, "U": 8}  # the hexadecimal digits each of these escapes takes
 NESTED_RE = re.compile(r"^(\s+)([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 
 
@@ -62,7 +63,11 @@ def quoted(val):
             if val[i + 1:i + 2] and val[i + 1] not in ESCAPES:
                 return None, None, (f"'\\{val[i + 1]}' is not an escape YAML knows in double quotes; write the "
                                     "backslash twice or use single quotes")
-            i += 2
+            digits = HEX_ESCAPES.get(val[i + 1:i + 2], 0)
+            if not re.fullmatch("[0-9A-Fa-f]{%d}" % digits, val[i + 2:i + 2 + digits]):
+                return None, None, (f"'\\{val[i + 1]}' in double quotes must be followed by {digits} hexadecimal "
+                                    "digits; write the backslash twice or use single quotes")
+            i += 2 + digits
         elif c == q and q == "'" and val[i + 1:i + 2] == "'":
             i += 2
         elif c == q:
@@ -140,6 +145,8 @@ def frontmatter(text):
             if cur is None or cur in STRING_KEYS:
                 return None, f"frontmatter line '{line.strip()[:30]}' is neither `key: value` nor indented under a key"
             body[cur].append(line)
+        elif cur is None:
+            return None, f"frontmatter line '{line.strip()[:30]}' is indented, and no key stands above it"
         else:
             if "\t" in line[:len(line) - len(line.lstrip())] and not in_block:
                 return None, f"frontmatter line '{line.strip()[:30]}' is indented with a tab; YAML allows only spaces"
@@ -157,13 +164,16 @@ def frontmatter(text):
         else:
             if key == "metadata" and not head[key]:
                 indent = next((len(b) - len(b.lstrip()) for b in body[key] if b.strip()), 0)
-                for b in body[key]:
+                for at, b in enumerate(body[key]):
                     n = NESTED_RE.match(b)
                     if not n or len(n.group(1)) != indent or not n.group(3):
                         continue
                     val = n.group(3).strip()
-                    if val[0] in "\"'" and quoted(val)[2] and quoted(val)[2].startswith("the value opens"):
-                        continue  # a quoted value that goes on over the next lines
+                    if val[0] in "\"'":  # a quoted value may go on over the next lines, down to the next key
+                        for more in body[key][at + 1:]:
+                            if more.strip() and len(more) - len(more.lstrip()) <= indent:
+                                break
+                            val = (val + " " + more.strip()).strip()
                     err = scalar_error(f"{key}.{n.group(2)}", val, strict=False)
                     if err:
                         return None, err

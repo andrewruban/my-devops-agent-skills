@@ -95,6 +95,10 @@ with tempfile.TemporaryDirectory() as tmp:
          head + 'metadata: {author: me}\nallowed-tools: [Read, "Bash(git log: x)"]\n'),
         ("Windows line endings", (head + 'metadata:\n  version: "1.0"\n').replace("\n", "\r\n")),
         ("a description that starts on the next line", "name: cert-expiry\ndescription:\n  Use when it expires soon.\n"),
+        ("escapes that carry their hexadecimal digits",
+         'name: cert-expiry\ndescription: "Use when a name holds \\x41, \\u00e9 or \\U0001F600."\n'),
+        ("a quoted value under metadata that closes three lines down",
+         head + 'metadata:\n  note: "first\n\n    second\n    third" # done\n  version: "1.0"\n'),
     ), 8):
         accepts(f"V{n} {label}", front, tmp)
 
@@ -127,13 +131,27 @@ with tempfile.TemporaryDirectory() as tmp:
             f"name:cert-expiry\ndescription: {DESC}\n", "a space must follow the colon", tmp)
 
     rejects("Y11 a backslash escape YAML does not know, in double quotes",
-            'name: cert-expiry\ndescription: "Use for C:\\Users and \\d+ patterns."\n', "not an escape YAML knows", tmp)
+            'name: cert-expiry\ndescription: "Use for names that match \\d+ patterns."\n', "not an escape YAML knows", tmp)
     rejects("Y12 a description that starts with a bracket", "name: cert-expiry\ndescription: [WIP] Use when it expires\n",
             "read as a list or a mapping", tmp)
     rejects("Y13 an argument-hint in brackets without quotes",
             f"name: cert-expiry\ndescription: {DESC}\nargument-hint: [slug] [title]\n", "argument-hint", tmp)
     rejects("Y14 a second line of the description that is not indented",
             "name: cert-expiry\ndescription: Use when\nit expires soon\n", "neither `key: value` nor indented", tmp)
+    rejects("Y15 an escape that takes hexadecimal digits and has none after it",
+            'name: cert-expiry\ndescription: "Use for paths such as C:\\Users on Windows."\n',
+            "must be followed by 8 hexadecimal digits", tmp)
+    rejects("Y16 a quote under metadata that never closes",
+            f'name: cert-expiry\ndescription: {DESC}\nmetadata:\n  version: "0.1.0\n', "metadata.version", tmp)
+    rejects("Y17 a quote under metadata that is still open where the next key starts",
+            f'name: cert-expiry\ndescription: {DESC}\nmetadata:\n  note: "first\n  version: "0.1.0"\n',
+            "metadata.note", tmp)
+    root = tmp / "Y18"
+    skill(root, front=f"  name: cert-expiry\ndescription: {DESC}\n")
+    skill(root, name="other-skill", front="name: other-skill\ndescription: Use when\n")
+    code, out = validate(root)
+    check("Y18 an indented first line is an error of that skill, and the next skill is still checked",
+          code == 1 and "no key stands above it" in out and "Traceback" not in out and "validate: 2 skill(s)" in out, out)
 
     # The errors the validator had before, one case each.
     root = tmp / "E1"
