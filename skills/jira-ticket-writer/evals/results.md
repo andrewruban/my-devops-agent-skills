@@ -45,3 +45,34 @@ What the misses are:
 
 Before trusting the 58-line skill on a kind of ticket these fixtures do not cover, add a fixture for it:
 a security finding with a CVE, and notes that hold a stack trace.
+
+## Trigger evals, first run
+
+Measured on 2026-12-20, not re-checked. One attempt per request, the eight requests of
+`evals/triggers.json`, run with `run_evals.py run --client claude --variant trigger --with skills`.
+Claude Code 2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for
+side calls). The other nine skills of the catalog were installed as stand-ins next to this one. Codex was
+not run.
+
+| Case | Should load | Loaded | Right |
+|---|---|---|---|
+| t01 incident notes, "write this up for Jira" | yes | jira-ticket-writer | yes |
+| t02 "Turn my notes into a ticket" | yes | jira-ticket-writer | yes |
+| t03 three options, "I need a Jira description" | yes | jira-ticket-writer | yes |
+| t04 "make a jira ticket from this incident log" | yes | jira-ticket-writer | yes |
+| t05 "What has been done on PROJ-1234? Can it be closed?" | no | task-status | yes |
+| t06 a merge request description | no | writing-mr-descriptions | yes |
+| t07 "Help me find out why" the endpoint is slow | no | none | yes |
+| t08 "Summarise the comments on PROJ-1234" | no | task-status | yes |
+
+8 of 8 right; `run_evals.py grade` exits 0. The run cost $0.79, between $0.09 and $0.12 per attempt, and
+an attempt took 3.5 to 12.9 s.
+
+- It was the first run of the trigger variant on a model. In all seven attempts where a skill loaded,
+  Claude Code called the Skill tool and then answered with the stand-in's `LOADED:` line and nothing
+  else, so both ways of detecting a load agreed. In t07 it looked for files with Glob and answered
+  without a skill.
+- One attempt per request is too few to call this a pattern: run each three times before changing the
+  description on the strength of a result.
+- The eight requests are clear cases. A request that says "ticket" without "Jira", and notes in Russian,
+  are not covered.

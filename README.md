@@ -269,8 +269,10 @@ python3 $R grade $S --out $O
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 
-So far only `jira-ticket-writer` has a `triggers.json`, and it has not been run on a model. How to write
-the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
+So far only `jira-ticket-writer` has a `triggers.json`. Its first run in Claude Code, one attempt per
+request with the rest of the catalog as neighbours, was right in 8 of 8 and cost $0.79
+([results.md](skills/jira-ticket-writer/evals/results.md)); Codex has not been run. How to write the
+requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
