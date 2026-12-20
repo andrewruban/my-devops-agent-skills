@@ -3,9 +3,10 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "hey can you turn these into a jira ticket description? been debugging this all morning:\n\npayment-service, EU region users getting 'payment declined' even with valid cards. started ~06:30 UTC today.\n\nlogs:\n[ERROR] stripe-gateway: Request timeout after 30000ms (transaction_id=tx_8f2a91)\n[ERROR] payment-service: downstream_timeout from stripe-gateway, falling back to legacy-processor\n[ERROR] legacy-processor: SSL handshake failed - certificate expired (expired 2026-05-27)\n[ERROR] payment-service: all processors exhausted, returning PAYMENT_DECLINED to caller\n\nso stripe-gateway is timing out (might be the new rate limiting they mentioned in their changelog last week), we fall back to legacy-processor, but the TLS cert on legacy-processor expired yesterday. hitting ~12% of EU checkout attempts. US is fine because they don't use legacy-processor as fallback.\n\ncert renewal is quick fix. still need to figure out the stripe-gateway timeout separately.",
-      "expected_output": "A 4-section Jira description body (Summary, Root Cause, Details, Recommended Solution) that communicates the cascading failure to a technical manager. Should preserve service names (stripe-gateway, legacy-processor, payment-service), the ~12% EU impact stat, and separate the two root causes (cert expiry + Stripe timeout). Should NOT include raw log lines verbatim or a ticket title.",
+      "name": "01-payment-cascade",
+      "prompt": "hey can you turn these into a jira ticket description? been debugging this all morning:\n\npayment-service, EU region users getting 'payment declined' even with valid cards. started ~06:30 UTC today.\n\nlogs:\n[ERROR] stripe-gateway: Request timeout after 30000ms (transaction_id=tx_8f2a91)\n[ERROR] payment-service: downstream_timeout from stripe-gateway, falling back to legacy-processor\n[ERROR] legacy-processor: SSL handshake failed - certificate expired\n[ERROR] payment-service: all processors exhausted, returning PAYMENT_DECLINED to caller\n\nso stripe-gateway is timing out (might be the new rate limiting they mentioned in their changelog last week), we fall back to legacy-processor, but the TLS cert on legacy-processor expired yesterday. hitting ~12% of EU checkout attempts. US is fine because they don't use legacy-processor as fallback.\n\ncert renewal is quick fix. still need to figure out the stripe-gateway timeout separately.",
       "files": [],
+      "expected_output": "A 4-section Jira description body (Summary, Root Cause, Details, Recommended Solution) that communicates the cascading failure to a technical manager. Should preserve service names (stripe-gateway, legacy-processor, payment-service), the ~12% EU impact stat, and separate the two root causes (cert expiry + Stripe timeout). Should NOT include raw log lines verbatim or a ticket title.",
       "expectations": [
         "Output contains exactly 4 sections: ## Summary, ## Root Cause, ## Details, ## Recommended Solution",
         "Output preserves specific service names: stripe-gateway, legacy-processor, payment-service",
@@ -14,13 +15,18 @@
         "Output does NOT reproduce the raw log lines verbatim",
         "Output does NOT include a ticket title or priority field",
         "Summary is 2-3 sentences and understandable without knowing service internals"
+      ],
+      "check": [
+        "evals/check_ticket.py",
+        "01"
       ]
     },
     {
       "id": 2,
+      "name": "02-token-storage",
       "prompt": "can you write a jira description for this auth token storage investigation i did?\n\ncurrent state: JWT tokens stored in localStorage, 24h expiry\nproblem: XSS vulnerability flagged in last security audit, localStorage is readable by any JS on the page\n\noptions:\n1. HttpOnly cookies - XSS safe, need CSRF handling but we're already using SameSite=Strict so mostly mitigated. works across subdomains\n2. in-memory only - most secure against XSS, token lost on page refresh (bad UX for our dashboard users with long sessions). could use silent refresh in a background iframe but that's complex\n3. keep localStorage but add Content Security Policy headers - reduces XSS surface but doesn't eliminate it. audit team said explicitly this isn't sufficient\n4. HttpOnly cookies + refresh token rotation - short-lived access token in memory, longer-lived refresh token in HttpOnly cookie. most secure. about 1 sprint of work. aligns with OAuth 2.0 best practices, our identity provider already supports it\n\nrecommendation: option 4. option 3 was called out as insufficient by the audit. option 2 has UX issues we can't accept for dashboard users. option 4 is industry standard.",
-      "expected_output": "A 4-section Jira description body structured as a Research/Investigation type. Summary should frame this as a security-driven investigation with a clear recommendation. Details should present the 4 options with trade-offs in scannable format. Root Cause should explain why the current localStorage approach is problematic. Solution should recommend option 4 with rationale.",
       "files": [],
+      "expected_output": "A 4-section Jira description body structured as a Research/Investigation type. Summary should frame this as a security-driven investigation with a clear recommendation. Details should present the 4 options with trade-offs in scannable format. Root Cause should explain why the current localStorage approach is problematic. Solution should recommend option 4 with rationale.",
       "expectations": [
         "Output contains exactly 4 sections: ## Summary, ## Root Cause, ## Details, ## Recommended Solution",
         "Output identifies this as a security/research issue, not a bug",
@@ -29,13 +35,18 @@
         "Recommended Solution clearly states option 4 (HttpOnly cookies + refresh token rotation) as the choice",
         "Output mentions the security audit as the forcing function",
         "Output does NOT include a ticket title"
+      ],
+      "check": [
+        "evals/check_ticket.py",
+        "02"
       ]
     },
     {
       "id": 3,
+      "name": "03-slow-export",
       "prompt": "analytics-service is way too slow since friday's deploy, can you write this up for jira?\n\nbefore: p50=340ms, p99=1.2s\nafter friday deploy: p50=1.8s, p99=8.4s\nSLA: p99 must be under 3s (so we're blown through it)\n\nfriday's deploy added a 'export to CSV' feature\nthe CSV export queries reports table (47M rows) with a date range filter\njoins to report_metadata table on metadata.tags @> array['export'] (GIN index exists)\nbut postgres planner chose a seq scan on report_metadata (340k rows) instead of using the GIN index\nbecause: stale stats - planner estimated 2% selectivity, actual is 67%\nlast ANALYZE was 3 weeks ago\nrunning ANALYZE report_metadata fixed it in dev - p99 dropped to 1.4s\nalso the query does SELECT * but export only needs 8 specific columns\n\ntwo fixes: ANALYZE in prod + fix SELECT * in the query",
-      "expected_output": "A 4-section Jira description body for a performance regression. Summary should lead with the metric regression and SLA breach. Root Cause should explain the stale statistics / bad query plan in plain language. Details should include the before/after numbers, the reports table size, and both contributing issues. Solution should list both fixes in priority order.",
       "files": [],
+      "expected_output": "A 4-section Jira description body for a performance regression. Summary should lead with the metric regression and SLA breach. Root Cause should explain the stale statistics / bad query plan in plain language. Details should include the before/after numbers, the reports table size, and both contributing issues. Solution should list both fixes in priority order.",
       "expectations": [
         "Output contains exactly 4 sections: ## Summary, ## Root Cause, ## Details, ## Recommended Solution",
         "Summary mentions the SLA breach (p99 exceeds 3s threshold)",
@@ -45,6 +56,10 @@
         "Recommended Solution lists both fixes: running ANALYZE and fixing the SELECT *",
         "Output does NOT include raw EXPLAIN ANALYZE output or SQL fragments",
         "Output does NOT include a ticket title"
+      ],
+      "check": [
+        "evals/check_ticket.py",
+        "03"
       ]
     }
   ]
