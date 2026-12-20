@@ -58,11 +58,11 @@ with tempfile.TemporaryDirectory() as tmp:
         global count
         count += 1
         path = tmp / f"answer-{count}.json"
-        path.write_text(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False))
+        path.write_text(content if isinstance(content, str) else json.dumps(content, ensure_ascii=False), encoding="utf-8")
         return path
 
     def run(script, *args):
-        r = subprocess.run([sys.executable, "-I", str(script), *map(str, args)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-I", str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
         return r, r.stdout.strip()
 
     def answer_case(name, content, expected, code=1):
@@ -105,11 +105,11 @@ with tempfile.TemporaryDirectory() as tmp:
         count += 1
         raw_path, out_path = tmp / f"{count}.agy-raw.json", tmp / f"{count}.agy.json"
         if raw is not None:
-            raw_path.write_text(raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False))
+            raw_path.write_text(raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False), encoding="utf-8")
         if stale:
-            out_path.write_text(json.dumps(changed(summary="the answer of an earlier run")))
+            out_path.write_text(json.dumps(changed(summary="the answer of an earlier run")), encoding="utf-8")
         r, out = run(EXTRACT, raw_path, out_path)
-        written = json.loads(out_path.read_text()) if out_path.exists() else None
+        written = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else None
         return r, out, written, out_path
 
     def rejected(name, raw, expected):
@@ -123,7 +123,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r2, out2 = run(CHECK, path)
     check("X2 the extracted answer passes check-answer.py",
           r2.returncode == 0 and out2 == "OK GO_WITH_CHANGES findings=2", out2 + r2.stderr)
-    check("X3 Cyrillic in the answer is kept as text, not as \\u escapes", "(а)" in path.read_text(), path.read_text()[:300])
+    check("X3 Cyrillic in the answer is kept as text, not as \\u escapes", "(а)" in path.read_text(encoding="utf-8"), path.read_text(encoding="utf-8")[:300])
     r, out, written, _ = extract("X4", {"status": "SUCCESS", "response": "\n" + json.dumps(ANSWER) + "\n"}, stale=False)
     check("X4 without structured_output, a response that holds the JSON is the answer",
           r.returncode == 0 and out == "" and written == ANSWER, f"exit {r.returncode}: {out} {r.stderr}")
@@ -152,9 +152,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("X15 one argument prints the usage and exits 1", r.returncode == 1 and out.startswith("FAIL usage"), out + r.stderr)
 
 # The files the scripts and the run commands read.
-skill_md = (SKILL / "SKILL.md").read_text()
+skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
 try:
-    schema = json.loads((SKILL / "response-schema.json").read_text())
+    schema = json.loads((SKILL / "response-schema.json").read_text(encoding="utf-8"))
 except ValueError as e:
     schema = None
     check("F1 response-schema.json parses", False, str(e))
@@ -176,7 +176,7 @@ if schema is not None:
           and {"summary", "findings", "answers", "missing", "not_verified"} <= set(schema["properties"])
           and {"choice", "reason"} <= set(schema["properties"]["answers"]["items"]["properties"]))
 try:
-    allow = json.loads((SKILL / "agy-settings-ro.json").read_text())["permissions"]["allow"]
+    allow = json.loads((SKILL / "agy-settings-ro.json").read_text(encoding="utf-8"))["permissions"]["allow"]
 except (ValueError, KeyError, TypeError) as e:
     allow = None
     check("F4 agy-settings-ro.json parses and has permissions.allow", False, repr(e))
@@ -184,7 +184,7 @@ if allow is not None:
     named = re.search(r"allows only `([a-z ]+)`", skill_md)
     check("F4 agy-settings-ro.json allows exactly the read-only commands SKILL.md names",
           named is not None and allow == [f"command({c})" for c in named.group(1).split()], f"{allow} vs {named}")
-template = (SKILL / "request-template.md").read_text()
+template = (SKILL / "request-template.md").read_text(encoding="utf-8")
 sections = re.findall(r"^## (\d)\. ", template, re.M)
 check("F5 request-template.md has sections 1 to 7 and a placeholder in each of 2 to 6",
       sections == list("1234567")

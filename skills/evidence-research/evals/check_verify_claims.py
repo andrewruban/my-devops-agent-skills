@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if write_verdicts:
             verdicts_path.write_text(verdicts if isinstance(verdicts, str) else json.dumps(verdicts), encoding="utf-8")
         r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(page_path), "--verdicts", str(verdicts_path),
-                            "--author", author, "--checker", checker], capture_output=True, text=True, env=env)
+                            "--author", author, "--checker", checker], capture_output=True, text=True, encoding="utf-8", env=env)
         return r, root
 
     def refused(name, verdicts, *expected, page=PAGE, absent=(), **kwargs):
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and evidence.get("checker") == CHECKER and evidence.get("author") == "Claude <Example> 1", str(evidence))
     r2 = subprocess.run([sys.executable, "-I", str(SCRIPT), str(root / "index.html"), "--verdicts",
                          str(root / "verdicts.json"), "--author", AUTHOR, "--checker", CHECKER],
-                        capture_output=True, text=True, env=env)
+                        capture_output=True, text=True, encoding="utf-8", env=env)
     again = (root / "index.html").read_text(encoding="utf-8")
     check("V5 a second pass replaces the verification line and does not add another",
           r2.returncode == 0 and again.count('<aside class="verification">') == 1 and f"<b>{AUTHOR}</b>" in again
@@ -175,11 +175,11 @@ with tempfile.TemporaryDirectory() as tmp:
     source = SCRIPT.read_text(encoding="utf-8")
     check("V24 the gate started no codex, timeout or curl, and imports nothing that starts a process or opens a page",
           not called.exists() and not re.search(r"^\s*(?:import|from)\s+(subprocess|socket|urllib|http|os)\b", source, re.M),
-          called.read_text() if called.exists() else "an import")
+          called.read_text(encoding="utf-8") if called.exists() else "an import")
 
 # The files the checker is given.
 try:
-    schema = json.loads((SKILL / "references" / "verdicts-schema.json").read_text())
+    schema = json.loads((SKILL / "references" / "verdicts-schema.json").read_text(encoding="utf-8"))
     item = schema["properties"]["verdicts"]["items"]
 except (ValueError, KeyError, TypeError) as e:
     item = None

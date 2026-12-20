@@ -155,11 +155,14 @@ def export(ref, name, dest):
     code, out = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
     if code != 0:
         return None
-    code, out = git("log", "-1", "--format=%H", out.decode().strip(), "--", *installed_paths(name))
+    rev = out.decode().strip()
+    code, out = git("log", "-1", "--format=%H", rev, "--", *installed_paths(name))
     commit = out.decode().strip()
     if code != 0 or not commit:
         return None
-    code, tar = git("archive", "--format=tar", commit, f"skills/{name}")
+    # The files come from the ref itself: what an install carries is the same there as at `commit`, and
+    # the validator also reads evals/, which a later commit may have changed.
+    code, tar = git("archive", "--format=tar", rev, f"skills/{name}")
     if code != 0:
         return None
     top = pathlib.PurePosixPath("skills", name)

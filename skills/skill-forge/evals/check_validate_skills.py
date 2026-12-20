@@ -76,6 +76,28 @@ with tempfile.TemporaryDirectory() as tmp:
             'name: cert-expiry\ndescription: "Use when the user says \\"cert expiry\\"."\n'
             "compatibility: 'Requires `python3`; it''s the only need.'\n", tmp)
 
+    # Valid YAML that a check of the one-string keys must leave alone: lists, mappings, comments and block
+    # scalars. PyYAML reads every one of these, with `name` and `description` as strings.
+    head = f"name: cert-expiry\ndescription: {DESC}\n"
+    for n, (label, front) in enumerate((
+        ("a list under allowed-tools", head + "allowed-tools:\n  - Read\n  - Bash\n"),
+        ("a mapping with a list under hooks",
+         head + "hooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n"),
+        ("a list, a comment line and a block scalar under metadata",
+         head + "metadata:\n  # note: about it\n  tags:\n    - a\n  note: >\n    some: prose\n  version: 1.0 # bump\n"),
+        ("a quoted value over two lines under metadata", head + 'metadata:\n  note: "first: part\n    second"\n'),
+        ("a comment line between keys", head + "# note: here\nlicense: MIT\n"),
+        ("a quoted name with a comment after it", f'name: "cert-expiry" # note\ndescription: {DESC}\n'),
+        ("block headers with a comment, an indent and a chomping sign",
+         "name: cert-expiry\ndescription: >- # folded\n  Use when: x\nlicense: |+2\n    MIT: yes\n"),
+        ("a tab inside a block scalar", "name: cert-expiry\ndescription: |\n  Use when\n  \tx: y\n"),
+        ("flow values under metadata and allowed-tools",
+         head + 'metadata: {author: me}\nallowed-tools: [Read, "Bash(git log: x)"]\n'),
+        ("Windows line endings", (head + 'metadata:\n  version: "1.0"\n').replace("\n", "\r\n")),
+        ("a description that starts on the next line", "name: cert-expiry\ndescription:\n  Use when it expires soon.\n"),
+    ), 8):
+        accepts(f"V{n} {label}", front, tmp)
+
     # Frontmatter that is not the YAML it looks like. The reference validator (skills-ref) rejects each of
     # these but Y3, which is valid YAML that loses the rest of the description without a word.
     quote = "put the value in double quotes"
@@ -103,6 +125,15 @@ with tempfile.TemporaryDirectory() as tmp:
             f"name: cert-expiry\ndescription: {DESC}\nmetadata:\n\tversion: \"0.1.0\"\n", "tab", tmp)
     rejects("Y10 no space after the colon of a key",
             f"name:cert-expiry\ndescription: {DESC}\n", "a space must follow the colon", tmp)
+
+    rejects("Y11 a backslash escape YAML does not know, in double quotes",
+            'name: cert-expiry\ndescription: "Use for C:\\Users and \\d+ patterns."\n', "not an escape YAML knows", tmp)
+    rejects("Y12 a description that starts with a bracket", "name: cert-expiry\ndescription: [WIP] Use when it expires\n",
+            "read as a list or a mapping", tmp)
+    rejects("Y13 an argument-hint in brackets without quotes",
+            f"name: cert-expiry\ndescription: {DESC}\nargument-hint: [slug] [title]\n", "argument-hint", tmp)
+    rejects("Y14 a second line of the description that is not indented",
+            "name: cert-expiry\ndescription: Use when\nit expires soon\n", "neither `key: value` nor indented", tmp)
 
     # The errors the validator had before, one case each.
     root = tmp / "E1"

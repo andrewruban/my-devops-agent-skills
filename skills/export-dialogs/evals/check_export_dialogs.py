@@ -96,6 +96,11 @@ def build_home(home):
              isMeta=True),
         dict(c_user("CLIENT-NOTE as plain text", "2026-03-09T10:06:41.000Z"), isMeta=True),
         c_user([{"type": "text", "text": "<ide_opened_file>IDE-FILE</ide_opened_file>"}], "2026-03-09T10:06:45.000Z"),
+        c_user([{"type": "text", "text": "<ide_opened_file>IDE-FILE-2</ide_opened_file>"},
+                {"type": "text", "text": "Typed after the file the editor had open."}], "2026-03-09T10:06:46.000Z"),
+        c_user([{"type": "text", "text": "[Request interrupted by user]"}], "2026-03-09T10:06:47.000Z"),
+        c_user("This session is being continued from a previous conversation. SUMMARY-TEXT",
+               "2026-03-09T10:06:48.000Z"),
         c_user("<task-notification>TASK-NOTE</task-notification>", "2026-03-09T10:06:50.000Z"),
         c_user("<bash-input>BASH-INPUT</bash-input>", "2026-03-09T10:06:55.000Z"),
     ], T0 + 100)
@@ -192,7 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def run(script, home, *args):
         env = {"HOME": str(home), "TZ": "UTC", "PATH": os.environ.get("PATH", "")}
         return subprocess.run([sys.executable, "-I", str(script), *map(str, args)], env=env, capture_output=True,
-                              text=True, timeout=120)
+                              text=True, encoding="utf-8", timeout=120)
 
     # --- a home folder without sessions ------------------------------------------------------------------
     empty = tmp / "empty-home"
@@ -237,7 +242,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                         "| Updated | `2026-03-09 10:06:55` |")), c1[:700])
     heads = re.findall(r"^## (\d+\. \w+)$", c1, re.M)
     check("E6 user and assistant turns are numbered in order, each with its text",
-          heads == ["01. user", "02. assistant", "03. user", "04. assistant", "05. user", "06. user"]
+          heads == ["01. user", "02. assistant", "03. user", "04. assistant", "05. user", "06. user", "07. user"]
           and "## 01. user\n\nWhy does the service-a deployment restart after the helm upgrade?\n" in c1
           and "## 02. assistant\n\nThe liveness probe fails while the pod warms up.\n" in c1
           and "## 04. assistant\n\nSet it to 30 seconds.\n" in c1, c1)
@@ -250,9 +255,12 @@ with tempfile.TemporaryDirectory() as tmp:
           "## 05. user\n\nAnd the readiness probe, typed as a list of blocks?\n" in c1
           and "## 06. user\n\n[Image #1] What does this dashboard of service-a show?\n" in c1
           and "IMAGE-DATA" not in c1, c1)
+    check("E8d text typed next to a block the client added is kept, and the block is not",
+          "## 07. user\n\nTyped after the file the editor had open.\n" in c1 and "IDE-FILE-2" not in c1, c1)
     check("E8c records the client wrote stay out: isMeta as a list and as text, an opened file, a task "
           "notification, a shell line",
-          c1 and not any(s in c1 for s in ("SKILL-BODY-TEXT", "CLIENT-NOTE", "IDE-FILE", "TASK-NOTE", "BASH-INPUT")),
+          c1 and not any(s in c1 for s in ("SKILL-BODY-TEXT", "CLIENT-NOTE", "IDE-FILE", "TASK-NOTE", "BASH-INPUT",
+                                        "Request interrupted", "SUMMARY-TEXT")),
           c1)
     claude_all = "".join(read(p) for p in (out / "claude").glob("*.md"))
     check("E9 a session without dialog text, a file whose name is not a session id and a file one folder deeper "
@@ -301,7 +309,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rep = read(reports[0]) if reports else ""
     check("A3 the summary counts sessions and turns, per source too",
           all(row in rep for row in ("Source filter: all (Claude + Codex)", "| Total sessions | 5 |",
-                                     "| Total turns | 16 |", "| Avg turns/session | 3.2 |",
+                                     "| Total turns | 17 |", "| Avg turns/session | 3.4 |",
                                      "| Claude Code sessions | 3 |", "| Codex CLI sessions | 2 |")), rep[:900])
     check("A4 sessions per month, project and model",
           all(row in rep for row in ("| 2026-03 | 2 ██ |", "| 2026-04 | 3 ███ |", "| `src/service-a` | 4 |",
@@ -352,7 +360,7 @@ with tempfile.TemporaryDirectory() as tmp:
     c1 = read(out / "claude" / C1_MD)
     check("I2 a session that grew is exported again, alone and into the same file",
           last_line(r) == f"Exported 1 Claude + 0 Codex = 1 sessions → {out}"
-          and "## 07. user\n\nAnd the readiness probe?\n" in c1 and "| Updated | `2026-03-09 11:00:00` |" in c1
+          and "## 08. user\n\nAnd the readiness probe?\n" in c1 and "| Updated | `2026-03-09 11:00:00` |" in c1
           and md_names(out / "claude") == sorted([C1_MD, C2_MD, C4_MD]), r.stdout + r.stderr)
     r = run(EXPORT, home, "--all")
     check("I3 --all exports every session again",
@@ -374,6 +382,25 @@ with tempfile.TemporaryDirectory() as tmp:
           and md_names(out / "codex") == sorted([renamed, X3_MD]) and meta_x.get(X1, {}).get("filename") == renamed
           and "And the staging cluster?" in read(out / "codex" / renamed),
           (r.stdout, md_names(out / "codex")))
+
+    # What may be removed as "the earlier file of this session", asked of the function itself.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("export_dialogs", EXPORT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    box = tmp / "drop"
+    box.mkdir()
+    (box / "mine.md").write_text(f"# t\n\n| Session ID | `{C1}` |\n", encoding="utf-8")
+    (box / "taken.md").write_text(f"# t\n\n| Session ID | `{C2}` |\n", encoding="utf-8")
+    (tmp / "outside.md").write_text(f"| Session ID | `{C1}` |\n", encoding="utf-8")
+    mod.drop_previous(box, {"filename": "taken.md"}, "new.md", C1)
+    mod.drop_previous(box, {"filename": "../outside.md"}, "new.md", C1)
+    mod.drop_previous(box, {"filename": 7}, "new.md", C1)
+    mod.drop_previous(box, {"filename": "gone.md"}, "new.md", C1)
+    kept = (box / "taken.md").exists() and (tmp / "outside.md").exists() and (box / "mine.md").exists()
+    mod.drop_previous(box, {"filename": "mine.md"}, "new.md", C1)
+    check("I5 the earlier file goes only when it still holds this session: not a file another session took over, "
+          "not a path outside the folder, and a broken entry raises nothing", kept and not (box / "mine.md").exists())
 
     # --- options of the export -----------------------------------------------------------------------------
     out2 = tmp / "out-claude"

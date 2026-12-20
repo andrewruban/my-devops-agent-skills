@@ -8,9 +8,13 @@ Usage: validate_skills.py PATH [PATH ...]
 Errors (exit 1):
   - a PATH that holds no skill folder; a skill folder with no SKILL.md, or no frontmatter between '---'
     lines, or a top-level key given twice;
-  - a frontmatter value that is not valid YAML as written: an unquoted value that holds a colon followed
-    by a space, ends with a colon, holds a space followed by '#', or starts with one of & * ! | > % @ ` , #; a quoted value whose quote closes before the end of the line; a tab in the indentation.
-    Put such a value in double quotes;
+  - a value of `name`, `description`, `license`, `compatibility` or `argument-hint` that is not the YAML
+    string it looks like: unquoted and holding a colon followed by a space, ending with a colon, holding
+    a space followed by '#' (YAML cuts the value there), or starting with one of & * ! | > % @ ` , # [ {;
+    quoted, with the quote closing before the end of the value or a backslash escape YAML does not know.
+    The same for a one-line value under `metadata`, where a comment and a list in brackets are allowed.
+    Also a tab in the indentation, and a line that is neither `key: value` nor indented under a key.
+    Lists, mappings and block scalars under other keys are not checked. Put a refused value in double quotes;
   - `name` or `description` missing or empty; `name` not 1-64 chars of a-z, 0-9 and single hyphens;
     `description` over 1024 chars; `compatibility` present but empty, or over 500 chars;
   - `name` differs from the folder name; two skills with the same name (case ignored);
@@ -42,28 +46,51 @@ BASE_RE = re.compile(r"(?:<skill base directory>|\$\{CLAUDE_SKILL_DIR\})/([^\s`'
 BARE_RE = re.compile(r"(?<![\w./<>$-])((?:scripts|references|assets|templates|examples)/[\w./-]+\.[A-Za-z0-9]+)")
 SKIP_PARTS = {"__pycache__", ".DS_Store"}
 HARDCODED = "." + "claude/skills/"  # split so this file does not match itself
-BLOCK = (">", ">-", ">+", "|", "|-", "|+")
+STRING_KEYS = {"name", "description", "license", "compatibility", "argument-hint", "when_to_use"}
+BLOCK_RE = re.compile(r"^[|>][+-]?\d?[+-]?(\s+#.*)?$")  # the header of a block scalar: >, |-, >+2, ">- # note"
 RESERVED = "&*!|>%@`,#"
-NESTED_RE = re.compile(r"^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$")
+ESCAPES = set('0abt\tnvfre "/\\N_LPxuU')
+NESTED_RE = re.compile(r"^(\s+)([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 
 
-def scalar_error(key, val):
-    """Why `val`, the text after `key:` on one line, is not the YAML scalar it looks like, or None."""
+def quoted(val):
+    """For a value that starts with a quote: (its text, what follows the closing quote, error)."""
+    q, i = val[0], 1
+    while i < len(val):
+        c = val[i]
+        if q == '"' and c == "\\":
+            if val[i + 1:i + 2] and val[i + 1] not in ESCAPES:
+                return None, None, (f"'\\{val[i + 1]}' is not an escape YAML knows in double quotes; write the "
+                                    "backslash twice or use single quotes")
+            i += 2
+        elif c == q and q == "'" and val[i + 1:i + 2] == "'":
+            i += 2
+        elif c == q:
+            return val[1:i], val[i + 1:].strip(), None
+        else:
+            i += 1
+    return None, None, f"the value opens a quote ({q}) and does not close it"
+
+
+def scalar_error(key, val, strict):
+    """Why `val`, the text after `key:`, is not the YAML string it looks like, or None. `strict` is for the
+    keys that must be one string: there a list in brackets and a comment that cuts the value are errors too."""
     val = val.strip()
-    if not val or val in BLOCK:
+    if not val or BLOCK_RE.match(val):
         return None
     fix = f"frontmatter '{key}': %s; put the value in double quotes"
     if val[0] in "\"'":
-        q = val[0]
-        body = val[1:].replace("\\\\", "").replace('\\"', "") if q == '"' else val[1:].replace("''", "")
-        end = body.find(q)
-        if end == -1:
-            return f"frontmatter '{key}': the value opens a quote ({q}) and does not close it"
-        rest = body[end + 1:].strip()
+        _, rest, err = quoted(val)
+        if err:
+            return f"frontmatter '{key}': {err}"
         if rest and not rest.startswith("#"):
-            return (f"frontmatter '{key}': the quote ({q}) closes before the end of the value, at "
+            return (f"frontmatter '{key}': the quote ({val[0]}) closes before the end of the value, at "
                     f"'{rest[:20]}'; quote the whole value and escape the quotes inside it")
         return None
+    if val[0] in "[{":
+        return fix % f"a value that starts with '{val[0]}' is read as a list or a mapping, not as text" if strict else None
+    if not strict:
+        val = re.split(r"\s#", val)[0].strip()
     if val[0] in RESERVED or val[:2] in ("- ", "? ", ": "):
         return fix % f"an unquoted value cannot start with '{val[0]}'"
     if ": " in val or val.endswith(":"):
@@ -73,52 +100,75 @@ def scalar_error(key, val):
     return None
 
 
+def text_of(val):
+    """The text of a one-string value: without its quotes and without a comment after them."""
+    val = val.strip()
+    if val[:1] in ("'", '"'):
+        inner, _, err = quoted(val)
+        return val if err else inner.replace("''", "'") if val[0] == "'" else inner
+    return val
+
+
 def frontmatter(text):
-    """Top-level keys of the YAML frontmatter. Returns (dict, error)."""
-    lines = text.split("\n")
+    """Top-level keys of the YAML frontmatter. Returns (dict, error). YAML is checked only where a mistake
+    is common and silent: the keys that hold one string, and the one-line values under `metadata`. Lists,
+    nested mappings and block scalars under any other key are left to the client."""
+    lines = text.replace("\r\n", "\n").split("\n")
     if not lines or lines[0].strip() != "---":
         return None, "no frontmatter: SKILL.md must start with '---'"
     try:
         end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
     except StopIteration:
         return None, "frontmatter has no closing '---'"
-    keys, raw, cur, block = {}, {}, None, []
+    keys, head, body, cur = {}, {}, {}, None
     for line in lines[1:end]:
-        if line[:len(line) - len(line.lstrip())].count("\t"):
-            return None, f"frontmatter line '{line.strip()[:30]}' is indented with a tab; YAML allows only spaces"
-    for line in lines[1:end] + ["__END__:"]:
+        in_block = cur is not None and BLOCK_RE.match(head[cur])
         m = KEY_RE.match(line)
-        if m or line == "__END__:":
-            if cur is not None:
-                val, rest = keys[cur], [b.strip() for b in block if b.strip()]
-                nested = val == "" and rest and all(KEY_RE.match(b) for b in rest)
-                if val in BLOCK:
-                    keys[cur] = " ".join(rest)
-                elif nested:
-                    for b in block:
-                        n = NESTED_RE.match(b)
-                        err = n and scalar_error(f"{cur}.{n.group(1)}", n.group(2) or "")
-                        if err:
-                            return None, err
-                else:
-                    full = " ".join(([raw[cur]] if raw[cur] else []) + rest)
-                    err = scalar_error(cur, full)
-                    if err:
-                        return None, err
-                    if len(full) >= 2 and full[0] == full[-1] and full[0] in "\"'":
-                        full = full[1:-1]
-                    keys[cur] = full
-            if line == "__END__:":
-                break
-            cur, block = m.group(1), []
+        if m:
+            cur = m.group(1)
             if cur in keys:
                 return None, f"frontmatter key '{cur}' appears twice"
-            val = m.group(2).strip()
             if m.group(2) and not m.group(2)[0].isspace():
                 return None, f"frontmatter '{cur}': a space must follow the colon"
-            raw[cur] = keys[cur] = val
-        elif cur is not None:
-            block.append(line)
+            keys[cur], head[cur], body[cur] = "", m.group(2).strip(), []
+        elif not line.strip():
+            if cur is not None:
+                body[cur].append("")
+        elif line.lstrip().startswith("#") and not in_block:
+            continue
+        elif not line[0].isspace():
+            if cur is None or cur in STRING_KEYS:
+                return None, f"frontmatter line '{line.strip()[:30]}' is neither `key: value` nor indented under a key"
+            body[cur].append(line)
+        else:
+            if "\t" in line[:len(line) - len(line.lstrip())] and not in_block:
+                return None, f"frontmatter line '{line.strip()[:30]}' is indented with a tab; YAML allows only spaces"
+            body[cur].append(line)
+    for key in keys:
+        rest = [b.strip() for b in body[key] if b.strip()]
+        if BLOCK_RE.match(head[key]):
+            keys[key] = " ".join(rest)
+        elif key in STRING_KEYS:
+            full = " ".join(([head[key]] if head[key] else []) + rest)
+            err = scalar_error(key, full, strict=True)
+            if err:
+                return None, err
+            keys[key] = text_of(full)
+        else:
+            if key == "metadata" and not head[key]:
+                indent = next((len(b) - len(b.lstrip()) for b in body[key] if b.strip()), 0)
+                for b in body[key]:
+                    n = NESTED_RE.match(b)
+                    if not n or len(n.group(1)) != indent or not n.group(3):
+                        continue
+                    val = n.group(3).strip()
+                    if val[0] in "\"'" and quoted(val)[2] and quoted(val)[2].startswith("the value opens"):
+                        continue  # a quoted value that goes on over the next lines
+                    err = scalar_error(f"{key}.{n.group(2)}", val, strict=False)
+                    if err:
+                        return None, err
+            nested = not head[key] and rest and all(KEY_RE.match(r) or r.startswith("- ") for r in rest)
+            keys[key] = "" if nested else text_of(" ".join(([head[key]] if head[key] else []) + rest))
     return keys, None
 
 

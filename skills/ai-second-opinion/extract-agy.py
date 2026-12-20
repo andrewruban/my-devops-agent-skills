@@ -20,7 +20,7 @@ def main():
     # A stale answer from an earlier run must never survive a failed run.
     Path(sys.argv[2]).unlink(missing_ok=True)
     try:
-        raw = json.loads(Path(sys.argv[1]).read_text())
+        raw = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(f"FAIL not json: {exc}")
         return 1
@@ -51,7 +51,7 @@ def main():
         except ValueError:
             print("FAIL not json: response is not a JSON object")
             return 1
-    Path(sys.argv[2]).write_text(json.dumps(answer, ensure_ascii=False, indent=2))
+    Path(sys.argv[2]).write_text(json.dumps(answer, ensure_ascii=False, indent=2), encoding="utf-8")
     if denied:
         print(f"WARN denied during run: {json.dumps(denied)}")
     return 0

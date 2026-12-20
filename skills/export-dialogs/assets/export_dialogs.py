@@ -78,13 +78,19 @@ def save_meta(meta_path: pathlib.Path, data: dict) -> None:
     tmp.replace(meta_path)
 
 
-def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str) -> None:
-    """Remove the file an earlier export of this session wrote under another name."""
+def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> None:
+    """Remove the file an earlier export of this session wrote under another name. The file goes only when
+    it still says it holds this session, so a file that another session took over is left alone."""
     old = (entry or {}).get("filename")
-    if not old or old == filename or pathlib.Path(old).name != old or not old.endswith(".md"):
+    if (not isinstance(old, str) or not old or old == filename or pathlib.Path(old).name != old
+            or not old.endswith(".md")):
         return
     try:
-        (output_dir / old).unlink()
+        path = output_dir / old
+        with path.open(encoding="utf-8", errors="replace") as f:
+            head = f.read(2000)
+        if f"| Session ID | `{session_id}` |" in head:
+            path.unlink()
     except OSError:
         pass
 
@@ -177,6 +183,8 @@ _SKIP_PREFIXES = (
     "<local-command-stderr>",
     "<task-notification>",
     "<bash-",
+    "[Request interrupted",
+    "This session is being continued from a previous conversation",
     "<command-name>",
     "<command-message>",
     "<command-args>",
@@ -247,9 +255,12 @@ def parse_claude_session(jsonl_path: pathlib.Path) -> dict | None:
                     if isinstance(content, list):
                         # Typed text arrives as a list of text blocks, with an image block next to a
                         # pasted image. A list of tool results has no text block and is skipped.
+                        # A block the client put there (an opened file, a reminder) goes; what was
+                        # typed next to it stays.
                         content = "\n\n".join(
                             b["text"] for b in content
-                            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
+                            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
+                            and not any(b["text"].lstrip().startswith(p) for p in _SKIP_PREFIXES))
                     if not isinstance(content, str):
                         continue
                     text = content.strip() if content else ""
@@ -334,7 +345,7 @@ def export_claude(
         filename = make_filename(session["date_token"], session["title"], session_id)
         out_path = output_dir / filename
         out_path.write_text(make_markdown(session, "Claude Code"), encoding="utf-8")
-        drop_previous(output_dir, meta.get(session_id), filename)
+        drop_previous(output_dir, meta.get(session_id), filename, session_id)
 
         meta[session_id] = {
             "last_exported_mtime": mtime,
@@ -525,7 +536,7 @@ def export_codex(
         filename = make_filename(session["date_token"], session["title"], session_id)
         out_path = output_dir / filename
         out_path.write_text(make_markdown(session, "Codex CLI"), encoding="utf-8")
-        drop_previous(output_dir, meta.get(session_id), filename)
+        drop_previous(output_dir, meta.get(session_id), filename, session_id)
 
         meta[session_id] = {
             "last_updated_at": row.get("updated_at", 0),

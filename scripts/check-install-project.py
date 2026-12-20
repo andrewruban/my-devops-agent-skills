@@ -137,5 +137,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I9 and the release tag is the same version, unchanged",
           code == 0 and f"unchanged demo-skill 1.1.0 ({released})" in out, out)
 
+    # The skill is validated as it is at the ref, evals/ included, not as it was at the commit in its name.
+    two = catalog / "skills" / "demo-two"
+    (two / "evals").mkdir(parents=True)
+    (two / "SKILL.md").write_text(SKILL.format(version="0.1.0", body="A second skill.").replace("demo-skill", "demo-two"))
+    (two / "evals" / "evals.json").write_text(
+        '{"skill_name": "demo-two", "evals": [{"name": "01", "prompt": "x", "files": ["evals/fixtures/a.txt"]}]}\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two with an eval whose fixture is missing")
+    (two / "evals" / "fixtures").mkdir()
+    (two / "evals" / "fixtures" / "a.txt").write_text("a\n")
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "the fixture of demo-two")
+    p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
+                        "--project", str(project), "--ref", "main", "demo-two"], env=dict(ENV, HOME=str(home)),
+                       capture_output=True, text=True)
+    check("I10 a skill whose evals/ was fixed by a later commit installs from the ref",
+          p.returncode == 0 and "installed demo-two 0.1.0" in p.stdout, p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)
