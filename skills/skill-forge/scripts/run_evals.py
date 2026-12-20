@@ -28,7 +28,8 @@ SKILL_DIR as it is on disk, so every version is graded by the same evals:
   --label NAME      names the run `<client>-<variant>@<NAME>`, to keep two sets of runs apart
 
 Each attempt gets a fresh folder DIR/<run>/<case>/<n>/ whose work directory holds only the eval's files.
---repeat N runs every case N times. A case that already has attempts is emptied first; --append keeps them
+A client that exits non-zero has the end of its stderr printed under its line. --repeat N runs every
+case N times. A case that already has attempts is emptied first; --append keeps them
 and numbers the new ones after them. The skill variant adds a read-only copy of the skill without evals/
 as a project skill of the client. Every variant gets the same prompt and tools:
 
@@ -36,7 +37,8 @@ as a project skill of the client. Every variant gets the same prompt and tools:
           Grep, Skill, reading and writing only inside the work directory; with --write also Write and Edit
           there, denied under .claude/ and .agents/; Bash
           only for the eval's allow_scripts, by absolute path; credentials scrubbed from subprocess
-          environments (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1); no session saved.
+          environments (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1); no session saved. On Linux that setting
+          needs bubblewrap (`bwrap`), able to create a user namespace; without it claude exits 1 at once.
   codex   HOME set to an empty directory (no user skills), CODEX_HOME kept for auth, user config ignored,
           plugins off, bundled system skills and skills in $CODEX_HOME/skills disabled, read-only sandbox
           (workspace-write with --write), ephemeral.
@@ -318,6 +320,16 @@ def attempts_of(case_dir):
     return sorted((p for p in case_dir.iterdir() if p.is_dir() and p.name.isdigit()), key=lambda p: int(p.name))
 
 
+def why_failed(attempt_dir):
+    """What a failed client said: the end of its stderr, or else the start of its answer."""
+    for name, pick in (("stderr.txt", lambda lines: lines[-5:]), ("final.txt", lambda lines: lines[:2])):
+        path = attempt_dir / name
+        lines = path.read_text(errors="replace").strip().splitlines() if path.exists() else []
+        if lines:
+            return [f"{name}: {line[:300]}" for line in pick(lines)]
+    return []
+
+
 def run(args, skill_dir):
     name, evals, _ = load(skill_dir)
     out = pathlib.Path(args.out).resolve()
@@ -343,6 +355,9 @@ def run(args, skill_dir):
                 ok &= code == 0
                 print(f"{run_name} {ev['name']} #{n}: exit {code}, {meta['wall_s']}s, "
                       f"skill_invoked={meta['skill_invoked']}", flush=True)
+                if code != 0:
+                    for line in why_failed(case_dir / str(n)):
+                        print(f"    {line}", flush=True)
     return 0 if ok else 1
 
 

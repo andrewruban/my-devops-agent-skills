@@ -276,7 +276,9 @@ python3 -I skills/terraform-review/evals/check_regressions.py
 and only when someone with write access starts it from the Actions tab. Each run gets a work directory
 holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade
 step fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are
-reported, not gated. Answers, `meta.json` and `results.json` are kept as an artifact for 14 days. The
+reported, not gated. Answers, `meta.json`, `stderr.txt` and `results.json` are kept as an artifact for 14
+days. The job installs bubblewrap first: the runner has Claude Code scrub credentials from subprocesses, and
+on Linux Claude Code refuses to start that way without it. The
 `repeat` input runs every fixture that many times, at that many times the cost.
 
 It runs only after these repository settings exist:
