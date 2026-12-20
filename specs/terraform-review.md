@@ -45,7 +45,8 @@ files, plan JSON, state, `.tfvars`, `.terraform/`, Atlantis working directories,
 A conversion that fails produces `{"schema_version": "1", "error": "<code>"}` instead, so a failure never
 reads as an empty plan. The codes are `unreadable_input`, `malformed_json`, `not_an_object`,
 `unsupported_format_version`, `not_a_plan`, `plan_errored`, `bad_resource_changes`, `bad_resource_change`,
-`unsupported_mode`, `bad_type`, `bad_actions`, `unsupported_actions` and `internal_error`.
+`unsupported_mode`, `bad_type`, `bad_actions`, `unsupported_actions`, `internal_error` and `unwritable_map`
+(the `--map` file could not be written).
 
 The converter drops everything else: addresses, module paths, `count` and `for_each` keys, resource
 names, `before` and `after` values, `after_unknown`, sensitivity markers, `replace_paths`,

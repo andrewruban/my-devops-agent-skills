@@ -79,3 +79,10 @@ Every skill here is for general use, free of any employer, client, colleague, in
 6. **List and install.** Add a row to the Skills table in `README.md`, then run `scripts/install.sh`.
 7. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
    personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` again.
+
+## Report a papercut
+
+Fill in `.github/ISSUE_TEMPLATE/papercut.md`: skill commit, client and model, the de-identified input,
+expected and actual behaviour, impact and the commands that reproduce it. A confirmed papercut becomes a
+regression case in `skills/<name>/evals/` that fails before the fix and passes after it; the case names
+its report.
