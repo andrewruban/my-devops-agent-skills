@@ -63,3 +63,5 @@ python3 <skill base directory>/assets/analyze_dialogs.py [OPTIONS]
         20260409_report_2.md
         ...
 ```
+
+A session that is exported again replaces its own file, and a Codex thread updated on a later day moves to a file with the new date. A file you changed after its export is never removed: under the same name it moves to `<name>.edited.md`, under an earlier name it stays where it is, and the export prints a `kept …` line for it. Report those lines to the user. The analysis counts each session once, by its newest file.

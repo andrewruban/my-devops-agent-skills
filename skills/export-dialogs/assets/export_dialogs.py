@@ -8,14 +8,18 @@ Usage:
 
 Checked with Python 3.9 and 3.13. Sessions are found under the home folder: ~/.claude/projects/*/<id>.jsonl
 and the threads of ~/.codex/state_5.sqlite. A session without dialog text is skipped and does not count
-towards --limit. When a session is exported again under another file name (a Codex thread updated on a later
-day), the file of the earlier export is removed, so one session has one file.
+towards --limit. Each export records the SHA-256 of the file it wrote. When a session is exported again, a
+file that is still what the export wrote is replaced, or removed when the new export has another name (a
+Codex thread updated on a later day). A file changed since its export is kept: under the same name it moves
+to <name>.edited.md, under an earlier name it stays where it is. So does an earlier-named file of an export
+made before digests were recorded.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import pathlib
@@ -78,21 +82,59 @@ def save_meta(meta_path: pathlib.Path, data: dict) -> None:
     tmp.replace(meta_path)
 
 
-def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> None:
-    """Remove the file an earlier export of this session wrote under another name. The file goes only when
-    it still says it holds this session, so a file that another session took over is left alone."""
+def _as_exported(path: pathlib.Path, entry: dict | None) -> bool:
+    """True when the file is byte for byte what the export recorded in `entry` wrote."""
+    want = (entry or {}).get("sha256")
+    try:
+        return isinstance(want, str) and hashlib.sha256(path.read_bytes()).hexdigest() == want
+    except OSError:
+        return False
+
+
+def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> str | None:
+    """Remove the file an earlier export of this session wrote under another name. It goes only when it is
+    still what that export wrote. Returns a note when the file holds this session and was kept: changed
+    since its export, or exported before digests were recorded. A file another session took over is left
+    alone without a note."""
     old = (entry or {}).get("filename")
     if (not isinstance(old, str) or not old or old == filename or pathlib.Path(old).name != old
             or not old.endswith(".md")):
-        return
+        return None
     try:
         path = output_dir / old
         with path.open(encoding="utf-8", errors="replace") as f:
             head = f.read(2000)
-        if f"| Session ID | `{session_id}` |" in head:
+        if f"| Session ID | `{session_id}` |" not in head:
+            return None
+        if _as_exported(path, entry):
             path.unlink()
+            return None
     except OSError:
-        pass
+        return None
+    if isinstance((entry or {}).get("sha256"), str):
+        return f"kept {old}: it was changed after its export"
+    return f"kept {old}: exported before changes were tracked"
+
+
+def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str,
+                 text: str) -> tuple[str, list[str]]:
+    """Write one session's file. Returns (its SHA-256, notes about files that were kept)."""
+    notes = []
+    out_path = output_dir / filename
+    data = text.encode("utf-8")
+    same_name = (entry or {}).get("filename") == filename and isinstance((entry or {}).get("sha256"), str)
+    if same_name and out_path.is_file() and not _as_exported(out_path, entry):
+        n, aside = 1, out_path.with_name(out_path.stem + ".edited.md")
+        while aside.exists():
+            n += 1
+            aside = out_path.with_name(f"{out_path.stem}.edited-{n}.md")
+        out_path.replace(aside)
+        notes.append(f"kept your changes to {filename} as {aside.name}")
+    out_path.write_bytes(data)
+    note = drop_previous(output_dir, entry, filename, session_id)
+    if note:
+        notes.append(note)
+    return hashlib.sha256(data).hexdigest(), notes
 
 
 # ---------------------------------------------------------------------------
@@ -343,16 +385,18 @@ def export_claude(
             continue
 
         filename = make_filename(session["date_token"], session["title"], session_id)
-        out_path = output_dir / filename
-        out_path.write_text(make_markdown(session, "Claude Code"), encoding="utf-8")
-        drop_previous(output_dir, meta.get(session_id), filename, session_id)
+        sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
+                                     make_markdown(session, "Claude Code"))
 
         meta[session_id] = {
             "last_exported_mtime": mtime,
             "filename": filename,
+            "sha256": sha256,
         }
         exported += 1
         print(f"→ {filename}")
+        for note in notes:
+            print(f"      {note}")
 
     save_meta(meta_path, meta)
     return exported
@@ -534,16 +578,18 @@ def export_codex(
             continue
 
         filename = make_filename(session["date_token"], session["title"], session_id)
-        out_path = output_dir / filename
-        out_path.write_text(make_markdown(session, "Codex CLI"), encoding="utf-8")
-        drop_previous(output_dir, meta.get(session_id), filename, session_id)
+        sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
+                                     make_markdown(session, "Codex CLI"))
 
         meta[session_id] = {
             "last_updated_at": row.get("updated_at", 0),
             "filename": filename,
+            "sha256": sha256,
         }
         exported += 1
         print(f"→ {filename}")
+        for note in notes:
+            print(f"      {note}")
 
     save_meta(meta_path, meta)
     return exported

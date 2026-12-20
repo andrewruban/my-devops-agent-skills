@@ -384,23 +384,36 @@ with tempfile.TemporaryDirectory() as tmp:
           (r.stdout, md_names(out / "codex")))
 
     # What may be removed as "the earlier file of this session", asked of the function itself.
+    import hashlib
     import importlib.util
     spec = importlib.util.spec_from_file_location("export_dialogs", EXPORT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     box = tmp / "drop"
     box.mkdir()
-    (box / "mine.md").write_text(f"# t\n\n| Session ID | `{C1}` |\n", encoding="utf-8")
+    mine = f"# t\n\n| Session ID | `{C1}` |\n"
+    sha = hashlib.sha256(mine.encode("utf-8")).hexdigest()
+    for name in ("mine.md", "edited.md", "untracked.md"):
+        (box / name).write_text(mine + ("\nA note of my own.\n" if name == "edited.md" else ""), encoding="utf-8")
     (box / "taken.md").write_text(f"# t\n\n| Session ID | `{C2}` |\n", encoding="utf-8")
-    (tmp / "outside.md").write_text(f"| Session ID | `{C1}` |\n", encoding="utf-8")
-    mod.drop_previous(box, {"filename": "taken.md"}, "new.md", C1)
-    mod.drop_previous(box, {"filename": "../outside.md"}, "new.md", C1)
-    mod.drop_previous(box, {"filename": 7}, "new.md", C1)
-    mod.drop_previous(box, {"filename": "gone.md"}, "new.md", C1)
-    kept = (box / "taken.md").exists() and (tmp / "outside.md").exists() and (box / "mine.md").exists()
-    mod.drop_previous(box, {"filename": "mine.md"}, "new.md", C1)
-    check("I5 the earlier file goes only when it still holds this session: not a file another session took over, "
-          "not a path outside the folder, and a broken entry raises nothing", kept and not (box / "mine.md").exists())
+    (tmp / "outside.md").write_text(mine, encoding="utf-8")
+    quiet = [mod.drop_previous(box, {"filename": "taken.md", "sha256": sha}, "new.md", C1),
+             mod.drop_previous(box, {"filename": "../outside.md", "sha256": sha}, "new.md", C1),
+             mod.drop_previous(box, {"filename": 7}, "new.md", C1),
+             mod.drop_previous(box, {"filename": "gone.md", "sha256": sha}, "new.md", C1)]
+    check("I5 no file goes that another session took over or that lies outside the folder, and a broken entry "
+          "raises nothing", quiet == [None] * 4 and (box / "taken.md").exists() and (tmp / "outside.md").exists(),
+          quiet)
+    note = mod.drop_previous(box, {"filename": "edited.md", "sha256": sha}, "new.md", C1)
+    check("I5b an earlier file changed after its export is kept, with a note",
+          (box / "edited.md").exists() and "edited.md" in (note or "") and "changed after its export" in (note or ""),
+          note)
+    note = mod.drop_previous(box, {"filename": "untracked.md"}, "new.md", C1)
+    check("I5c an earlier file of an export that recorded no digest is kept, with a note",
+          (box / "untracked.md").exists() and "untracked.md" in (note or ""), note)
+    note = mod.drop_previous(box, {"filename": "mine.md", "sha256": sha}, "new.md", C1)
+    check("I5d an earlier file that is still what the export wrote is removed",
+          note is None and not (box / "mine.md").exists(), note)
 
     # --- options of the export -----------------------------------------------------------------------------
     out2 = tmp / "out-claude"
@@ -428,6 +441,54 @@ with tempfile.TemporaryDirectory() as tmp:
           r.stdout + r.stderr)
     r = run(EXPORT, home, "--source", "elsewhere")
     check("O5 an unknown --source is a usage error", r.returncode == 2 and "invalid choice" in r.stderr, r.stderr)
+
+    # --- a file the user changed after its export is never lost -------------------------------------------
+    c1_path, x_path = out / "claude" / C1_MD, out / "codex" / renamed
+    for path in (c1_path, x_path):
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write("\nMy own note: ask about the probe timeout.\n")
+    path = proj_a / f"{C1}.jsonl"
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(c_user("And the liveness probe?", "2026-03-09T12:00:00.000Z")) + "\n")
+    os.utime(path, (T0 + 500, T0 + 500))
+    with (sessions / "rollout-x1.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(x_msg("user", "And the production cluster?")) + "\n")
+    conn = sqlite3.connect(str(db))
+    conn.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (epoch(2026, 4, 11, 8, 0), X1))
+    conn.commit()
+    conn.close()
+    r = run(EXPORT, home)
+    aside = C1_MD[:-len(".md")] + ".edited.md"
+    again = X1_MD.replace("20260407", "20260411")
+    c1 = read(c1_path)
+    check("I6 a file changed after its export moves to <name>.edited.md when its session is exported again "
+          "under the same name",
+          last_line(r) == f"Exported 1 Claude + 1 Codex = 2 sessions → {out}"
+          and "And the liveness probe?" in c1 and "My own note" not in c1
+          and "My own note" in read(out / "claude" / aside) and f"kept your changes to {C1_MD} as {aside}" in r.stdout,
+          (r.stdout, md_names(out / "claude")))
+    check("I7 a file changed after its export stays when its session is exported again under another name",
+          md_names(out / "codex") == sorted([renamed, again, X3_MD]) and "My own note" in read(x_path)
+          and "And the production cluster?" in read(out / "codex" / again)
+          and f"kept {renamed}: it was changed after its export" in r.stdout, (r.stdout, md_names(out / "codex")))
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(c_user("And the startup probe?", "2026-03-09T13:00:00.000Z")) + "\n")
+    os.utime(path, (T0 + 600, T0 + 600))
+    with c1_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA second note.\n")
+    r = run(EXPORT, home)
+    aside2 = C1_MD[:-len(".md")] + ".edited-2.md"
+    check("I8 a second changed copy gets its own name, and the first one is not written over",
+          "A second note." in read(out / "claude" / aside2) and "A second note." not in read(out / "claude" / aside)
+          and "And the startup probe?" in read(c1_path), (r.stdout, md_names(out / "claude")))
+    rep_dir = tmp / "reports-kept"
+    r = run(ANALYZE, home, "--input", out, "--output", rep_dir)
+    reports = sorted(rep_dir.glob("*.md"))
+    rep = read(reports[0]) if reports else ""
+    check("A10 the report counts a session once when a kept copy lies next to its newer export",
+          r.returncode == 0 and "Found 8 exported dialog files." in r.stdout
+          and "Left out 3 earlier copies" in r.stdout and "| Total sessions | 5 |" in rep
+          and "And the startup probe?" not in rep, r.stdout + r.stderr)
 
 print("all export-dialogs checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

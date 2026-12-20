@@ -397,6 +397,17 @@ def main() -> int:
         if parsed:
             sessions.append(parsed)
 
+    # One session, one row: a file changed after its export stays next to the newer export of its session.
+    newest = {}
+    for s in sessions:
+        key = s["session_id"] or str(s["path"])
+        rank = (s["updated"] or "", s["path"].stat().st_mtime)
+        if key not in newest or rank > newest[key][0]:
+            newest[key] = (rank, s)
+    if len(newest) < len(sessions):
+        print(f"Left out {len(sessions) - len(newest)} earlier copies of sessions that were exported again.")
+        sessions = [s for _, s in newest.values()]
+
     print(f"Parsed {len(sessions)} sessions successfully.")
 
     # Sort by created date
