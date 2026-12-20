@@ -12,9 +12,9 @@ A description answers, in order, the questions a reviewer would otherwise ask: w
 ## The shape
 The description is these parts, in this order. Leave out a part that has nothing to say; never pad one.
 
-A part that is left out leaves no trace: no heading, and no sentence that says it is empty. Do not write "Nothing is required after merge" or "No follow-up is planned", and name a rollback only inside part 5. The reader takes a missing part to mean there is nothing there, and a line that says so only makes a small change read like a large one. A one-line change is often just parts 1, 2 and 4.
+A part that is left out leaves no trace: no heading, and no sentence that says it is empty. Do not write "Nothing is required after merge" or "No follow-up is planned", and name a rollback only inside part 5. The reader takes a missing part to mean there is nothing there, and a line that says so only makes a small change read like a large one. A one-line change is often just parts 1, 2 and 4. A fact is not padding: when merging deploys nothing, how the change ships still goes in the context line.
 
-1. **Context line** — `Part of <ticket> — <one-line context>. Raised by <who>; <owner> owns this repo.` Add `Merging to main deploys.` when true.
+1. **Context line** — `Part of <ticket> — <one-line context>. Raised by <who>; <owner> owns this repo.` Add `Merging to main deploys.` when true. When it deploys nothing, say what does: `Merging deploys nothing; it ships with <the release, job or apply step>.`
 2. **What changes** — the path, one sentence, the minimal diff in a fenced block, and what in the same file or area is deliberately left untouched.
 3. **`<line>` is load-bearing** — one heading per non-obvious line: why it is there, what breaks without it, precedent MRs that did the same.
 4. **⚠️ What was verified (<date>), and what was not** — the evidence with numbers, then the unverified points. Who else reads this change: a table `consumer | effect`.
