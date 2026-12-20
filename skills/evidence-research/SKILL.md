@@ -73,10 +73,10 @@ timeout --kill-after=30s 25m codex --search exec -s read-only --skip-git-repo-ch
 `--search` goes before `exec`. A non-zero exit or an empty `verdicts.json`: show the last 20 lines of
 `checker.log` and use the fallback.
 
-**Fallback, Codex unavailable:** two independent `general-purpose` subagents on Opus, each given
-`references/checker-prompt.md` with `<ROOT>` filled in. Merge their verdicts into `verdicts.json`: a claim is
-SUPPORTED only when both say so. Record the checker as `"Claude Opus ×2 (same model family)"`: a weaker
-check, not enough for money or legal claims.
+**Fallback, Codex unavailable:** two independent `general-purpose` subagents on the model of this session,
+never a smaller one, each given `references/checker-prompt.md` with `<ROOT>` filled in. Merge their verdicts
+into `verdicts.json`: a claim is SUPPORTED only when both say so. Record the checker as
+`"<model of this session> ×2 (same model family)"`: a weaker check, not enough for money or legal claims.
 
 Judgements without a URL (grouping, ranking, scoring) are checked blind: the other model does the same task
 on the same inputs without seeing the author's labels; report the share of matches.
