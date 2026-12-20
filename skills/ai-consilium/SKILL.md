@@ -78,8 +78,14 @@ If the task keeps a review log (`REVIEW-LOG-*.md`), write the entry there per th
 ## Run
 
 Shell variables do not persist between Bash calls: each block below sets its own. Fill `<scratchpad>`, `<topic>`,
-`<N>`, `<skill base directory>` (given when this skill loads) and the directories before running. `AGY_MODEL` is the one place the Antigravity model is set
-(Gemini 4 Neon needs `GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway; check `agy models`).
+`<N>`, `<skill base directory>` (given when this skill loads) and the directories before running.
+
+**Models.** Neither command names a model: each participant reviews with the default of its own CLI, so a
+newer default is picked up without a change here. A model is named in two cases. For agy, the block below
+passes `--model` when the environment variable `AGY_MODEL` is set: the user exports it to pin a model for
+every round, or you set it for one round when the user asks, to an id from `agy models` (some models need
+`GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `-m <id>` after `exec` when
+the user asks. Report a named model next to that participant's verdict.
 
 **Directories given to participants** (`-C`, `--add-dir`): only the repos the review needs. Never a directory that
 holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): name the narrowest
@@ -101,11 +107,12 @@ Antigravity (agy 1.5.29). The prompt is one line pointing at the request file, s
 limit; agy gets `$S/in`, not `$S`:
 
 ```bash
-S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>; AGY_MODEL=gemini-4-hydrogen-high
+S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>
+M=(); [ -n "${AGY_MODEL:-}" ] && M=(--model "$AGY_MODEL")
 command rm -f "${S:?}/${R:?}.agy-raw.json" "${S:?}/${R:?}.agy.json" "${S:?}/${R:?}.agy.exit"
 cd <repo root> || { echo cd-failed > "$S/$R.agy.exit"; echo "exit=cd-failed"; exit 1; }
 timeout --kill-after=30s 25m agy -p "Read $S/in/$R-request.md and follow it exactly." \
-  --mode plan --sandbox --model "$AGY_MODEL" --settings "$K/agy-settings-ro.json" --print-timeout 20m \
+  --mode plan --sandbox "${M[@]}" --settings "$K/agy-settings-ro.json" --print-timeout 20m \
   --add-dir "$S/in" [--add-dir <other dir> ...] \
   --json-schema "$K/response-schema.json" --output-format json \
   > "$S/$R.agy-raw.json" 2> "$S/$R.agy.log"; rc=$?; echo "$rc" > "$S/$R.agy.exit"; echo "exit=$rc"
