@@ -1,5 +1,5 @@
 # Offline checks for every pull request: catalog validation, script checks, converter tests and regression cases.
-# They need python3 only and no secrets. README.md, "CI", lists what runs.
+# They need python3, git and bash, and no secrets. README.md, "CI", lists what runs.
 name: offline-checks
 
 on:
@@ -22,5 +22,6 @@ jobs:
       - run: python3 -I scripts/check-install-project.py
       - run: python3 -I scripts/check-doctor.py
       - run: python3 -I skills/skill-forge/evals/check_run_evals.py
+      - run: python3 -I skills/task-status/evals/check_git_evidence.py
       - run: python3 -I skills/terraform-review/evals/check_plan_to_changes.py
       - run: python3 -I skills/terraform-review/evals/check_regressions.py

@@ -1,7 +1,7 @@
 ---
 name: task-status
 description: Use when the user asks what has been done on a Jira task, whether it can be closed, or to study or compare tasks by key or URL ("изучи задачу PROJ-…", "что сделано по PROJ-…", "можно ли закрывать", "check & analyze <jira link>", "в чем разница между задачами"). Also run directly as /task-status. Read-only.
-compatibility: "Requires `git` and Jira and GitLab MCP tools. Looks for local clones under TASK_STATUS_ROOT, by default ~/work."
+compatibility: "Requires `git`, `bash` and Jira and GitLab MCP tools. Looks for local clones under TASK_STATUS_ROOT, by default ~/work."
 argument-hint: "<KEY or Jira URL> [<KEY> ...]"
 ---
 
@@ -18,7 +18,7 @@ It never fetches, transitions, comments or edits.
    If the search fails (VPN off, DNS, auth), take MRs from the Jira remote links and the clones' merge commits, and say in the footer that MR state was not checked: a remote link keeps the title from when it was posted, so its "Draft:" may be stale.
 4. **Local clones**, the only source for any other GitLab instance the MCP server does not reach:
    `bash <skill base directory>/git-evidence.sh <KEY>` (the base directory is given when this skill loads)
-   When several clones share one origin, use the one with the freshest fetch. A fetch older than 24h makes that repo's lines "по состоянию на <fetch time>"; offer `git fetch` and ask first, since it changes local refs.
+   When several clones share one origin, use the one with the freshest fetch. A fetch older than 24h, or one the script reports as `unknown`, makes that repo's lines "по состоянию на <fetch time>"; offer `git fetch` and ask first, since it changes local refs.
 
 ## Judge
 

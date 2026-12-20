@@ -12,6 +12,11 @@ root=${2:-${TASK_STATUS_ROOT:-$HOME/work}}
 since=${3:-180.days}
 now=$(date +%s)
 
+# Seconds since the epoch when a file last changed. GNU stat first: on BSD and macOS it prints nothing and
+# fails, so the BSD form runs. The other order would not work: GNU stat reads -f as "file system", prints
+# that report to stdout and only then fails.
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
+
 # -type d skips worktrees and submodules, whose .git is a file.
 find "$root" -maxdepth 6 -type d -name .git -prune 2>/dev/null | sed 's|/\.git$||' | sort | while read -r r; do
   all=$(git -C "$r" log --all --since="$since" -i --grep="$key" --format='%h' 2>/dev/null)
@@ -19,10 +24,12 @@ find "$root" -maxdepth 6 -type d -name .git -prune 2>/dev/null | sed 's|/\.git$|
   [ -z "$all$br" ] && continue
 
   def=$(git -C "$r" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo HEAD)
-  if [ -f "$r/.git/FETCH_HEAD" ]; then
-    age="$(( (now - $(stat -f %m "$r/.git/FETCH_HEAD")) / 3600 ))h ago"
-  else
+  if [ ! -f "$r/.git/FETCH_HEAD" ]; then
     age=never
+  elif fetched=$(mtime "$r/.git/FETCH_HEAD") && [ -n "$fetched" ]; then
+    age="$(( (now - fetched) / 3600 ))h ago"
+  else
+    age=unknown
   fi
 
   echo "== $r"
