@@ -8,7 +8,7 @@ the pilot measures. A colleague trying a skill for the first time starts with [O
 
 | | terraform-review | flux-debugging |
 |---|---|---|
-| Owner | unassigned | unassigned |
+| Owner | @andrewruban | @andrewruban |
 | Supported input | `changes.json`, schema `"1"`, made by `scripts/plan_to_changes.py` from `terraform show -json` or `terragrunt show -json`; stateful and access-control lists cover the AWS provider | one Flux HelmRelease after a chart version update: de-identified `kubectl get helmrelease -o yaml`, optionally the HelmChart, HelmRepository and OCIRepository status, or `flux get helmreleases` output; APIs `helm.toolkit.fluxcd.io/v2` and `source.toolkit.fluxcd.io/v1` |
 | Not supported | raw plans, state, `.tfvars`, HCL review, attribute-level rules | Kustomizations, drift, image automation, commands against a cluster, the workload's own failure after a failed upgrade |
 | Current version | 1.0.0 | 0.1.0 |

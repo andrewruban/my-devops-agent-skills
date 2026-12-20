@@ -7,7 +7,7 @@ logged in. The example is invented; nothing here touches a cluster.
 ## 1. Get the catalog
 
 ```bash
-git clone <catalog-url> skills-catalog
+git clone https://github.com/andrewruban/my-devops-agent-skills.git skills-catalog
 cd skills-catalog
 CATALOG=$PWD
 ```
