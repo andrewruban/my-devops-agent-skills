@@ -357,20 +357,24 @@ scripts/validate.sh skills/<name>       # one skill
 uvx --from skills-ref agentskills validate skills/<name>
 ```
 
-`scripts/validate.sh` checks that `name` and `description` are present and valid, that `compatibility`, when
-present, is 1 to 500 characters, that `name` equals the folder
-and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
+`scripts/validate.sh` checks that the frontmatter is the YAML it looks like (an unquoted value with a colon
+followed by a space, or one cut short by ` #`, is an error that says to quote the value), that `name` and
+`description` are present and valid, that `compatibility`, when present, is 1 to 500 characters, that `name`
+equals the folder and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
 `scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/` hardcodes a user skills
 path, that `evals/evals.json` parses and lists existing files, and that `evals/triggers.json` is a list of
-`query` and `should_trigger` pairs. It exits 1 on any error. The checks live in
-`skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs the same checks in any catalog.
+`query` and `should_trigger` pairs. It exits 1 on any error, and on a folder that holds no skill. The checks
+live in `skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs the same checks in any catalog.
+It reads the frontmatter without a YAML library, so the reference validator below stays the second opinion
+on a new skill.
 
 `skills-ref` is the PyPI package of the reference validator from [agentskills/agentskills](https://github.com/agentskills/agentskills); its command is `agentskills`.
 
 ## CI
 
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator, the install, upgrade and rollback check of `install-project.py`, the check of `doctor.py` against a
+validator and the check of the validator itself against throwaway skills, the install, upgrade and rollback
+check of `install-project.py`, the check of `doctor.py` against a
 throwaway home folder and stand-in commands, the check of the eval runner against stand-ins for both clients,
 the check of `git-evidence.sh` of jira-task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
 check of `check_description.py` of writing-mr-descriptions against answers written by hand, the converter
@@ -381,6 +385,7 @@ step that exits non-zero fails the run. The same commands, locally:
 scripts/validate.sh
 python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
+python3 -I skills/skill-forge/evals/check_validate_skills.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
 python3 -I skills/jira-task-status/evals/check_git_evidence.py
 python3 -I skills/writing-mr-descriptions/evals/check_check_description.py

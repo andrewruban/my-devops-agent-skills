@@ -21,6 +21,7 @@ jobs:
       - run: scripts/validate.sh
       - run: python3 -I scripts/check-install-project.py
       - run: python3 -I scripts/check-doctor.py
+      - run: python3 -I skills/skill-forge/evals/check_validate_skills.py
       - run: python3 -I skills/skill-forge/evals/check_run_evals.py
       - run: python3 -I skills/jira-task-status/evals/check_git_evidence.py
       - run: python3 -I skills/writing-mr-descriptions/evals/check_check_description.py

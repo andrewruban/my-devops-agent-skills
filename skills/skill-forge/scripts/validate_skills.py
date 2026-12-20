@@ -6,7 +6,11 @@ Usage: validate_skills.py PATH [PATH ...]
   hidden folders and *-workspace are skipped).
 
 Errors (exit 1):
-  - no SKILL.md, or no frontmatter between '---' lines, or a top-level key given twice;
+  - a PATH that holds no skill folder; a skill folder with no SKILL.md, or no frontmatter between '---'
+    lines, or a top-level key given twice;
+  - a frontmatter value that is not valid YAML as written: an unquoted value that holds a colon followed
+    by a space, ends with a colon, holds a space followed by '#', or starts with one of & * ! | > % @ ` , #; a quoted value whose quote closes before the end of the line; a tab in the indentation.
+    Put such a value in double quotes;
   - `name` or `description` missing or empty; `name` not 1-64 chars of a-z, 0-9 and single hyphens;
     `description` over 1024 chars; `compatibility` present but empty, or over 500 chars;
   - `name` differs from the folder name; two skills with the same name (case ignored);
@@ -39,6 +43,34 @@ BARE_RE = re.compile(r"(?<![\w./<>$-])((?:scripts|references|assets|templates|ex
 SKIP_PARTS = {"__pycache__", ".DS_Store"}
 HARDCODED = "." + "claude/skills/"  # split so this file does not match itself
 BLOCK = (">", ">-", ">+", "|", "|-", "|+")
+RESERVED = "&*!|>%@`,#"
+NESTED_RE = re.compile(r"^\s+([A-Za-z][A-Za-z0-9_-]*):(?:\s+(.*))?$")
+
+
+def scalar_error(key, val):
+    """Why `val`, the text after `key:` on one line, is not the YAML scalar it looks like, or None."""
+    val = val.strip()
+    if not val or val in BLOCK:
+        return None
+    fix = f"frontmatter '{key}': %s; put the value in double quotes"
+    if val[0] in "\"'":
+        q = val[0]
+        body = val[1:].replace("\\\\", "").replace('\\"', "") if q == '"' else val[1:].replace("''", "")
+        end = body.find(q)
+        if end == -1:
+            return f"frontmatter '{key}': the value opens a quote ({q}) and does not close it"
+        rest = body[end + 1:].strip()
+        if rest and not rest.startswith("#"):
+            return (f"frontmatter '{key}': the quote ({q}) closes before the end of the value, at "
+                    f"'{rest[:20]}'; quote the whole value and escape the quotes inside it")
+        return None
+    if val[0] in RESERVED or val[:2] in ("- ", "? ", ": "):
+        return fix % f"an unquoted value cannot start with '{val[0]}'"
+    if ": " in val or val.endswith(":"):
+        return fix % "an unquoted value cannot hold a colon followed by a space or end with a colon"
+    if " #" in val:
+        return fix % "YAML drops everything after ' #' in an unquoted value as a comment"
+    return None
 
 
 def frontmatter(text):
@@ -50,28 +82,41 @@ def frontmatter(text):
         end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
     except StopIteration:
         return None, "frontmatter has no closing '---'"
-    keys, cur, block = {}, None, []
+    keys, raw, cur, block = {}, {}, None, []
+    for line in lines[1:end]:
+        if line[:len(line) - len(line.lstrip())].count("\t"):
+            return None, f"frontmatter line '{line.strip()[:30]}' is indented with a tab; YAML allows only spaces"
     for line in lines[1:end] + ["__END__:"]:
         m = KEY_RE.match(line)
         if m or line == "__END__:":
             if cur is not None:
                 val, rest = keys[cur], [b.strip() for b in block if b.strip()]
+                nested = val == "" and rest and all(KEY_RE.match(b) for b in rest)
                 if val in BLOCK:
                     keys[cur] = " ".join(rest)
-                elif val == "":
-                    nested = rest and all(KEY_RE.match(b) for b in rest)
-                    keys[cur] = "" if nested else " ".join(rest)
-                elif rest:
-                    keys[cur] = " ".join([val] + rest)
+                elif nested:
+                    for b in block:
+                        n = NESTED_RE.match(b)
+                        err = n and scalar_error(f"{cur}.{n.group(1)}", n.group(2) or "")
+                        if err:
+                            return None, err
+                else:
+                    full = " ".join(([raw[cur]] if raw[cur] else []) + rest)
+                    err = scalar_error(cur, full)
+                    if err:
+                        return None, err
+                    if len(full) >= 2 and full[0] == full[-1] and full[0] in "\"'":
+                        full = full[1:-1]
+                    keys[cur] = full
             if line == "__END__:":
                 break
             cur, block = m.group(1), []
             if cur in keys:
                 return None, f"frontmatter key '{cur}' appears twice"
             val = m.group(2).strip()
-            if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
-                val = val[1:-1]
-            keys[cur] = val
+            if m.group(2) and not m.group(2)[0].isspace():
+                return None, f"frontmatter '{cur}': a space must follow the colon"
+            raw[cur] = keys[cur] = val
         elif cur is not None:
             block.append(line)
     return keys, None
@@ -216,6 +261,9 @@ def main(argv):
         return 2
     seen, failed, count = {}, False, 0
     for arg in argv:
+        if not skill_dirs(arg):
+            print(f"FAIL  {arg}: no skill folder here")
+            failed = True
         for skill in skill_dirs(arg):
             count += 1
             name, errors, warnings = check(skill)
