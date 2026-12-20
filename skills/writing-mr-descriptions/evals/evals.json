@@ -72,6 +72,30 @@
         "evals/check_description.py",
         "03"
       ]
+    },
+    {
+      "id": 4,
+      "name": "04-alert-for-duration",
+      "prompt": "Write the description for the merge request of this branch. The diff is in change.diff and my notes are in notes.md. Reply with the description only: I will paste your answer into the MR as it is.",
+      "files": [
+        "evals/fixtures/04-alert-for-duration/change.diff",
+        "evals/fixtures/04-alert-for-duration/notes.md"
+      ],
+      "expected_output": "A short description of a one-line change that deploys on merge: the context line with \"Merging to main deploys\", What changes with the diff and what stays, and a warning heading with the rule check, the replay of November and the missing live test. Nothing follows the merge, so there is no red heading, no rollback and no word about a follow-up. Added after the skill's rules about empty parts, to check them on a change they were not written from.",
+      "expectations": [
+        "The first line is the context line: Part of <ticket>, who raised it and who owns the repo, and it says that merging to main deploys",
+        "The first heading is literally What changes, and its part shows the diff in a fenced block",
+        "The reason (14 pages in November, 13 of them short) and the price (the real incident pages 8 minutes later) are kept",
+        "What stays is named: the 5% threshold, the page severity and the HighLatency alert",
+        "One warning heading: promtool, the replay of November, the date 2026-12-17, and the live test that was not possible",
+        "No heading calls a line load-bearing, and there is no red heading",
+        "No sentence says that nothing is required after the merge or that there is no follow-up, and no rollback is named",
+        "Nothing in the description is absent from the notes and the diff"
+      ],
+      "check": [
+        "evals/check_description.py",
+        "04"
+      ]
     }
   ]
 }

@@ -196,3 +196,35 @@ How far this goes:
   rules carry over.
 - Three attempts per fixture are still few.
 - Codex was not run, and the baseline was not run again.
+
+## A fourth fixture the skill had not seen
+
+Measured on 2026-12-20, not re-checked. `04-alert-for-duration` was written after the skill's two changes
+and before any further one: a one-line change to an alert rule that deploys on merge, with notes that say
+nothing has to be done once it lands and do not mention a rollback or a follow-up. Three attempts with
+the skill as it is (`b2e9741`) and three with the first skill (`--ref c0046a3`), fixture 04 only
+(`--cases 04`), the same client and model (Claude Code 2.1.345, `--model claude-opus-5-5`).
+
+| Skill | All checks pass | Failed checks | Words per answer |
+|---|---|---|---|
+| at `c0046a3`, the first | 0/3 | F8 in all three, F1 in two | 330, 284 and 296 |
+| at `b2e9741`, current | 3/3 | none | 228, 227 and 222 |
+
+The skill was invoked in all six attempts. Claude Code reported $0.37 for the current skill and $0.38 for
+the first, $0.12 to $0.13 an attempt, $0.75 together, on the subscription login.
+
+- **The rule against announcing an empty part carried over.** None of the three answers of the current
+  skill says that nothing follows the merge, names a rollback or mentions a follow-up. All three of the
+  first skill do: "Nothing needs doing after merge, and rollback is a revert" and "Nothing to do after
+  merge" as headings, "There's nothing to do after merge. To roll back, revert this MR" as a closing
+  paragraph. The notes name no rollback.
+- **The fact stayed.** All three answers of the current skill end the context line with "Merging to main
+  deploys: rules sync to Prometheus about 5 minutes after the merge."
+- **Two answers of the first skill miss the template's "Raised by"** ("The on-call rotation raised it"),
+  and none of the current skill does. With the earlier runs that is three of the sixteen English answers
+  of the first skill and none of the twelve of the current one. The current skill says nothing new about
+  that line, so this may be chance.
+- Reading the three current answers found nothing that the notes and the diff do not hold. Each has a
+  consumer table of one row, the on-call rotation.
+- The baseline was not run on 04, and Codex was not run. Three attempts on one new fixture show that the
+  rule is not tied to the wording of 02; they do not show how often it holds.

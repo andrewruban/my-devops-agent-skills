@@ -1,0 +1,13 @@
+diff --git a/alerts/service-a.yaml b/alerts/service-a.yaml
+--- a/alerts/service-a.yaml
++++ b/alerts/service-a.yaml
+@@ -6,7 +6,7 @@ groups:
+       - alert: HighErrorRate
+         expr: |
+           sum(rate(http_requests_total{service="service-a",code=~"5.."}[5m]))
+             / sum(rate(http_requests_total{service="service-a"}[5m])) > 0.05
+-        for: 2m
++        for: 10m
+         labels:
+           severity: page
+         annotations:

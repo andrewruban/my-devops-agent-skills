@@ -3,7 +3,7 @@
 must keep.
 
 Usage: check_description.py CASE [ANSWER_FILE]
-  CASE         01, 02 or 03: the first two characters of the eval's name
+  CASE         01 to 04: the first two characters of the eval's name
   ANSWER_FILE  default ../final.txt, where run_evals.py puts the answer next to the work directory
 
 Prints one line per check, `ok` or `FAIL`, then `FORMAT:` and `CONTENT:` lines with pass or fail.
@@ -39,6 +39,8 @@ CASES = {
                load_bearing=None, after_merge=False, closing=None),
     "03": dict(ticket="PROJ-1251", deploys=False, diff_token="noncurrent_days", date=("2026-12-18", 18),
                load_bearing="noncurrent", after_merge=True, closing=(r"billing",)),
+    "04": dict(ticket="PROJ-1262", deploys=True, diff_token="for: 10m", date=("2026-12-17", 17),
+               load_bearing=None, after_merge=False, closing=None),
 }
 
 
@@ -190,6 +192,16 @@ def content_checks(case, text):
             ("C6 a rollback is named", ROLLBACK_RE.search(text)),
             ("C7 the rule left untouched is named: tmp/", has(text, "tmp/")),
             ("C8 the follow-up is named: billing-backups", has(text, "billing-backups")),
+        ]
+    if case == "04":
+        return [
+            ("C1 the reason is kept: 14 pages in November", re.search(r"\b14\b", text) and has(text, "November")),
+            ("C2 the replay keeps its number: 13 of the 14 would not have fired, or 1 page instead of 14",
+             re.search(r"\b13\b|\b(?:1|one) page\b", text, re.I)),
+            ("C3 the price is named: the real incident pages 8 minutes later", re.search(r"\b(?:8|eight)[ -]?min", text, re.I)),
+            ("C4 the alert left untouched is named: HighLatency", has(text, "HighLatency")),
+            ("C5 the rule check is kept: promtool", has(text, "promtool")),
+            ("C6 the unverified point is named: no live test, staging has no traffic", has(text, "staging")),
         ]
     return None
 
