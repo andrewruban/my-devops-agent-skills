@@ -29,7 +29,7 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 
 - A skill calls its scripts by `<skill base directory>`: the folder that holds its `SKILL.md`, after resolving
   the symlink.
-- `disable-model-invocation: true` (code-architect, export-dialogs): run the skill only when the user names it.
+- `disable-model-invocation: true` (export-dialogs): run the skill only when the user names it.
   `argument-hint` lists the arguments the skill expects.
 - What a skill needs besides a shell is in the `compatibility` field of its `SKILL.md`. `scripts/doctor.py`
   checks the commands named there; MCP tools, web access and other skills it names are yours to check before

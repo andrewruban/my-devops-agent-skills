@@ -37,12 +37,11 @@ path `skills/<name>`.
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
 | [ai-consilium](skills/ai-consilium/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
 
-### Skills, prompts and sessions
+### Skills and sessions
 
 | Skill | What it does |
 |---|---|
 | [skill-forge](skills/skill-forge/SKILL.md) | Turns a short task into a new skill of this catalog: spec, `SKILL.md`, one invented fixture and an eval graded by its marker lines, then validates it |
-| [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
 | [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 
 Skills from other sources that work well alongside these: [RECOMMENDED.md](RECOMMENDED.md).
@@ -84,9 +83,9 @@ To try one skill in a scratch project first, without step 2, follow [ONBOARDING.
 
 A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
 
-- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `task-status`, `skill-forge`
-  and `code-architect` quotes phrases in Russian next to the English ones, and `ai-consilium` presents its
-  results in Russian. Replace them with the words you type.
+- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `task-status` and
+  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-consilium` presents its results
+  in Russian. Replace them with the words you type.
 - **Trackers.** `task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
 - **Denylist.** Yours names your employer and stays outside the repo.
@@ -300,9 +299,9 @@ neither client lists two skills under one name.
 
 The spec allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` in the
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
-([AGENTS.md](AGENTS.md), "Add a skill", step 4). Four skills also set Claude Code fields at the top level,
+([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-consilium, task-status) and `disable-model-invocation` (export-dialogs, code-architect).
+`argument-hint` (ai-consilium, task-status) and `disable-model-invocation` (export-dialogs).
 The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
