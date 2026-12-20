@@ -4,10 +4,10 @@ Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use th
 [Agent Skills](https://agentskills.io/specification) format: one directory per skill under `skills/`, each
 with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
 
-`terraform-plan-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
-behaviour is in [specs/terraform-plan-review.md](specs/terraform-plan-review.md). `terraform-plan-review` and `flux-helmrelease-debugging`
-are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PILOT.md), and
-[ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
+`terraform-plan-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its
+expected behaviour is in [specs/terraform-plan-review.md](specs/terraform-plan-review.md).
+`terraform-plan-review` and `flux-helmrelease-debugging` are in a team pilot: owners, versions, install and
+rollback are in [PILOT.md](PILOT.md), and [ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
 
 ## Skills
 
@@ -51,7 +51,7 @@ Skills from other sources that work well alongside these: [RECOMMENDED.md](RECOM
 The steps for a person. An agent follows [AGENTS.md](AGENTS.md), "Install", which has the same steps with a
 criterion for each.
 
-1. **Clone.** You need `git`, `python3`, and Claude Code or Codex, logged in.
+1. **Clone.** You need `git`, `python3` 3.9 or newer, and Claude Code or Codex, logged in.
 
    ```bash
    git clone https://github.com/andrewruban/my-devops-agent-skills.git
@@ -198,6 +198,8 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 | `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format plus `expected_markers` |
 | `skills/<name>/evals/triggers.json` | requests that should and should not load the skill, in the eval-set format of `skill-creator` |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
+| `skills/<name>/evals/results.md` | what the evals measured: date, client, model, right attempts, cost, and what was not run |
+| `skills/<name>/evals/check_*.py` | offline checks of the skill's scripts and of its eval graders; CI runs them |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
 | `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, and the checks of the scripts themselves, `check-install-project.py` and `check-doctor.py` |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
@@ -360,13 +362,13 @@ uvx --from skills-ref agentskills validate skills/<name>
 `scripts/validate.sh` checks that the frontmatter is the YAML it looks like (an unquoted value with a colon
 followed by a space, or one cut short by ` #`, is an error that says to quote the value), that `name` and
 `description` are present and valid, that `compatibility`, when present, is 1 to 500 characters, that `name`
-equals the folder and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
-`scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/` hardcodes a user skills
-path, that `evals/evals.json` parses and lists existing files, and that `evals/triggers.json` is a list of
-`query` and `should_trigger` pairs. It exits 1 on any error, and on a folder that holds no skill. The checks
-live in `skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs the same checks in any catalog.
-It reads the frontmatter without a YAML library, so the reference validator below stays the second opinion
-on a new skill.
+equals the folder and is unique in the catalog, that every local file a skill names (Markdown links, `<skill
+base directory>/...`, `scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/`
+hardcodes a user skills path, that `evals/evals.json` parses and lists existing files, and that
+`evals/triggers.json` is a list of `query` and `should_trigger` pairs. It exits 1 on any error, and on a folder
+that holds no skill. The checks live in `skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs
+the same checks in any catalog. It reads the frontmatter without a YAML library, so the reference validator
+below stays the second opinion on a new skill.
 
 `skills-ref` is the PyPI package of the reference validator from [agentskills/agentskills](https://github.com/agentskills/agentskills); its command is `agentskills`.
 
@@ -412,14 +414,14 @@ python3 -I skills/terraform-plan-review/evals/check_regressions.py
 
 ### Model evals in CI
 
-`.github/workflows/llm-evals.yml` runs the terraform-plan-review evals in Claude Code, with and without the skill,
-and only when someone with write access starts it from the Actions tab. Each run gets a work directory
-holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade
-step fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are
-reported, not gated. Answers, `meta.json`, `stderr.txt` and `results.json` are kept as an artifact for 14
-days. The job installs bubblewrap first: the runner has Claude Code scrub credentials from subprocesses, and
-on Linux Claude Code refuses to start that way without it. The
-`repeat` input runs every fixture that many times, at that many times the cost.
+`.github/workflows/llm-evals.yml` runs the terraform-plan-review evals in Claude Code, with and without the
+skill, and only when someone with write access starts it from the Actions tab. Each run gets a work directory
+holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade step
+fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are reported, not
+gated. Answers, `meta.json`, `stderr.txt` and `results.json` are kept as an artifact for 14 days. The job
+installs bubblewrap first: the runner has Claude Code scrub credentials from subprocesses, and on Linux Claude
+Code refuses to start that way without it. The `repeat` input runs every fixture that many times, at that many
+times the cost.
 
 It runs only after these repository settings exist:
 
@@ -451,13 +453,14 @@ The first run through `run_evals.py` in CI has not happened yet.
 Skills here are written for general use: no employer, client, colleague, internal host, repo or ticket
 appears in them.
 
-1. **Draft outside the repo.** Create the skill in `~/.claude/skills/<name>`, with this repo's `skill-forge`
-   or Anthropic's `skill-creator`, and test it on real work there. Its eval workspace (`<name>-workspace/`, real prompts and
-   outputs) stays there.
+1. **Draft outside the repo.** Create the skill in `~/.claude/skills/<name>`, with this repo's `skill-forge` or
+   Anthropic's `skill-creator`, and test it on real work there. Its eval workspace (`<name>-workspace/`, real
+   prompts and outputs) stays there.
 2. **Decide whether it can come here.** If it was written for an employer's task and its value is the
    employer's specifics, it stays private: removing the specifics removes the skill. If someone else wrote
    it, it comes here only under a licence that allows it, or rewritten in your own words.
-3. **Copy** `SKILL.md`, `scripts/`, `references/`, `assets/` and `evals/` into `skills/<name>/`, never the workspace.
+3. **Copy** `SKILL.md`, `scripts/`, `references/`, `assets/` and `evals/` into `skills/<name>/`, never the
+   workspace.
 4. **De-identify by hand** what a term search cannot catch:
    - examples and evals: invent them in another domain; use placeholders such as `PROJ-1234`, `!123`,
      `example.com`, `service-a`;

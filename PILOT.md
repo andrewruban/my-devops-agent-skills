@@ -1,8 +1,9 @@
 # Team pilot
 
-Two skills are in the team pilot: `terraform-plan-review` and `flux-helmrelease-debugging`. For each one, this page gives
-the owner, the input it supports, the current version, how to install, check and roll it back, and what
-the pilot measures. A colleague trying a skill for the first time starts with [ONBOARDING.md](ONBOARDING.md).
+Two skills are in the team pilot: `terraform-plan-review` and `flux-helmrelease-debugging`. For each one, this
+page gives the owner, the input it supports, the current version, how to install, check and roll it back, and
+what the pilot measures. A colleague trying a skill for the first time starts with
+[ONBOARDING.md](ONBOARDING.md).
 
 ## Skills
 
