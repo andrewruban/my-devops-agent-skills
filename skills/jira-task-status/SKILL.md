@@ -20,6 +20,8 @@ It never fetches, transitions, comments or edits.
    `bash <skill base directory>/git-evidence.sh <KEY>` (the base directory is given when this skill loads)
    When several clones share one origin, use the one with the freshest fetch. A fetch older than 24h, or one the script reports as `unknown`, makes that repo's lines "по состоянию на <fetch time>"; offer `git fetch` and ask first, since it changes local refs.
 
+When the user hands over this evidence as files (the issue, the MR search result, the script's output) because a server or the clones are out of reach, read the files instead and name them as the sources.
+
 ## Judge
 
 Split the description into checkable requirements: acceptance criteria, numbered steps, "make sure ..." sentences. Give each one its evidence and one status:
@@ -32,6 +34,8 @@ Split the description into checkable requirements: acceptance criteria, numbered
 | ❌ не сделано | the default branch shows the opposite state (old value still in the config) |
 | ❓ нет следов в git | no MR or commit; may be manual or runtime work: name the read-only check that would prove it |
 
+A Jira comment that says the work was done is not evidence: without an MR or a commit the row is ❓, with the check that would prove it.
+
 Before ❓ or ❌, read the current config on the default branch (`git -C <repo> grep <setting> origin/<default>`): others commit without the key.
 
 Merged is not the same as working in the environment. When a requirement is runtime state (pods, replication, alerts), give the exact read-only command that proves it, and run it only if this session already knows the context or kubeconfig.
@@ -41,9 +45,11 @@ Merged is not the same as working in the environment. When a requirement is runt
 1. `<KEY> — <summary>` · Jira status · assignee · updated · parent and subtasks with statuses.
 2. Requirements table: `# | Требование | Доказательство (MR/коммит, ссылка) | Статус`.
 3. MRs: merged N · open N (list the Drafts) · closed N · reverts N (list them).
-4. Hanging work: branches with unmerged commits, open Drafts, stale fetches. An "unmerged" commit may be a squashed MR left behind: call it hanging only if its change is not on the default branch.
-5. **Можно закрывать?** Да / Нет: что осталось / Нужна проверка: какая. One line of reasons.
+4. Hanging work: branches with unmerged commits, open Drafts, stale fetches, and what the evidence at hand could not show. An "unmerged" commit may be a squashed MR left behind: call it hanging only if its change is not on the default branch.
+5. **Можно закрывать?** Да / Нет: что осталось / Нужна проверка: какая. One line of reasons. «Нет» when any requirement is 🟡, ↩️ or ❌. «Нужна проверка» when none is and at least one is ❓ or is runtime state. «Да» only when every requirement is ✅.
 6. Footer: `verified <YYYY-MM-DD>` and the sources used.
+
+The report is these six parts and nothing else: no line before part 1, no answer to «Можно закрывать?» ahead of part 5, nothing after the footer. The word `verified` stays as it is.
 
 For several keys: the same per key, then a comparison table `Аспект | KEY-1 | KEY-2` (scope, environments, what is done, overlap).
 
