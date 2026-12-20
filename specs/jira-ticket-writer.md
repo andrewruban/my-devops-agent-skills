@@ -24,7 +24,7 @@ skill says so in one "Open question" bullet at the end of Details and does not g
 
 In scope: the description body, for four types of issue (bug or incident, research, performance or
 infrastructure, security or compliance). Out of scope: the ticket's fields, reporting on an existing task
-(`task-status` does that), and sending anything to Jira.
+(`jira-task-status` does that), and sending anything to Jira.
 
 ## Acceptance criteria
 
@@ -48,7 +48,7 @@ checks read a named section (02 C3, 02 C4, 03 C5), so a run without the four sec
 
 T is checked by `run_evals.py run --variant trigger`, which installs the skill's frontmatter without its
 instructions and records whether the client loads it. With `--with skills` the other skills of the catalog
-are installed the same way, so t05 and t08 can go to `task-status` and t06 to `writing-mr-descriptions`.
+are installed the same way, so t05 and t08 can go to `jira-task-status` and t06 to `writing-mr-descriptions`.
 The first run, one attempt per case in Claude Code, is in `evals/results.md`.
 
 ### Fixtures

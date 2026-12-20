@@ -20,7 +20,7 @@ from a spec, or **add** one drafted elsewhere. Repo prose is English.
    skill it names: report it and go on.
 4. Tell the user which folders moved to `<skills-folder>.trash`, every `FAIL` and `warn` line of the doctor,
    and which of these local settings the skills they plan to use still need:
-   - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (task-status);
+   - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (jira-task-status);
    - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.
 
 Installed skills are symlinks into this clone: `git pull` updates them, and every edit happens here.

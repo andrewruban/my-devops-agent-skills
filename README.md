@@ -26,7 +26,7 @@ path `skills/<name>`.
 
 | Skill | What it does |
 |---|---|
-| [task-status](skills/task-status/SKILL.md) | Read-only report of what is done on a Jira task and whether it can be closed, from Jira, GitLab and local clones |
+| [jira-task-status](skills/jira-task-status/SKILL.md) | Read-only report of what is done on a Jira task and whether it can be closed, from Jira, GitLab and local clones |
 | [jira-ticket-writer](skills/jira-ticket-writer/SKILL.md) | Turns debug notes, logs or research into a four-section Jira description |
 | [writing-mr-descriptions](skills/writing-mr-descriptions/SKILL.md) | Structure for MR/PR descriptions: why, what, what is load-bearing, what was verified, what to do after merge |
 
@@ -70,7 +70,7 @@ criterion for each.
    ([doctor.py](#doctorpy)). A client session that was already open may need a restart to list the skills.
 4. **Add what your skills need.** Each `FAIL` or `warn` line of the doctor names a command a skill calls and
    this machine lacks. The full list is the `compatibility` field at the top of each `SKILL.md`; it also
-   names what the doctor cannot check, such as MCP tools. `task-status` reads `TASK_STATUS_ROOT`.
+   names what the doctor cannot check, such as MCP tools. `jira-task-status` reads `TASK_STATUS_ROOT`.
 5. **Optional: recommended plugins** from [RECOMMENDED.md](RECOMMENDED.md).
 6. **Only if you will commit here:** write the private denylist and enable the pre-commit hook
    ([check-anon.sh](#check-anonsh)). Once the hook is on, a commit without a denylist is refused.
@@ -83,10 +83,10 @@ To try one skill in a scratch project first, without step 2, follow [ONBOARDING.
 
 A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
 
-- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `task-status` and
+- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `jira-task-status` and
   `skill-forge` quotes phrases in Russian next to the English ones, and `ai-consilium` presents its results
   in Russian. Replace them with the words you type.
-- **Trackers.** `task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
+- **Trackers.** `jira-task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
 - **Denylist.** Yours names your employer and stays outside the repo.
 
@@ -109,7 +109,7 @@ loads the backup; nothing is deleted. An agent asked to install these skills sho
 this script rather than copy files: copies drift from the repo.
 
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
-loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
+loads a skill. `jira-task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
 
 ### doctor.py
 
@@ -273,30 +273,31 @@ python3 $R grade $S --out $O
   feature off for the run, and the run `codex+descriptions-trigger` shows what the name and the
   description load together.
 - `--with skills` installs the rest of the catalog the same way. A request about an existing Jira task
-  should then load `task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
+  should then load `jira-task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
 - `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 
-`jira-ticket-writer`, `task-status`, `writing-mr-descriptions` and `terraform-plan-review` have a
+`jira-ticket-writer`, `jira-task-status`, `writing-mr-descriptions` and `terraform-plan-review` have a
 `triggers.json`. The first run of `jira-ticket-writer` in Claude Code, one attempt per request with the rest of
 the catalog as neighbours, was right in 8 of 8 ([results.md](skills/jira-ticket-writer/evals/results.md)).
 Claude Code reported $0.79 for it: its own figure at API prices, which is billed when the client runs on an API
 key and counts against the plan's limits when it is logged in with a subscription. The first run of
-`task-status` passed 9 of 10 cases: a request to review a merge request against its task loaded the skill in two
-attempts of three. With "Not for reviewing a merge request" added to its description it loaded in none of three,
-and all ten cases pass ([results.md](skills/task-status/evals/results.md)). The first run of
-`writing-mr-descriptions`, one attempt per request, was right in 10 of 10
-([results.md](skills/writing-mr-descriptions/evals/results.md)). In Codex the same ten requests, one attempt
-each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills without their descriptions, so that run shows
-what the skill's name loads ([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger
-evals: all ten requests"). The first run of `terraform-plan-review`, made while it was named `terraform-review`,
-was right in 10 of 10 in Claude Code and in 8 of 10 in Codex: there a request to review a merge request or
-Terraform code opened the skill in three attempts of three, because Codex picks a skill by its name
+`jira-task-status`, made while it was named `task-status`, passed 9 of 10 cases: a request to review a merge
+request against its task loaded the skill in two attempts of three. With "Not for reviewing a merge request"
+added to its description it loaded in none of three, and all ten cases pass
+([results.md](skills/jira-task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one
+attempt per request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). In
+Codex the same ten requests, one attempt each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills
+without their descriptions, so that run shows what the skill's name loads
+([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests"). The
+first run of `terraform-plan-review`, made while it was named `terraform-review`, was right in 10 of 10 in
+Claude Code and in 8 of 10 in Codex: there a request to review a merge request or Terraform code opened the
+skill in three attempts of three, because Codex picks a skill by its name
 ([results.md](skills/terraform-plan-review/evals/results.md), "Trigger evals, first run"). The skill was renamed
-for that, and its set has not been run under the new name. The sets of `jira-ticket-writer` and `task-status`
-have not been run in Codex. How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger
-evals".
+for that, and its set has not been run under the new name. The sets of `jira-ticket-writer` and
+`jira-task-status` have not been run in Codex, and the set of `jira-task-status` has not been run under its new
+name. How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
@@ -307,7 +308,7 @@ The spec allows only `name`, `description`, `license`, `compatibility`, `metadat
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
 ([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-consilium, task-status) and `disable-model-invocation` (export-dialogs).
+`argument-hint` (ai-consilium, jira-task-status) and `disable-model-invocation` (export-dialogs).
 The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
@@ -333,7 +334,7 @@ path, that `evals/evals.json` parses and lists existing files, and that `evals/t
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
 validator, the install, upgrade and rollback check of `install-project.py`, the check of `doctor.py` against a
 throwaway home folder and stand-in commands, the check of the eval runner against stand-ins for both clients,
-the check of `git-evidence.sh` of task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
+the check of `git-evidence.sh` of jira-task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
 check of `check_description.py` of writing-mr-descriptions against answers written by hand, the converter
 checks and the regression cases of terraform-plan-review. It needs only python3, git and bash and no secrets, and a
 step that exits non-zero fails the run. The same commands, locally:
@@ -343,7 +344,7 @@ scripts/validate.sh
 python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
-python3 -I skills/task-status/evals/check_git_evidence.py
+python3 -I skills/jira-task-status/evals/check_git_evidence.py
 python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
 python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-plan-review/evals/check_regressions.py

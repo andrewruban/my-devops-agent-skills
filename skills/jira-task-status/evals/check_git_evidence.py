@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks git-evidence.sh of task-status: which repos it lists and the age of the last fetch, with the
+"""Checks git-evidence.sh of jira-task-status: which repos it lists and the age of the last fetch, with the
 `stat` of this machine and with stand-ins for GNU and BSD `stat`.
 
-Usage: python3 -I skills/task-status/evals/check_git_evidence.py
+Usage: python3 -I skills/jira-task-status/evals/check_git_evidence.py
 Builds throwaway repos in a temporary folder (one cloned and fetched, one never fetched, one that does not
 mention the key), runs the script against them and removes them. Git runs with the user's and the
 system's Git config switched off. Needs python3, bash and git, runs offline.
