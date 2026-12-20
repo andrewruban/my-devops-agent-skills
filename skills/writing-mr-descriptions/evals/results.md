@@ -155,3 +155,44 @@ for the six attempts, $0.07 to $0.10 each, on the subscription login.
   not checked. The change did not aim at this.
 - The paragraph quotes the phrases the first answers for 02 used, so 02 is a fixture the skill was tuned
   on. No other small change has been tried.
+
+## After "how the change ships goes in the context line", against the first skill
+
+Measured on 2026-12-20, not re-checked. Two versions of the skill side by side, three attempts per
+fixture each: the first one (`--ref c0046a3`, before the paragraph about empty parts) and the one in this
+change, which adds to that paragraph that a fact is not padding and gives the context line a second
+form, `Merging deploys nothing; it ships with <the release, job or apply step>.` The same client and
+model (Claude Code 2.1.345, `--model claude-opus-5-5`). The script gained C6 for 02 (the Thursday release
+is named) and no longer takes "Merging deploys nothing" for a claim that merging deploys.
+
+| Skill | All checks pass | 01 | 02 | 03 | Words per answer for 02 |
+|---|---|---|---|---|---|
+| at `c0046a3`, the first | 4/9 | 2/3 | 0/3 | 2/3 | 265, 277 and 257 |
+| this change | 9/9 | 3/3 | 3/3 | 3/3 | 190, 211 and 216 |
+
+The skill was invoked in all eighteen attempts, and `run_evals.py grade` exits 0. Claude Code reported
+$1.18 for the nine attempts of the first skill and $1.17 for the nine of this one, $0.12 to $0.14 each,
+$2.35 together, on the subscription login.
+
+- **02 has neither the padding nor the lost fact.** All three answers of this change put "Merging deploys
+  nothing; it ships with the release that is cut by hand on Thursdays." in the context line and say
+  nothing about steps after the merge, a rollback or a follow-up. All three answers of the first skill
+  fail F8 and F9, as its two recorded answers did: five of five over both runs.
+- **The context line outside the template's words is not the new paragraph's doing.** The first skill
+  wrote "The SRE on-call raised it at the incident review, and Platform owns this repo." in one of its
+  nine attempts here, and it has no such paragraph. This change did so in none of nine. The run after the
+  paragraph, above, had it in three of six.
+- **All three answers for 03 are in English with this change.** The first skill answered in Russian in
+  one attempt of three, as in one of two before. The change says nothing about language, and three
+  attempts do not show that it caused this.
+- Two of the three answers for 02 still add that saved searches in the log store were not checked, which
+  the notes do not say. The first skill did so in all three.
+
+How far this goes:
+
+- The skill has now been changed twice after reading answers to these three fixtures, and the second
+  form of the context line was written for the fact that 02 lost. Nine of nine is a result on the
+  fixtures the skill was tuned on. A fixture the skill has not seen is the only check of whether the
+  rules carry over.
+- Three attempts per fixture are still few.
+- Codex was not run, and the baseline was not run again.

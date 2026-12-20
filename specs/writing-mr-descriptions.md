@@ -17,7 +17,8 @@ The description, in the language of the repo, with these parts in this order. A 
 is left out, with no heading and no sentence that says it is empty.
 
 1. The context line: `Part of <ticket> — <context>. Raised by <who>; <owner> owns this repo.`, with
-   `Merging to main deploys.` only when it does.
+   `Merging to main deploys.` only when it does. When merging deploys nothing, the line says how the change
+   ships.
 2. A heading that reads literally "What changes": the path, one sentence, the diff in a fenced block, and
    what next to it is deliberately untouched.
 3. One heading per load-bearing line: why the line is there and what breaks without it.
@@ -80,5 +81,5 @@ fact the description needs, in the order the author thought of them.
 | ID | Change | Shape it asks for | Content checks |
 |---|---|---|---|
 | 01-pdb-and-replicas | a PodDisruptionBudget and a third replica in a Helm chart; staging follows main | all six parts | the drain that took both pods; why three replicas; 1,200 requests; prod and the cluster autoscaler as unverified; prod pinned to 1.8.0; `kubectl get pdb`; a rollback; the worker without a budget; the prod pin as follow-up |
-| 02-heartbeat-log-level | one log line moved from info to debug; merging deploys nothing and nothing follows | the context line, "What changes" and the warning heading only | 41%; 3.1 GB; the "heartbeat late" warning that stays; 212 tests; dashboards and alerts |
+| 02-heartbeat-log-level | one log line moved from info to debug; merging deploys nothing and nothing follows | the context line, "What changes" and the warning heading only | 41%; 3.1 GB; the "heartbeat late" warning that stays; 212 tests; dashboards and alerts; the Thursday release |
 | 03-backup-retention | an S3 lifecycle rule from 7 to 30 days plus a rule for noncurrent versions; the notes and the request are in Russian, the repo is in English; the apply job is manual | all six parts, in English | the audit and 30 days; versioning and the delete marker; the plan line; the restore and the 240 GB estimate as unverified; the apply job and the lifecycle check; a rollback; the `tmp/` rule; `billing-backups` |
