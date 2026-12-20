@@ -1,6 +1,8 @@
 ---
 name: terraform-review
 description: Use when reviewing a Terraform or Terragrunt plan before Atlantis apply from a de-identified changes.json (resource ids, types and actions). Reports what changes, which resources are destroyed or replaced, the risks the input confirms, the data it cannot see, and what to check before apply. Also use when someone wants such a review but holds only a raw plan, to have them convert it first.
+metadata:
+  version: "1.0.0"
 ---
 
 # terraform-review

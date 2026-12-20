@@ -5,7 +5,9 @@ Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use th
 with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
 
 `terraform-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
-behaviour is in [specs/terraform-review.md](specs/terraform-review.md).
+behaviour is in [specs/terraform-review.md](specs/terraform-review.md). `terraform-review` and `flux-debugging`
+are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PILOT.md), and
+[ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
 
 ## Skills
 
@@ -66,7 +68,7 @@ commit) instead of the working tree; installing an older ref is the rollback. Ru
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
 goes back. If the target differs from every commit (local edits, extra files, a file or a
 symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes nothing and exits
-1. Move the target aside and run it again to replace it.
+1. Move the target aside and run it again to replace it. Versions and tags: [PILOT.md](PILOT.md).
 
 ## Layout
 
