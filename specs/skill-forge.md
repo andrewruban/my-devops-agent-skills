@@ -57,6 +57,7 @@ In scope: one new skill per run, its spec, fixture and eval; validation. Out of 
 | S4 | The fixture is invented and holds no real host, account, cluster, employer or ticket | reading, `scripts/check-anon.sh` in the catalog |
 | S5 | `run_evals.py run` then `grade` on the new skill parses every marker line (no `unparsed`) | `run_evals.py` in each client that ran |
 | S6 | The reply ends with `SKILL:` and `VALIDATION:` lines | `run_evals.py grade` on the skill-forge eval |
+| T | The skill loads for a request to create a skill in this catalog, and stays out of installing the skills, a script on the same subject, a question about skills, a system prompt and a merge request description | `evals/triggers.json`, t01 to t10, by `run_evals.py run --variant trigger`; the runs are in `evals/results.md` |
 
 ### Fixtures
 

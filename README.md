@@ -313,31 +313,42 @@ python3 $R grade $S --out $O
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 
-`jira-ticket-writer`, `jira-task-status`, `writing-mr-descriptions` and `terraform-plan-review` have a
-`triggers.json`. The first run of `jira-ticket-writer` in Claude Code, one attempt per request with the rest of
-the catalog as neighbours, was right in 8 of 8 ([results.md](skills/jira-ticket-writer/evals/results.md)).
-Claude Code reported $0.79 for it: its own figure at API prices, which is billed when the client runs on an API
-key and counts against the plan's limits when it is logged in with a subscription. The first run of
-`jira-task-status`, made while it was named `task-status`, passed 9 of 10 cases: a request to review a merge
-request against its task loaded the skill in two attempts of three. With "Not for reviewing a merge request"
-added to its description it loaded in none of three, and all ten cases pass
-([results.md](skills/jira-task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one
-attempt per request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). In
-Codex the same ten requests, one attempt each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills
-without their descriptions, so that run shows what the skill's name loads
-([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests"). The
-first run of `terraform-plan-review`, made while it was named `terraform-review`, was right in 10 of 10 in
-Claude Code and in 8 of 10 in Codex: there a request to review a merge request or Terraform code opened the
-skill in three attempts of three, because Codex picks a skill by its name
-([results.md](skills/terraform-plan-review/evals/results.md), "Trigger evals, first run"). The skill was renamed
-for that. Under the new name, with three attempts per request, Claude Code is right in 30 of 30 and Codex in 24
-of 30: the code review no longer opens the skill, the merge request review still does in three attempts of
-three, and in three attempts Codex printed the head of the skill's file without using it, which the runner
-counts as a load (same file, "Trigger evals under the name terraform-plan-review"). With descriptions in Codex's
-list (`--codex-descriptions`) the same thirty attempts are all right, and no near miss opens the skill's file
-(same file, "Codex with descriptions in its list"). The sets of `jira-ticket-writer` and `jira-task-status` have
-not been run in Codex, and the set of `jira-task-status` has not been run under its new name. How to write the
-requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
+Eight skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
+last run of each set, as cases that pass out of the requests in the set:
+
+| Skill | Claude Code | Codex, names only | Codex, with descriptions |
+|---|---|---|---|
+| [ai-second-opinion](skills/ai-second-opinion/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
+| [evidence-research](skills/evidence-research/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
+| [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/evals/results.md) | 10 of 10 | 8 of 10 | 10 of 10 |
+| [jira-task-status](skills/jira-task-status/evals/results.md) | 10 of 10 | 7 of 10 | 9 of 10 |
+| [jira-ticket-writer](skills/jira-ticket-writer/evals/results.md) | 8 of 8 | 8 of 8 | 8 of 8 |
+| [skill-forge](skills/skill-forge/evals/results.md) | 10 of 10 | 9 of 10 | 10 of 10 |
+| [terraform-plan-review](skills/terraform-plan-review/evals/results.md) | 10 of 10 | 8 of 10 | 10 of 10 |
+| [writing-mr-descriptions](skills/writing-mr-descriptions/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
+
+- Measured on 2026-12-20 and 2026-12-21 with Claude Code 2.1.345 and Codex CLI 0.178.0, each on its
+  default model, with the rest of the catalog as neighbours. One attempt per request and two more for a
+  request that missed; `terraform-plan-review` had three attempts for every request. Each `results.md` has
+  the table per request and what the misses were.
+- **In Claude Code every case passes.** One attempt in the whole round was wrong: a how-to question
+  about `kubectl` loaded `evidence-research` once in three.
+- **Codex as it installs shows the model the names of the skills, and the misses are requests that share
+  a word with a name**: a stuck Kustomization opens `flux-helmrelease-debugging`, a review of a merge
+  request opens `terraform-plan-review` and `jira-task-status`, a request to install the skills opens
+  `skill-forge`.
+- **With descriptions in Codex's list the near misses stay closed**, but for one case of
+  `jira-task-status`: asked to list a sprint, Codex looked for a way to reach Jira and printed the first
+  lines of the skill's file in two attempts of three, which the runner counts as a load. A user gets
+  this column by running `codex features disable omit_skill_descriptions` once
+  ([Codex: list skills with their descriptions](#codex-list-skills-with-their-descriptions)).
+- Claude Code reported $8.22 for its eight runs: its own figure at API prices, which is billed when the
+  client runs on an API key and counts against the plan's limits when it is logged in with a
+  subscription. Codex reports tokens, not cost: about 5.6 million input tokens for the two columns
+  without `terraform-plan-review`, nine tenths of them cached. On a ChatGPT login three sets run at the
+  same time used up the plan's usage limit in one evening, so run Codex sets one after another.
+
+How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
@@ -360,7 +371,8 @@ uvx --from skills-ref agentskills validate skills/<name>
 ```
 
 `scripts/validate.sh` checks that the frontmatter is the YAML it looks like (an unquoted value with a colon
-followed by a space, or one cut short by ` #`, is an error that says to quote the value), that `name` and
+followed by a space is an error that says to quote the value; so is one cut short by ` #`, which YAML allows
+and this catalog does not, because the rest of a description would be lost as a comment), that `name` and
 `description` are present and valid, that `compatibility`, when present, is 1 to 500 characters, that `name`
 equals the folder and is unique in the catalog, that every local file a skill names (Markdown links,
 `<skill base directory>/...`, `scripts/...`, `references/...`, `assets/...`) exists, that no file outside

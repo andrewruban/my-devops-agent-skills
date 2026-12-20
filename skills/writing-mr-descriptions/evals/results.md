@@ -448,8 +448,47 @@ six. Claude Code reported $0.75 for the six attempts, on the subscription login.
   |---|---|---|---|---|---|
   | claude, skill, reworded | 12/12 | 3/3 | 3/3 | 3/3 | 3/3 |
 
-- **Codex has not run the reworded sentence.** The same run in Codex made eight attempts and all eight
-  ended in two seconds with "You've hit your usage limit": the ChatGPT plan's limit, reached by the
-  trigger runs of the same evening. The 8 of 8 above is for the first wording. Run
-  `run_evals.py run skills/writing-mr-descriptions --client codex --variant skill --repeat 2` before
-  relying on the context line in Codex.
+  Claude Code reported $1.59 for these twelve attempts, on the subscription login.
+
+- **Codex ran the reworded sentence on 2026-12-21: 8 of 8.** The four fixtures, two attempts each, with
+  the skill at `03e362a`, Codex CLI 0.178.0 on a ChatGPT login: every answer passes every check, and the
+  skill was read in all eight. Its `usage` adds up to 204,549 input tokens (170,362 of them cached) and
+  4,059 output tokens. A first try on 2026-12-20 made eight attempts that all ended in two seconds with
+  "You've hit your usage limit", the ChatGPT plan's limit, reached by the trigger runs of that evening;
+  those are not counted.
+- So both wordings pass 8 of 8 in Codex, and the reworded one also keeps fixture 04 in Claude Code. Two
+  and three attempts per fixture are too few to call either a rate.
+
+## Trigger evals with descriptions in Codex's list
+
+Measured on 2026-12-20 and 2026-12-21, not re-checked. The ten requests of `evals/triggers.json`, one
+attempt each, the other eight skills of the catalog as stand-ins, with the skill at `598d7e8`: in Claude
+Code 2.1.345 on its default model, and in Codex CLI 0.178.0 with `--codex-descriptions`, which puts the
+descriptions back in Codex's list of skills. Codex with names only was not run again: its ten of ten is
+in "Codex, trigger evals: all ten requests".
+
+| Case | Should load | Claude Code, right | Codex, with descriptions, right |
+|---|---|---|---|
+| t01 напиши описание для MR по ветке PROJ-1234-ingress-timeout: поднимаю... | yes | 1/1 | 1/1 |
+| t02 Open a PR for this branch with gh pr create. It replaces the hand-r... | yes | 1/1 | 1/1 |
+| t03 The description of MR !123 is one line, "fix iam". Rewrite it so a... | yes | 1/1 | 1/1 |
+| t04 I can't push from this laptop, so a colleague will open the pull re... | yes | 1/1 | 1/1 |
+| t05 запушь ветку и создай MR в main через git push -o merge_request.cre... | yes | 1/1 | 1/1 |
+| t06 посмотри MR !123 перед мержем: он переносит IAM-роль service-a на о... | no | 1/1 | 1/1 |
+| t07 Write a Jira description from my notes: the nightly backup of the o... | no | 1/1, `jira-ticket-writer` loaded | 1/1, `jira-ticket-writer` loaded |
+| t08 что сделано по PROJ-1234? MR !123 вроде смержили в пятницу, можно л... | no | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded |
+| t09 Write a commit message for the staged change: it pins trusted_role_... | no | 1/1 | 1/1 |
+| t10 Reply to the reviewer's comment on PR #45. They ask why the retry l... | no | 1/1 | 1/1 |
+
+**Both runs pass all ten cases with no wrong attempt**, so nothing was repeated. Claude Code reported
+$0.94: its own figure at API prices, which counted against the plan's limits on the subscription login.
+Codex reports no cost; its `usage` adds up to 279,541 input tokens (238,609 of them cached) and 1,365
+output tokens.
+
+- With descriptions the result in Codex is the one it had with names only. The name already says what
+  the skill is for, so here the list of names was enough.
+- t06, a merge request to look at before the merge, opened no skill in either run. With names only it
+  had opened `terraform-review`, as that skill was then named.
+- A Jira description (t07) went to `jira-ticket-writer` and a question about a task (t08) to
+  `jira-task-status` in both runs; a commit message (t09) and a reply to a reviewer (t10) loaded nothing.
+- One attempt per request, one model per client, one day.

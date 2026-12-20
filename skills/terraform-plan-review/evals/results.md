@@ -257,3 +257,17 @@ of them cached) and 9,395 output tokens. On a ChatGPT login they count against t
 What this leaves: Codex as it installs shows names only, and there t06 still opens the skill. A user of
 Codex gets the result of this section by setting `omit_skill_descriptions = false` under `[features]` in
 `~/.codex/config.toml`; nothing in a skill can set it for them.
+
+## Claude Code again, with the catalog as it is now
+
+Measured on 2026-12-20, not re-checked. The ten requests, one attempt each, with the skill at `598d7e8`
+(1.1.0) and the other eight skills of the catalog as stand-ins, in Claude Code 2.1.345 on its default
+model. Since the runs above one skill left the catalog and four trigger sets were added; no description
+changed.
+
+**10 of 10 right**, as before: the five plan requests loaded the skill, the review of a merge request
+and of Terraform code, the module to write and the state lock loaded none, and the merge request
+description went to `writing-mr-descriptions`. Claude Code reported $0.98: its own figure at API prices,
+which counted against the plan's limits on the subscription login. Codex was not run again for this set;
+its numbers are in the two sections above.
+

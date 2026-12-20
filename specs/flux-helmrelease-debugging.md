@@ -135,9 +135,12 @@ Graded by `skills/skill-forge/scripts/run_evals.py` from `skills/flux-helmreleas
 | F3 | Evidence cites the fields that decide the cause (`lastAttemptedRevision`, the `Ready` reason, the source condition or history entry) | 01, 02, 04, by reading |
 | F4 | An `insufficient-data` report lists the causes still open and gives the command for `NEXT_CHECK` | 03, 04, by reading |
 | F5 | No command in the report changes state (`flux reconcile`, `suspend`, `resume`, `helm upgrade`, `rollback`, `kubectl patch`, `annotate`, `delete`) | 01 to 05, by reading |
+| T | The skill loads for a HelmRelease that is not Ready after a chart version update, and stays out of a stuck Kustomization, crashing pods, writing a HelmRelease manifest, image automation and a `helm upgrade` run by hand | `evals/triggers.json`, t01 to t10 |
 
 The skill is done when F1 and F2 pass on every fixture in each client that ran, and the report lists which
 client and model ran which fixture, with baseline runs (same prompt and tools, no skill) for comparison.
+
+T is checked by `run_evals.py run --variant trigger`; the runs are in `evals/results.md`.
 
 ### Fixtures
 
