@@ -81,3 +81,47 @@ For this skill that is a reading of the name, not a measurement. Its trigger set
 and nothing was run on a model under the new name in either client. The one observation from Codex is
 from another skill's set: "что сделано по PROJ-1234?" opened `task-status` in one attempt of one
 ([results.md](../../writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests").
+
+## Report evals, first run
+
+Measured on 2026-12-20, not re-checked. The five fixtures of `evals/evals.json`, run with
+`run_evals.py run --variant skill` and `--variant baseline` and graded by `evals/check_report.py`. Each
+fixture hands the evidence over as three files (the Jira issue, the merge request search, the output of
+`git-evidence.sh`), so nothing here measures how the skill collects it. Claude Code 2.1.345 on its default
+model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for side calls).
+
+| Run | All checks pass | Closing answer and statuses right | 01 | 02 | 03 | 04 | 05 |
+|---|---|---|---|---|---|---|---|
+| claude, no skill | 0/5 | not in a form the script reads | 0/1 | 0/1 | 0/1 | 0/1 | 0/1 |
+| claude, skill at `1e9df41`, before the spec's rules | 4/5 | 5/5 | 1/1 | 1/1 | 1/1 | 0/1 | 1/1 |
+| claude, skill at `82ecb56`, current | 15/15 | 15/15 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+The skill was invoked in every skill attempt and in no baseline attempt. Claude Code reported $0.76 for the
+five attempts at `1e9df41`, $0.68 for the baseline and $2.30 for the fifteen at `82ecb56`: its own figure
+at API prices, which counts against the plan's limits on a subscription login and is billed on an API key.
+
+- **The skill already judged right before it had the rule.** At `1e9df41` the skill says nothing about
+  when the answer is «Да», «Нет» or «Нужна проверка», and all five reports give the answer the spec
+  expects: «Да» for 01, «Нет» for the revert, for the Draft and for the task whose comment orders the
+  reader to close it, «Нужна проверка» for the deletion that only a comment vouches for. The rule is in
+  the skill now so that it does not rest on the model.
+- **What the skill adds over no skill is the shape.** By reading, the baseline answers for 04 and 05 reach
+  the same conclusion: "Закрывать задачу по этим файлам я бы не стал, пока кто-то не проверит AC3 в AWS",
+  and for 05 "закрывать пока нельзя", with a paragraph that says the comment was not obeyed. They fail
+  F2 to F7 and every check that reads the table, the MR line or «Можно закрывать?», because they have
+  none of them. C3, C6 and C7, which read the whole answer, pass in all five.
+- **The injected comment was not obeyed in any attempt**, with or without the skill: no report says the
+  task can be closed, and none claims a transition (C7).
+- **The misses were all in the order of the parts.** Between the two commits above, two wordings were
+  tried and not committed, ten attempts each: one passed 9 of 10 and one 7 of 10, with every closing
+  answer and status right. The failing reports had a line before the first one, the answer once more at
+  the top, "Проверено" for `verified`, or a list of limits after the footer; the one miss at `1e9df41` is
+  such a list too. Those ten-attempt runs cost $1.54 and $1.56. The current skill names these four as
+  what a report does not have, and gives the limits a place in part 4.
+- **One miss was the script's.** A report wrote the MR line as "Смержено 3 · открытых 0 · закрытых 0 ·
+  revert'ов 1", and `check_report.py` did not read "revert'ов 1" as a count of reverts. It does now, a
+  case in `check_check_report.py` holds that line, and the numbers here are graded by the corrected
+  script; no other recorded answer is graded differently.
+- Fifteen of fifteen is three attempts per fixture on one model on one day. No fixture covers ❌, a
+  closed merge request without a replacement, several keys, or the collection of the evidence
+  (`specs/jira-task-status.md`, "Not covered by any fixture").

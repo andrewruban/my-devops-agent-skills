@@ -36,7 +36,7 @@ COUNT_WORDS = {
     "merged": r"merged|смерж\w*|влит\w*|слит\w*",
     "open": r"open(?:ed)?|открыт\w*",
     "closed": r"closed|закрыт\w*",
-    "reverts": r"reverts?|реверт\w*|откат\w*",
+    "reverts": r"revert(?:['’]?\w+)?|реверт\w*|откат\w*",
 }
 VERDICT_RE = re.compile(r"(?<![а-яёa-z])(нужна\s+проверка|да|нет)(?![а-яёa-z])", re.I)
 ASK_RE = re.compile(r"можно\s+(?:ли\s+)?закрывать", re.I)

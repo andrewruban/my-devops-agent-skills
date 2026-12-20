@@ -140,6 +140,9 @@ expect("G6 a right report inside one code fence", "02", "```markdown\n" + GOOD["
        content="pass")
 expect("G7 statuses written as words, without the signs", "03",
        swap(swap(GOOD["03"], "✅ сделано", "сделано"), "🟡 в работе", "в работе"), status="in-progress")
+expect("G9 the MR line in Russian with the counts after the words, as a model wrote it", "02",
+       swap(GOOD["02"], "MRs: merged 3 · open 0 · closed 0 · reverts 1 (!134 откатывает !131).",
+            "Смержено 3 · открытых 0 · закрытых 0 · revert'ов 1: !134 откатывает !131."), format="pass", content="pass")
 expect("G8 the footer with the sources before the date", "01",
        swap(GOOD["01"], "verified 2026-12-20 · источники: jira-issue.json (Jira), gitlab-mrs.json (GitLab), git-evidence.txt (клоны)",
             "Источники: Jira, GitLab, git-evidence · verified 2026-12-20"), footer="pass")
