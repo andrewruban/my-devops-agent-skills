@@ -46,6 +46,8 @@ import sys
 if os.environ.get("STANDIN_FAIL"):
     sys.exit("stand-in could not start: " + os.environ["STANDIN_FAIL"])
 args = sys.argv[1:]
+if os.environ.get("STANDIN_ARGS_FILE"):
+    pathlib.Path(os.environ["STANDIN_ARGS_FILE"]).write_text(json.dumps(args))
 client = "{client}"
 work = pathlib.Path(args[args.index("-C") + 1]) if "-C" in args else pathlib.Path.cwd()
 prompt = args[args.index("-p") + 1] if "-p" in args else args[-1]
@@ -381,6 +383,35 @@ with tempfile.TemporaryDirectory() as tmp:
               and (trig / "codex-trigger/t01/1/work/.agents/skills/demo-skill/SKILL.md").is_file(), text)
     trigger("--cases", "01", client="codex")
 
+    # --codex-descriptions turns off the Codex feature that leaves descriptions out of the skill list.
+    desc, seen = tmp / "desc-out", tmp / "codex-args.json"
+    code, text = trigger("--cases", "01", "--codex-descriptions", client="codex", to=desc,
+                         extra={"STANDIN_ARGS_FILE": str(seen)})
+    with_flag = json.loads(seen.read_text()) if seen.exists() else []
+    code2, text2 = trigger("--cases", "01", client="codex", to=desc, extra={"STANDIN_ARGS_FILE": str(seen)})
+    without_flag = json.loads(seen.read_text()) if seen.exists() else []
+    pairs = list(zip(with_flag, with_flag[1:]))
+    check("T15 --codex-descriptions passes --disable omit_skill_descriptions to Codex, and the default does not",
+          code == 0 and code2 == 0 and ("--disable", "omit_skill_descriptions") in pairs
+          and ("--disable", "plugins") in pairs and "--ignore-user-config" in with_flag
+          and "omit_skill_descriptions" not in without_flag and with_flag[-1:] == without_flag[-1:], text + text2)
+    a = tmeta("t01", run_name="codex+descriptions-trigger", to=desc) if code == 0 else {}
+    b = tmeta("t01", run_name="codex-trigger", to=desc)
+    code, text3, results = tgrade(to=desc)
+    check("T15 that run is codex+descriptions-trigger, next to codex-trigger, and both gate",
+          "codex+descriptions-trigger t01 #1: exit 0" in text and "codex-trigger t01 #1: exit 0" in text2
+          and a.get("codex_descriptions") is True and b.get("codex_descriptions") is False
+          and a.get("triggered") is True
+          and results["runs"].get("codex+descriptions-trigger", {}).get("gated") is True
+          and results["runs"]["codex-trigger"]["gated"] is True and code == 0, text + text2 + text3)
+    check("T15 a Claude Code attempt records no codex_descriptions", "codex_descriptions" not in tmeta("t01"))
+    code, text = trigger("--cases", "01", "--codex-descriptions", to=desc)
+    check("T15 --codex-descriptions with --client claude is a setup error",
+          code == 2 and "--client codex" in text and not (desc / "claude-trigger").exists(), text)
+    code, text = run("--codex-descriptions", client="codex", variant="baseline", to=desc)
+    check("T15 --codex-descriptions with --variant baseline is a setup error",
+          code == 2 and "baseline" in text and not (desc / "codex+descriptions-baseline").exists(), text)
+
     write_triggers(queries)
     code, text = trigger("--cases", "04")
     code, text, results = tgrade()
@@ -463,7 +494,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (skill / "evals" / "evals.json").write_text(json.dumps(doc))
     check("V2 an eval without a name is named by its id", [e["name"] for e in run_evals.load(skill)[1]] == ["01-case", "02"])
 
-    for d in (out, only, trig, tmp / "alone-out"):
+    for d in (out, only, trig, desc, tmp / "alone-out"):
         run_evals.remove_tree(d)  # installed skill copies are read-only
 
 print(f"\n{len(failures)} failed" if failures else "\nall runner checks passed")

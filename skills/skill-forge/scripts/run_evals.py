@@ -6,7 +6,7 @@ client load the skill (trigger evals).
 Usage:
   run_evals.py run   SKILL_DIR --client claude|codex --variant baseline|skill|trigger --out DIR
                      [--cases 01,02] [--repeat N] [--append] [--ref REF | --skill-from DIR] [--label NAME]
-                     [--with DIR ...] [--model M] [--write] [--timeout SECONDS]
+                     [--with DIR ...] [--codex-descriptions] [--model M] [--write] [--timeout SECONDS]
   run_evals.py grade SKILL_DIR --out DIR
 
 SKILL_DIR/evals/evals.json lists the evals. Each has a `name`, a `prompt`, `files` (paths under
@@ -39,11 +39,18 @@ client loads a skill:
           stand-in's line. A command that sweeps every skill (`skills/*/SKILL.md`) names none and is not
           a load. Codex CLI from 0.176.0 lists names and locations only, without descriptions, unless
           the user's config says otherwise; this runner ignores that config, so there the name decides
-          which SKILL.md is opened.
+          which SKILL.md is opened. --codex-descriptions puts the descriptions back in the list.
 meta.json also lists `skills_answered`: the skills whose stand-in line is in the answer. A skill with
 `disable-model-invocation: true` never loads by description, so the run refuses it.
   --with DIR        also install, as stand-ins, the skill in DIR or every skill in the catalog folder DIR,
                     so the query can go to a neighbour instead; repeat for several folders
+  --codex-descriptions
+                    codex, skill and trigger variants: turn off Codex's feature `omit_skill_descriptions`
+                    (`--disable omit_skill_descriptions`), so the list the model starts with carries each
+                    skill's description next to its name, as it did before 0.176.0. The run is named
+                    `codex+descriptions-<variant>`, so it sits next to a run with the default list and
+                    is graded as a run of its own; meta.json records `codex_descriptions`. A Codex that
+                    does not know the feature exits with "Unknown feature flag".
 The run is `<client>-trigger`, and --ref, --skill-from and --label work as below: --ref answers whether
 an older description triggered better.
 
@@ -315,7 +322,7 @@ def claude_cmd(prompt, model, write, work, scripts):
     return cmd + (["--model", model] if model else []), env
 
 
-def codex_cmd(prompt, model, write, work, attempt_dir):
+def codex_cmd(prompt, model, write, work, attempt_dir, descriptions=False):
     codex_home = pathlib.Path(os.environ.get("CODEX_HOME", pathlib.Path.home() / ".codex"))
     off = [f'{{path="{p.resolve()}",enabled=false}}' for p in sorted(codex_home.glob("skills/*/SKILL.md"))]
     home = attempt_dir / "home-empty"
@@ -324,6 +331,9 @@ def codex_cmd(prompt, model, write, work, attempt_dir):
            "-c", "skills.bundled.enabled=false", "-c", "skills.config=[" + ",".join(off) + "]",
            "--skip-git-repo-check", "-s", "workspace-write" if write else "read-only",
            "-C", str(work), "--json", "-o", str(attempt_dir / "final.txt")]
+    if descriptions:
+        # Stable and on by default from Codex CLI 0.176.0: the skill list then holds names and paths only.
+        cmd += ["--disable", "omit_skill_descriptions"]
     env = dict(os.environ, HOME=str(home), CODEX_HOME=str(codex_home))
     return cmd + (["-m", model] if model else []) + [prompt], env
 
@@ -386,7 +396,7 @@ def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), wri
     if args.client == "claude":
         cmd, env = claude_cmd(prompt, args.model, write, work, scripts)
     else:
-        cmd, env = codex_cmd(prompt, args.model, write, work, attempt_dir)
+        cmd, env = codex_cmd(prompt, args.model, write, work, attempt_dir, args.codex_descriptions)
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
@@ -491,7 +501,8 @@ def run(args, skill_dir):
     out = pathlib.Path(args.out).resolve()
     wanted = set(args.cases.split(",")) if args.cases else None
     label = re.sub(r"[^A-Za-z0-9._-]+", "_", args.label or args.ref or "")
-    run_name = f"{args.client}-{args.variant}" + (f"@{label}" if label else "")
+    client_name = args.client + ("+descriptions" if args.codex_descriptions else "")
+    run_name = f"{client_name}-{args.variant}" + (f"@{label}" if label else "")
     ok = True
 
     def fresh(case_dir):
@@ -512,6 +523,8 @@ def run(args, skill_dir):
         src, source = skill_source(args, skill_dir, pathlib.Path(tmp)) if args.variant != "baseline" else (None, None)
         installed_name = (frontmatter_name(src) or name) if src else name
         about = dict(client=args.client, variant=args.variant, label=label, skill_source=source)
+        if args.client == "codex":
+            about["codex_descriptions"] = args.codex_descriptions
         if args.variant == "trigger":
             if re.search(r"^disable-model-invocation:\s*true\s*$", frontmatter_text(src), re.M | re.I):
                 fail(f"{installed_name} sets disable-model-invocation: true, so its description never loads it")
@@ -736,6 +749,8 @@ def main():
     r.add_argument("--label", help="suffix of the run name: <client>-<variant>@<label>")
     r.add_argument("--with", dest="with_dirs", action="append", metavar="DIR",
                    help="trigger variant: a skill folder or a catalog folder to install next to the skill")
+    r.add_argument("--codex-descriptions", action="store_true",
+                   help="codex: list skills to the model with their descriptions, not by name alone")
     r.add_argument("--model")
     r.add_argument("--write", action="store_true", help="let the agent write files in its work directory")
     r.add_argument("--timeout", type=int, default=900)
@@ -756,6 +771,10 @@ def main():
         fail("--write does not go with --variant trigger: a trigger attempt writes nothing")
     if args.ref and args.skill_from:
         fail("give --ref or --skill-from, not both")
+    if args.codex_descriptions and args.client != "codex":
+        fail("--codex-descriptions goes with --client codex")
+    if args.codex_descriptions and args.variant == "baseline":
+        fail("--codex-descriptions goes with --variant skill or trigger: a baseline run installs no skill")
     if args.skill_from and not args.label:
         fail("--skill-from needs --label, which names the run")
     sys.exit(run(args, skill_dir))
