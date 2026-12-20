@@ -1,0 +1,12 @@
+diff --git a/worker/heartbeat.py b/worker/heartbeat.py
+--- a/worker/heartbeat.py
++++ b/worker/heartbeat.py
+@@ -21,7 +21,7 @@ def beat(queue, state):
+     state.last_beat = time.monotonic()
+     if lag > LAG_WARN_SECONDS:
+         log.warning("heartbeat late: lag=%.1fs queue=%s", lag, queue.name)
+-    log.info("heartbeat ok queue=%s", queue.name)
++    log.debug("heartbeat ok queue=%s", queue.name)
+ 
+ 
+ def start(queue, interval=5.0):

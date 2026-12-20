@@ -1,0 +1,29 @@
+diff --git a/buckets/orders-backups/README.md b/buckets/orders-backups/README.md
+--- a/buckets/orders-backups/README.md
++++ b/buckets/orders-backups/README.md
+@@ -4,5 +4,6 @@ Nightly dumps of the orders database, written by the backup job.
+ 
+ ## Retention
+ 
+-- `daily/`: objects expire after 7 days.
++- `daily/`: objects expire after 30 days.
++- `daily/`: noncurrent versions are removed 7 days after they stop being current.
+ - `tmp/`: objects expire after 1 day.
+diff --git a/buckets/orders-backups/lifecycle.tf b/buckets/orders-backups/lifecycle.tf
+--- a/buckets/orders-backups/lifecycle.tf
++++ b/buckets/orders-backups/lifecycle.tf
+@@ -9,8 +9,12 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
+       prefix = "daily/"
+     }
+ 
+     expiration {
+-      days = 7
++      days = 30
+     }
++
++    noncurrent_version_expiration {
++      noncurrent_days = 7
++    }
+   }
+ 
+   rule {
