@@ -1,6 +1,7 @@
 ---
 name: writing-mr-descriptions
 description: Use when writing, creating or editing a merge request or pull request description — GitLab MR, GitHub PR, `git push -o merge_request.create`, `glab mr create`, `gh pr create`, or a description handed to someone to paste.
+compatibility: "Optional: `gh` or `glab` to send the description, and the humanizer skill for a last pass over the prose."
 ---
 
 # Writing MR descriptions

@@ -1,6 +1,7 @@
 ---
 name: export-dialogs
 description: Export Claude Code and Codex CLI dialog sessions to structured markdown files, then generate an analysis report. Triggers on /export-dialogs.
+compatibility: "Requires `python3`. Reads Claude Code and Codex session files under the home folder."
 disable-model-invocation: true
 ---
 

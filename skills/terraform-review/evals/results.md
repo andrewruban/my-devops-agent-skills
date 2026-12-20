@@ -57,3 +57,8 @@ The data cannot settle it yet:
 To answer it, run the old and the new `SKILL.md` on one pinned model (`--model`) over all ten fixtures,
 three times each, and compare `verdict ok`, `missed destructive` and `false block` alongside mean cost and
 median time. A change passes only if every skill run still gets both lines right.
+
+## Version 1.0.1
+
+1.0.1 adds the `compatibility` field to the frontmatter and changes no instruction. The evals were not run
+for it: the numbers above are for 1.0.0.

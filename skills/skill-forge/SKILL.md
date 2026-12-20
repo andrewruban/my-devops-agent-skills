@@ -1,6 +1,7 @@
 ---
 name: skill-forge
 description: Use when the user asks to create a new agent skill from a short task ("create a skill that ...", "make a skill for ...", "создай skill ...") in an Agent Skills catalog with specs/ and skills/ folders. Writes the spec, SKILL.md, one minimal invented fixture and an eval whose marker lines a script grades, then validates the result.
+compatibility: "Requires `python3`. Optional: `claude` or `codex` to run evals with scripts/run_evals.py, which costs model tokens."
 ---
 
 # skill-forge

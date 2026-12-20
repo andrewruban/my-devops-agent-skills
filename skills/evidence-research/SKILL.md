@@ -1,6 +1,7 @@
 ---
 name: evidence-research
 description: Use when the user asks for research, a report, an overview, a comparison, a shortlist or a fact sheet ("ресерч", "сделай ресерч", "исследование", "research", "разберись в…", "собери всё про…", "что известно про", "сравни", "подбери варианты", "сколько стоит"). Every fact carries a source URL and a verbatim quote, a model from another family checks each fact against the live page, and the result is a single-file HTML report saved locally.
+compatibility: "Requires web access and `python3`. Optional: `codex` and `timeout` to run the checker; without them two subagents on the session's model check the facts, which is a weaker check."
 ---
 
 # Evidence research

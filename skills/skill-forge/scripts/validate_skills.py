@@ -8,7 +8,7 @@ Usage: validate_skills.py PATH [PATH ...]
 Errors (exit 1):
   - no SKILL.md, or no frontmatter between '---' lines, or a top-level key given twice;
   - `name` or `description` missing or empty; `name` not 1-64 chars of a-z, 0-9 and single hyphens;
-    `description` over 1024 chars;
+    `description` over 1024 chars; `compatibility` present but empty, or over 500 chars;
   - `name` differs from the folder name; two skills with the same name (case ignored);
   - a local file the skill names explicitly does not exist: a Markdown link, `<skill base directory>/x`,
     `${CLAUDE_SKILL_DIR}/x`, or a path such as `scripts/x.py` under scripts/, references/, assets/,
@@ -152,6 +152,8 @@ def check(skill):
         errors.append("frontmatter 'description' is missing or empty")
     elif len(desc) > 1024:
         errors.append(f"description is {len(desc)} chars, the limit is 1024")
+    if "compatibility" in keys and not 1 <= len(keys["compatibility"]) <= 500:
+        errors.append(f"compatibility is {len(keys['compatibility'])} chars, the spec allows 1 to 500")
     for k in sorted(set(keys) - SPEC_KEYS - CLAUDE_KEYS):
         warnings.append(f"frontmatter key '{k}' is not in the Agent Skills spec")
     for rel, target, path in referenced(skill):

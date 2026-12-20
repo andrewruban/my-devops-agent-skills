@@ -38,3 +38,8 @@ What the misses mean:
 One run per fixture is too few to call a difference between the variants a pattern. Before a 1.0.0,
 repeat each fixture three times on a pinned model and add fixtures for an OCIRepository source and for
 `CAUSE: other`.
+
+## Version 0.1.1
+
+0.1.1 adds the `compatibility` field to the frontmatter and changes no instruction. The evals were not run
+for it: the numbers above are for 0.1.0.

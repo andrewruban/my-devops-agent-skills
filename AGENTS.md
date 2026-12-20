@@ -14,8 +14,12 @@ from a spec, or **add** one drafted elsewhere. Repo prose is English.
    next to the skills folder, not inside it.
    It also removes a link into this clone whose skill is gone from the catalog.
    Done when it exits 0 and every line reads `ok`, `linked`, `moved` or `removed`.
-3. Tell the user which folders moved to `<skills-folder>.trash`, and which of these local settings the skills
-   they plan to use still need:
+3. Run `scripts/doctor.py` (add `--skills-dir <skills-folder>` for a folder other than the two above). It
+   checks the links, the commit setup and the commands each skill names in `compatibility`, and changes
+   nothing. Done when no line about a link starts with `FAIL`. A `FAIL` about a command concerns only the
+   skill it names: report it and go on.
+4. Tell the user which folders moved to `<skills-folder>.trash`, every `FAIL` and `warn` line of the doctor,
+   and which of these local settings the skills they plan to use still need:
    - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (task-status);
    - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.
 
@@ -27,20 +31,9 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
   the symlink.
 - `disable-model-invocation: true` (code-architect, export-dialogs): run the skill only when the user names it.
   `argument-hint` lists the arguments the skill expects.
-- What each skill needs besides a shell; check it is available before you start:
-
-| Skill | Needs |
-|---|---|
-| ai-consilium | `codex` and/or `agy` CLI, GNU `timeout`, `python3`; `glab` for the MR case |
-| evidence-research | web access, `python3`, `codex` CLI as the checker (else a second, independent model) |
-| export-dialogs | `python3`; reads Claude Code and Codex session files under the home folder |
-| task-status | Jira and GitLab MCP tools, `git`, `TASK_STATUS_ROOT` |
-| writing-mr-descriptions | `gh` or `glab` to send the description (optional); `humanizer` skill (optional) |
-| jira-ticket-writer | `humanizer` skill (optional) |
-| terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for its evals, run by skill-forge's `scripts/run_evals.py` |
-| skill-forge | `python3`; `claude` and/or `codex` CLI for `scripts/run_evals.py` |
-| flux-debugging | nothing; reads de-identified files the user collected |
-| code-architect | nothing |
+- What a skill needs besides a shell is in the `compatibility` field of its `SKILL.md`. `scripts/doctor.py`
+  checks the commands named there; MCP tools, web access and other skills it names are yours to check before
+  you start.
 
 ## Develop a skill
 
@@ -72,8 +65,14 @@ Every skill here is for general use, free of any employer, client, colleague, in
 3. **De-identify.** Examples and evals use an invented domain and placeholders such as `PROJ-1234`, `!123`,
    `example.com`, `service-a`; module layouts, file lists, initiative names and "real example" stories become
    generic. Done when every example, eval and story reads as invented.
-4. **Paths.** Scripts are called relative to `<skill base directory>`. Done when
-   `grep -rn '\.claude/skills/' skills/<name>` prints nothing.
+4. **Paths and needs.** Scripts are called relative to `<skill base directory>`. Done when
+   `grep -rn '\.claude/skills/' skills/<name>` prints nothing. What the skill needs besides a shell goes in
+   `compatibility` in the frontmatter, one quoted line of at most 500 characters, written so that
+   `scripts/doctor.py` can read it: each command in backticks; a sentence that starts with `Optional:` for
+   commands only a part of the skill uses; `or` between alternatives; a minimum version as a number with a
+   plus after the command (`` `codex` 0.172+ ``). Paths, MCP tools and other skills stay outside backticks. A
+   skill that needs nothing may leave the field out. Done when `scripts/doctor.py <name>` lists the commands
+   you expect.
 5. **Check.** `scripts/check-anon.sh` exits 0 (exit 2 means the private denylist is missing: ask the user for
    it). `scripts/validate.sh skills/<name>` exits 0. `uvx --from skills-ref agentskills validate skills/<name>`
    reports nothing beyond `argument-hint` and `disable-model-invocation`, which Claude Code reads at the top

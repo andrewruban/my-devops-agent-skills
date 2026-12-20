@@ -1,6 +1,7 @@
 ---
 name: ai-consilium
 description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-consilium. Not for deciding on your own that something needs an outside review.
+compatibility: "Requires `python3`, GNU `timeout`, and `codex` 0.172+ (codex-cli) or `agy`, tested with agy 1.5.29. Optional: `git` for the diff case, `glab` for the mr case."
 argument-hint: "[plan|diff|mr <id>|questions|tests|status|answer] [codex|agy|both] [cmd] [path or topic]"
 ---
 
@@ -92,7 +93,7 @@ holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): nam
 repo instead (`infra/service-a`, not `infra/`). Before a `diff` round, `git status --short` must show no
 secret-shaped untracked file. The secret rule in request §1 is an instruction, not an enforced boundary.
 
-Codex (codex-cli 0.172+):
+Codex:
 
 ```bash
 S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>
@@ -103,7 +104,7 @@ timeout --kill-after=30s 25m codex exec -s read-only -c approval_policy=never --
   - < "$S/in/$R-request.md" > "$S/$R.codex.log" 2>&1; rc=$?; echo "$rc" > "$S/$R.codex.exit"; echo "exit=$rc"
 ```
 
-Antigravity (agy 1.5.29). The prompt is one line pointing at the request file, so the request never hits the argv
+Antigravity. The prompt is one line pointing at the request file, so the request never hits the argv
 limit; agy gets `$S/in`, not `$S`:
 
 ```bash

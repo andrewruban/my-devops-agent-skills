@@ -1,6 +1,7 @@
 ---
 name: task-status
 description: Use when the user asks what has been done on a Jira task, whether it can be closed, or to study or compare tasks by key or URL ("изучи задачу PROJ-…", "что сделано по PROJ-…", "можно ли закрывать", "check & analyze <jira link>", "в чем разница между задачами"). Also run directly as /task-status. Read-only.
+compatibility: "Requires `git` and Jira and GitLab MCP tools. Looks for local clones under TASK_STATUS_ROOT, by default ~/work."
 argument-hint: "<KEY or Jira URL> [<KEY> ...]"
 ---
 
