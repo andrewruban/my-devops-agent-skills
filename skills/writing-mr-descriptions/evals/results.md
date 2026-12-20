@@ -391,3 +391,31 @@ All ten cases pass and `run_evals.py grade` exits 0. Codex reports no cost. Its 
 - One attempt per request is too few to call any of this a pattern. A run with descriptions in the list
   (`omit_skill_descriptions = false` in the Codex config) has not been made, so the description itself
   is still unmeasured in Codex.
+
+## After "keep the words of these sentences"
+
+Measured on 2026-12-20, not re-checked. The four fixtures, two attempts each, with the skill at `e3addf8`,
+run with `run_evals.py run --variant skill --repeat 2` in both clients. That commit adds one sentence to
+part 1: keep the words of the context line and fill in only what stands in angle brackets. Claude Code
+2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for side calls).
+Codex CLI 0.178.0, logged in with ChatGPT, with the user config ignored.
+
+| Run | All checks pass | 01 | 02 | 03 | 04 |
+|---|---|---|---|---|---|
+| codex, skill | 8/8 | 2/2 | 2/2 | 2/2 | 2/2 |
+| claude, skill | 7/8 | 2/2 | 2/2 | 2/2 | 1/2 |
+
+The skill was read in all sixteen attempts. Claude Code reported $1.05 for its eight: its own figure at API
+prices, which counts against the plan's limits on a subscription login and is billed on an API key. Codex
+reports no cost; its `usage` adds up to 204,096 input tokens (170,338 of them cached) and 4,089 output
+tokens.
+
+- **The context line holds in Codex now.** In "Codex, first run" the skill passed 4 of 8 and every miss was
+  a context line in the model's own sentences (F1 three times, F2 once). Here all sixteen answers, in both
+  clients, have "Raised by" and one of the two sentences about merging, and no answer fails F1 or F2.
+- **The one miss is elsewhere.** The first Claude Code answer for 04 fails F6 and F8: it heads the reason
+  for the change "`for: 10m` is load-bearing", where the fixture has no load-bearing line, and it ends
+  "what was not" with "The first live check will be in production after the merge", which F8 reads as a
+  step after the merge. Its second answer for 04 passes. The same two checks failed for 04 before this
+  change ("A fourth fixture the skill had not seen"), so the new sentence did not bring them.
+- No baseline was run this time, and two attempts per fixture are too few to call 8 of 8 a rate.
