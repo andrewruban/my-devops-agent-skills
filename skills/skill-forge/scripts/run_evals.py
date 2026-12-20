@@ -27,10 +27,12 @@ of `skill-creator`: [{"query": "what a user types", "should_trigger": true}, ...
 t02, ... in file order. Each attempt runs the query in an empty work directory where the skill is
 installed as a stand-in: its frontmatter as it is, its body replaced by one instruction to reply
 `LOADED: <name> <code>`. The description decides whether the skill loads, the stand-in ends the run in
-one step, and no script, reference or fixture is installed. The skill counts as loaded when the client
-called it (Claude Code: the Skill tool, or Read of its SKILL.md; Codex: a command that names its
-SKILL.md) or the answer carries the stand-in's line. A skill with `disable-model-invocation: true` never
-loads by description, so the run refuses it.
+one step, and no script, reference or fixture is installed. The skill counts as loaded when Claude Code
+called it with the Skill tool, or when the answer of either client carries the stand-in's line: the agent
+took the stand-in's instruction as its own. Opening the stand-in's SKILL.md is not a load. The work
+directory holds nothing else, so an agent that looks around finds the file, reads it and may well decide
+the skill does not apply; meta.json lists such skills as `skills_read`. A skill with
+`disable-model-invocation: true` never loads by description, so the run refuses it.
   --with DIR        also install, as stand-ins, the skill in DIR or every skill in the catalog folder DIR,
                     so the query can go to a neighbour instead; repeat for several folders
 The run is `<client>-trigger`, and --ref, --skill-from and --label work as below: --ref answers whether
@@ -318,8 +320,9 @@ def codex_cmd(prompt, model, write, work, attempt_dir):
 
 
 def parse_claude(log, name):
-    """(answer, meta, the name appears in a tool call, skills loaded in order, skills the client listed)."""
-    final, meta, invoked, loaded, listed = "", {}, False, [], None
+    """(answer, meta, the name appears in a tool call, skills called with the Skill tool, skills whose
+    SKILL.md was read, skills the client listed)."""
+    final, meta, invoked, loaded, read, listed = "", {}, False, [], [], None
     for line in log.splitlines():
         try:
             ev = json.loads(line)
@@ -339,18 +342,18 @@ def parse_claude(log, name):
                 if block.get("name") == "Skill" and isinstance(given.get("skill"), str):
                     loaded.append(given["skill"].split(":")[-1])
                 elif block.get("name") == "Read":
-                    loaded += SKILL_FILE_RE.findall(str(given.get("file_path", "")))
+                    read += SKILL_FILE_RE.findall(str(given.get("file_path", "")))
         if ev.get("type") == "result":
             final = ev.get("result", "")
             meta = {"duration_ms": ev.get("duration_ms"), "cost_usd": ev.get("total_cost_usd"),
                     "usage": ev.get("usage"), "models": sorted((ev.get("modelUsage") or {}).keys()),
                     "permission_denials": ev.get("permission_denials")}
-    return final, meta, invoked, loaded, listed
+    return final, meta, invoked, loaded, read, listed
 
 
 def parse_codex(log, name):
     """(meta, the name appears in an item that is not a message, skills whose SKILL.md a command names)."""
-    meta, invoked, loaded = {"usage": None}, False, []
+    meta, invoked, read = {"usage": None}, False, []
     for line in log.splitlines():
         try:
             ev = json.loads(line)
@@ -362,15 +365,15 @@ def parse_codex(log, name):
         if item.get("type") not in (None, "agent_message", "reasoning") and name in json.dumps(item):
             invoked = True
         if item.get("type") == "command_execution":
-            loaded += SKILL_FILE_RE.findall(str(item.get("command", "")))
+            read += SKILL_FILE_RE.findall(str(item.get("command", "")))
         if ev.get("type") == "turn.completed":
             meta["usage"] = ev.get("usage")
-    return meta, invoked, loaded
+    return meta, invoked, read
 
 
 def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), write=False):
     """Runs the client once in work and keeps its log. Returns (exit code or "timeout", answer, meta,
-    skills loaded in order, skills the client listed or None)."""
+    skills called with the Skill tool, skills whose SKILL.md was read, skills the client listed or None)."""
     if args.client == "claude":
         cmd, env = claude_cmd(prompt, args.model, write, work, scripts)
     else:
@@ -389,15 +392,15 @@ def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), wri
     wall = round(time.monotonic() - start, 1)
     (attempt_dir / "events.jsonl").write_text(stdout)
     (attempt_dir / "stderr.txt").write_text(stderr)
-    final_file, listed = attempt_dir / "final.txt", None
+    final_file, loaded, listed = attempt_dir / "final.txt", [], None
     if args.client == "claude":
-        final, meta, invoked, loaded, listed = parse_claude(stdout, installed_name)
+        final, meta, invoked, loaded, read, listed = parse_claude(stdout, installed_name)
         final_file.write_text(final)
     else:
-        meta, invoked, loaded = parse_codex(stdout, installed_name)
+        meta, invoked, read = parse_codex(stdout, installed_name)
         final = final_file.read_text(errors="replace") if final_file.exists() else ""
     meta.update(exit=code, wall_s=wall, skill_invoked=invoked)
-    return code, final, meta, loaded, listed
+    return code, final, meta, loaded, read, listed
 
 
 def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about):
@@ -413,7 +416,7 @@ def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about)
         about["skill_digest"] = digest(installed)
         set_writable(installed, False)
     scripts = [installed / s for s in ev.get("allow_scripts") or []] if src else []
-    code, _, meta, _, _ = call_client(args, ev["prompt"], work, attempt_dir, installed_name, scripts, args.write)
+    code, _, meta, _, _, _ = call_client(args, ev["prompt"], work, attempt_dir, installed_name, scripts, args.write)
     meta.update(about)
     if ev.get("check"):
         script, *rest = ev["check"]
@@ -425,6 +428,14 @@ def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about)
     return code
 
 
+def which_loaded(called, read, final, code_word):
+    """(skills loaded, skills only read). Loaded: called with the Skill tool, or the answer carries the
+    stand-in's line with this attempt's code. A skill whose SKILL.md was opened and not followed was read."""
+    answered = re.findall(rf"LOADED:\s*([A-Za-z0-9._-]+)\s+{re.escape(code_word)}", final)
+    loaded = list(dict.fromkeys(called + answered))
+    return loaded, [s for s in dict.fromkeys(read) if s not in loaded]
+
+
 def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about):
     """Runs one trigger query once in attempt_dir, with stand-ins for the skill and its neighbours."""
     work = attempt_dir / "work"
@@ -434,12 +445,11 @@ def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about)
     install_stand_in(src, skills_dir / installed_name, installed_name, code_word)
     for name, folder in others.items():
         install_stand_in(folder, skills_dir / name, name, code_word)
-    code, final, meta, loaded, listed = call_client(args, case["query"], work, attempt_dir, installed_name)
-    loaded += re.findall(rf"LOADED:\s*([A-Za-z0-9._-]+)\s+{code_word}", final)
-    loaded = list(dict.fromkeys(loaded))
+    code, final, meta, loaded, read, listed = call_client(args, case["query"], work, attempt_dir, installed_name)
+    loaded, read = which_loaded(loaded, read, final, code_word)
     meta.update(about, query=case["query"], should_trigger=case["should_trigger"], neighbours=sorted(others),
                 skill_digest=hashlib.sha256(frontmatter_text(src).encode()).hexdigest()[:12],
-                skills_loaded=loaded, triggered=installed_name in loaded,
+                stand_in_code=code_word, skills_loaded=loaded, skills_read=read, triggered=installed_name in loaded,
                 skill_listed=None if listed is None else installed_name in listed)
     (attempt_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return code
@@ -501,6 +511,8 @@ def run(args, skill_dir):
                 code = trigger_attempt(args, case, case_dir / str(n), src, installed_name, others, about)
                 meta = json.loads((case_dir / str(n) / "meta.json").read_text())
                 loaded = ", ".join(meta["skills_loaded"]) or "none"
+                if meta["skills_read"]:
+                    loaded += f" (read, not loaded: {', '.join(meta['skills_read'])})"
                 listed = ", NOT LISTED by the client" if meta["skill_listed"] is False else ""
                 ok &= report(case_dir, n, case["name"], code,
                              f"{meta['wall_s']}s, should_trigger={case['should_trigger']}, loaded: {loaded}{listed}")

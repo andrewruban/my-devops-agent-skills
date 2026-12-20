@@ -138,8 +138,12 @@ so an attempt costs about one short model call. `--with <dir>` installs a neighb
 skill of a catalog folder, the same way; without it the skill competes only with what the client bundles,
 which flatters the description.
 
-`meta.json` records `skills_loaded`, `triggered` and, for Claude Code, `skill_listed`. `grade` shows each
-attempt as the marker `TRIGGER`, and a miss names the neighbour that loaded instead. Loading varies from attempt to attempt, so a trigger case is gated by its
+A skill counts as loaded when Claude Code called it with the Skill tool, or when the answer of either
+client carries the stand-in's `LOADED:` line. Opening the stand-in's `SKILL.md` is not a load: the work
+directory holds nothing else, so an agent that looks around finds the file, reads it and may answer that
+the skill does not apply. `meta.json` records `skills_loaded`, `skills_read` (opened and not followed),
+`triggered` and, for Claude Code, `skill_listed`. `grade` shows each attempt as the marker `TRIGGER`, and a
+miss names the neighbour that loaded instead. Loading varies from attempt to attempt, so a trigger case is gated by its
 share of right attempts, as `skill-creator` does: at least half for a query that should trigger, more than
 half for one that should not. Run each query three times before reading anything into a result.
 
