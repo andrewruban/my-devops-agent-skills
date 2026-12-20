@@ -62,3 +62,23 @@ median time. A change passes only if every skill run still gets both lines right
 
 1.0.1 adds the `compatibility` field to the frontmatter and changes no instruction. The evals were not run
 for it: the numbers above are for 1.0.0.
+
+## Version 1.0.2
+
+1.0.2 says what the skill is not for. The description ends with "Not for reviewing a merge request, a diff
+or Terraform code, since it reads the plan and not the code", and the body tells the agent to say so and answer
+without the skill when such a request reaches it. The rules, the lists and the report are unchanged.
+
+The reason is a trigger run of `writing-mr-descriptions` in Codex on 2026-12-20: a request to look at a
+merge request that moves an IAM role, with no plan in it, opened this skill in two attempts of two
+([results.md](../../writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests").
+In Claude Code the same request loaded no skill in its one attempt.
+
+`evals/triggers.json` is new: ten requests, five that should load the skill and five near misses. Nothing
+was run on a model for 1.0.2: neither the ten fixtures nor the trigger set. The numbers above are for
+1.0.0.
+
+What the wording cannot change: Codex CLI from 0.176.0 shows the model the names of the skills without
+their descriptions, and reads a description only after it has opened the file. There the sentence can make
+Codex put the skill down after opening it, and cannot stop it from opening a skill named
+`terraform-review` for a review of Terraform code. A trigger run counts that opening as a load.
