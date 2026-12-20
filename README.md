@@ -173,8 +173,10 @@ It runs only after these repository settings exist:
    step sees it.
 3. A protected `main`, so that only reviewed code runs with the key.
 
-A full run is 20 runs at about $0.23 each (measured on 2026-12-19, Claude Code default model). Codex runs
-only locally, because it needs a Codex login. The same evals, locally:
+A full run is 20 runs. On 2026-12-20 it cost $1.00 (run 50609487953, claude-opus-5-5): about $0.056 per run
+with the skill and $0.044 without. Local runs cost about $0.23 each; a local run starts with about 23,500
+cache-creation tokens, a CI run with about 4,900. Codex runs only locally, because it needs a Codex login.
+The same evals, locally:
 
 ```bash
 E=skills/terraform-review/evals/compare.py
