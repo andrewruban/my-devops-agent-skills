@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks scripts/doctor.py: how it reads a `compatibility` field, and what it reports for links, the
-commit setup and commands that are present, missing or too old.
+commit setup, commands that are present, missing or too old, and whether Codex lists skills with their
+descriptions.
 
 Usage: python3 -I scripts/check-doctor.py
 Builds a throwaway catalog (this repo's doctor and validator, two invented skills), a throwaway home
@@ -232,6 +233,52 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out = run()
     check("G5 without git the hook setting is a warning, not a crash",
           code == 0 and has(out, "warn", "git not found"), out)
+
+    def codex(state, code=0):
+        """A stand-in `codex` that answers only `codex features list`, in the layout of Codex CLI 0.178.0."""
+        rows = ["apps                                     stable             true"]
+        if state is not None:
+            rows.append(f"omit_skill_descriptions                  stable             {state}")
+        rows.append("plugins                                  stable             true")
+        (bin_dir / "codex").write_text(
+            '#!/bin/sh\n[ "$1 $2" = "features list" ] || exit 3\n'
+            + "".join(f"echo '{row}'\n" for row in (rows if code == 0 else [])) + f"exit {code}\n")
+        (bin_dir / "codex").chmod(0o755)
+
+    reset()
+    code, out = run()
+    check("X1 without codex on PATH the Codex check is skipped",
+          code == 0 and has(out, "skip", "codex not found", "~/.agents/skills")
+          and "doctor: no problems, no warnings" in out, out)
+    codex("true")
+    code, out = run()
+    check("X2 Codex that leaves descriptions out of its list is a warning that names the command",
+          code == 0 and has(out, "warn", "without their descriptions", "codex features disable omit_skill_descriptions")
+          and "doctor: no problems, 1 warning" in out, out)
+    codex("false")
+    code, out = run()
+    check("X3 Codex that lists descriptions is ok",
+          code == 0 and has(out, "ok", "Codex lists skills with their descriptions")
+          and "doctor: no problems, no warnings" in out, out)
+    codex(None)
+    code, out = run()
+    check("X4 a Codex without the feature is skipped, not warned about",
+          code == 0 and has(out, "skip", "no feature omit_skill_descriptions")
+          and "doctor: no problems, no warnings" in out, out)
+    codex("true", code=1)
+    code, out = run()
+    check("X5 a `codex features list` that fails is a warning, not a crash",
+          code == 0 and has(out, "warn", "`codex features list` did not run")
+          and "doctor: no problems, 1 warning" in out, out)
+    codex("true")
+    shutil.rmtree(agents_dir)
+    code, out = run()
+    check("X6 with the skills in no .agents/skills folder Codex is not asked",
+          code == 0 and has(out, "skip", "no .agents/skills folder") and not has(out, "warn")
+          and "doctor: no problems, no warnings" in out, out)
+    code, out = run("--skills-dir", str(extra), "demo-needs")
+    check("X7 another skills folder given with --skills-dir is not taken for Codex's",
+          code == 0 and has(out, "skip", "no .agents/skills folder") and not has(out, "warn"), out)
 
 print(f"check-doctor: {'FAILED: ' + ', '.join(failures) if failures else 'all cases pass'}")
 sys.exit(1 if failures else 0)
