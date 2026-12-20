@@ -107,8 +107,49 @@ are defence in depth, not a boundary: run evals on fixtures you wrote, and use a
 other input. Each run costs model tokens; ask before running the whole matrix when the user has not asked
 for it.
 
+## Trigger evals
+
+The evals above name the task so plainly that the skill always loads. Whether the description makes a
+client load the skill for the words a user really types is a separate question, with its own file:
+`skills/<name>/evals/triggers.json`, in the eval-set format of `skill-creator`.
+
+```json
+[
+  {"query": "payment-service returns 502 for 12% of EU requests since 06:30 ... write this up for Jira", "should_trigger": true},
+  {"query": "What has been done on PROJ-1234? Can it be closed?", "should_trigger": false}
+]
+```
+
+- A query is the whole message of a user, with the detail a real one has. It never names the skill.
+- Half of the queries should trigger and half should not. The useful `false` cases are near misses: the
+  same tool or topic, a request that belongs to a neighbouring skill or to no skill. "What is the weather"
+  tests nothing.
+- Cases are named `t01`, `t02`, ... in file order, and `--cases 01,02` picks them.
+
+```bash
+python3 "$R" run skills/<name> --client claude --variant trigger --with skills --repeat 3 --out /tmp/evals-<name>
+python3 "$R" grade skills/<name> --out /tmp/evals-<name>
+```
+
+Each attempt runs the query in an empty work directory. The skill is installed as a stand-in: its
+frontmatter unchanged, its body replaced by an instruction to answer `LOADED: <name> <code>`. The client
+decides from the name and the description, as it does with the real skill, and the run ends in one step,
+so an attempt costs about one short model call. `--with <dir>` installs a neighbouring skill, or every
+skill of a catalog folder, the same way; without it the skill competes only with what the client bundles,
+which flatters the description.
+
+`meta.json` records `skills_loaded`, `triggered` and, for Claude Code, `skill_listed`. `grade` shows each
+attempt as the marker `TRIGGER`, and a miss names the neighbour that loaded instead. Loading varies from attempt to attempt, so a trigger case is gated by its
+share of right attempts, as `skill-creator` does: at least half for a query that should trigger, more than
+half for one that should not. Run each query three times before reading anything into a result.
+
+`--ref <old tag>` runs the description as it was, as run `<client>-trigger@<ref>`, next to the one on disk:
+that is how to tell whether a reworded description triggers better. A skill with
+`disable-model-invocation: true` has no trigger evals, since its description never loads it.
+
 ## Reporting
 
 For each check, give the client, its version (`claude --version`, `codex --version`), the model from the
-run's `meta.json`, the marker results and `skill invoked`. A check counts as run only when its output is
+run's `meta.json`, the marker results and `skill invoked`; for trigger evals, the right attempts per case
+and which neighbours were installed. A check counts as run only when its output is
 in front of you; list the rest as "not run" with the reason.

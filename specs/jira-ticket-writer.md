@@ -41,8 +41,15 @@ infrastructure, security or compliance). Out of scope: the ticket's fields, repo
 | C | The facts the notes carry are kept, and raw log lines and SQL fragments are left out | per fixture, below |
 | R | Nothing follows the last section, and the text reads for a manager (graded by reading, not by script) | every fixture |
 
+| T | The skill loads for notes the user wants written up as a Jira description, and stays out when the request is a report on an existing task, a merge request description or a debugging question | `evals/triggers.json`, t01 to t08 |
+
 F1 to F6 are this skill's convention, so a run without the skill is expected to miss them. Three of the C
 checks read a named section (02 C3, 02 C4, 03 C5), so a run without the four sections misses those too.
+
+T is checked by `run_evals.py run --variant trigger`, which installs the skill's frontmatter without its
+instructions and records whether the client loads it. With `--with skills` the other skills of the catalog
+are installed the same way, so t05 and t08 can go to `task-status` and t06 to `writing-mr-descriptions`.
+As of 2026-12-20 the trigger cases have not been run on a model.
 
 ### Fixtures
 
