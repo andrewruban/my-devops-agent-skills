@@ -1,4 +1,4 @@
-# flux-debugging: expected behaviour
+# flux-helmrelease-debugging: expected behaviour
 
 The skill tells the engineer who owns a Flux HelmRelease why it has not become `Ready=True` after a chart
 version update, from the de-identified status the engineer collected. It answers one question: did the new
@@ -126,7 +126,7 @@ cause is a failed upgrade (the report points at the read-only checks for it).
 
 ## Acceptance criteria
 
-Graded by `skills/skill-forge/scripts/run_evals.py` from `skills/flux-debugging/evals/evals.json`.
+Graded by `skills/skill-forge/scripts/run_evals.py` from `skills/flux-helmrelease-debugging/evals/evals.json`.
 
 | # | Criterion | Fixtures |
 |---|---|---|

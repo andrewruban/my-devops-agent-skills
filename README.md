@@ -5,7 +5,7 @@ Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use th
 with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
 
 `terraform-plan-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
-behaviour is in [specs/terraform-plan-review.md](specs/terraform-plan-review.md). `terraform-plan-review` and `flux-debugging`
+behaviour is in [specs/terraform-plan-review.md](specs/terraform-plan-review.md). `terraform-plan-review` and `flux-helmrelease-debugging`
 are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PILOT.md), and
 [ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
 
@@ -20,7 +20,7 @@ path `skills/<name>`.
 | Skill | What it does |
 |---|---|
 | [terraform-plan-review](skills/terraform-plan-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
-| [flux-debugging](skills/flux-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
+| [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 
 ### Tasks and descriptions
 
@@ -140,7 +140,7 @@ Name the client every time; the project folder must already exist:
 ```bash
 scripts/install-project.py --client claude --project ~/src/service-a terraform-plan-review   # -> .claude/skills/terraform-plan-review
 scripts/install-project.py --client codex  --project ~/src/service-a terraform-plan-review   # -> .agents/skills/terraform-plan-review
-scripts/install-project.py --client claude --project ~/src/service-a --ref flux-debugging/v0.1.0 flux-debugging
+scripts/install-project.py --client claude --project ~/src/service-a --ref <tag> terraform-plan-review
 ```
 
 | Client | Project skills folder | Docs |
@@ -149,7 +149,7 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref flux-
 | Codex | `<project>/.agents/skills/<name>/`, and the same folder in every directory from the working directory up to the repo root | [skills](https://developers.openai.com/codex/skills) |
 
 The script validates the skill, then copies it without `evals/`, so the project can commit it. `--ref` takes
-the skill as it is at a Git ref of this clone (a tag such as `flux-debugging/v0.1.0`, a branch or a
+the skill as it is at a Git ref of this clone (a tag such as `<skill>/v<version>`, a branch or a
 commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
 `unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
@@ -224,10 +224,10 @@ The evals on disk are the judge. Run them against the skill without it, as it is
 an older Git ref, then grade all three together:
 
 ```bash
-R=skills/skill-forge/scripts/run_evals.py; S=skills/flux-debugging; O=/tmp/evals-flux
-python3 $R run $S --client claude --model <id> --repeat 3 --variant baseline                         --out $O
-python3 $R run $S --client claude --model <id> --repeat 3 --variant skill                            --out $O
-python3 $R run $S --client claude --model <id> --repeat 3 --variant skill --ref flux-debugging/v0.1.0 --out $O
+R=skills/skill-forge/scripts/run_evals.py; S=skills/flux-helmrelease-debugging; O=/tmp/evals-flux
+python3 $R run $S --client claude --model <id> --repeat 3 --variant baseline               --out $O
+python3 $R run $S --client claude --model <id> --repeat 3 --variant skill                  --out $O
+python3 $R run $S --client claude --model <id> --repeat 3 --variant skill --ref <old tag>  --out $O
 python3 $R grade $S --out $O
 ```
 
@@ -235,6 +235,10 @@ python3 $R grade $S --out $O
   come from the working tree, so both versions answer the same evals.
 - `--skill-from <dir> --label <name>` puts another skill in its place, such as someone else's skill for the
   same task.
+- A version from before a rename is not at `--ref`, which looks for the folder under its present name.
+  Export the old folder and run it with `--skill-from`:
+  `git archive flux-debugging/v0.1.1 skills/flux-debugging | tar -x -C /tmp/old`, then
+  `--skill-from /tmp/old/skills/flux-debugging --label v0.1.1`. It runs under the name it had.
 - `--repeat N` runs every case N times; one run per case is too few to call a difference a pattern. Pin
   the model with `--model`, or the client's default decides what you measured.
 - `grade` prints one line per run (right attempts, cost, time), right attempts per case and run, and

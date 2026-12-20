@@ -1,5 +1,5 @@
 {
-  "skill_name": "flux-debugging",
+  "skill_name": "flux-helmrelease-debugging",
   "evals": [
     {
       "id": 1,
