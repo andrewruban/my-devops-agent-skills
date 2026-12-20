@@ -103,3 +103,22 @@ What reading the answers found, which the script did not:
   checks that fail together when "What changes" is missing.
 - The skill costs about $0.02 and two seconds more per attempt than the baseline in this run (median
   15.2 s against 13.0 s).
+
+## The first run under the changed script
+
+Counted on 2026-12-20 from the twelve recorded answers; no model was run. After the first run
+`check_description.py` was changed for fixture 02, where nothing follows the merge: F8 now also fails a
+sentence that says nothing is required after the merge and any rollback, and F9 fails a sentence that
+says there is no follow-up. Before, F8 read headings only and 02 had no F9.
+
+| Run | All checks pass, first script | All checks pass, changed script |
+|---|---|---|
+| claude, no skill | 0/6 | 0/6 |
+| claude, skill at `c0046a3` | 5/6 | 3/6 |
+
+- Both skill answers for 02 now fail F8 and F9, which is what reading them had found. Nothing else
+  changed for the skill: 01 passes twice, 03 once.
+- Of the baseline answers for 02, the first now fails F8 and the second F8 and F9. The baseline failed
+  FORMAT before, so its count stays 0/6.
+- The skill gained a paragraph against announcing an empty part in the same change. Whether it works is
+  not known: the changed skill has not been run on a model.

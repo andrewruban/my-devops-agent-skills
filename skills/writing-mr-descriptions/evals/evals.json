@@ -41,7 +41,7 @@
         "The share of the log volume (41%, 3.1 GB a day) and the untouched \"heartbeat late\" warning are kept",
         "One warning heading: the grep of the dashboards and alerts repos, 212 unit tests, the date 2026-12-19",
         "No heading calls a line load-bearing, and there is no red heading, rollback or follow-up part",
-        "No part is padded with \"None\" or \"N/A\""
+        "No sentence says that nothing is required after the merge or that there is no follow-up, no rollback is named, and no part is padded with \"None\" or \"N/A\""
       ],
       "check": [
         "evals/check_description.py",
