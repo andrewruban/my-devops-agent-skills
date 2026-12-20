@@ -13,8 +13,9 @@ affected, what has to happen after the merge. In the evals both are files in the
 
 ## Output
 
-The description, in the language of the repo, with these parts in this order. A part with nothing to say
-is left out, with no heading and no sentence that says it is empty.
+The description, in the language the repo is written in whatever the language of the request and the notes,
+with these parts in this order. A part with nothing to say is left out, with no heading and no sentence that
+says it is empty.
 
 1. The context line: `Part of <ticket> — <context>. Raised by <who>; <owner> owns this repo.`, with
    `Merging to main deploys.` only when it does. When merging deploys nothing, the line says how the change
