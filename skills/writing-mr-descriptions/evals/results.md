@@ -122,3 +122,36 @@ says there is no follow-up. Before, F8 read headings only and 02 had no F9.
   FORMAT before, so its count stays 0/6.
 - The skill gained a paragraph against announcing an empty part in the same change. Whether it works is
   not known: the changed skill has not been run on a model.
+
+## After "a part that is left out leaves no trace"
+
+Measured on 2026-12-20, not re-checked. The skill at `e6e36bc`, with the paragraph against announcing an
+empty part and "Part 5, when there is one, names a rollback". The same three fixtures, two attempts each,
+`--variant skill` only, the same client and model (Claude Code 2.1.345, `--model claude-opus-5-5`), graded
+by the changed script. The row before the change is the recorded first run under that script.
+
+| Skill | All checks pass | 01 | 02 | 03 | Words per answer for 02 |
+|---|---|---|---|---|---|
+| at `c0046a3`, before | 3/6 | 2/2 | 0/2 | 1/2 | 251 and 254 |
+| at `e6e36bc`, after | 3/6 | 1/2 | 1/2 | 1/2 | 197 and 217 |
+
+The skill was invoked in all six attempts, and `run_evals.py grade` exits 1. Claude Code reported $0.52
+for the six attempts, $0.07 to $0.10 each, on the subscription login.
+
+- **The padding is gone in both answers for 02.** Neither says that nothing is required after the merge,
+  names a rollback or mentions a follow-up, and F8 and F9 pass twice. This is what the change aimed at.
+- **A fact went with it.** The notes of 02 say that merging deploys nothing and that the release is cut
+  by hand on Thursdays. All four earlier answers for 02, with and without the skill, said so. Neither
+  answer of this run does. No CONTENT check covers it, so the script did not see it.
+- **The total did not move, because F1 now fails three times.** The context line of the template reads
+  `Raised by <who>; <owner> owns this repo.` Three answers give the same facts in other words: "The SRE
+  on-call raised it at the incident review ... Platform owns this repo." (01), "The on-call asked for
+  this because of the log bill. Backend owns this repo." (02), and the Russian answer for 03. In the first
+  run all five English answers used the template's words. Two attempts per fixture cannot tell whether
+  the new paragraph caused this or chance did.
+- **The language of 03 is as before**: one answer in English, one in Russian. The Russian one keeps
+  "What changes" in English this time, so it fails F1 and F12 only, not eight checks.
+- Both answers for 02 still add a point the notes do not have, that saved searches in the log store were
+  not checked. The change did not aim at this.
+- The paragraph quotes the phrases the first answers for 02 used, so 02 is a fixture the skill was tuned
+  on. No other small change has been tried.
