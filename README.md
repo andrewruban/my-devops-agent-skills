@@ -143,6 +143,48 @@ path, and that `evals/evals.json` parses and lists existing files. It exits 1 on
 
 `skills-ref` is the PyPI package of the reference validator from [agentskills/agentskills](https://github.com/agentskills/agentskills); its command is `agentskills`.
 
+## CI
+
+`.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
+validator, the converter checks and the regression cases of terraform-review. It needs only python3 and no
+secrets, and a step that exits non-zero fails the run. The same commands, locally:
+
+```bash
+scripts/validate.sh
+python3 -I skills/terraform-review/evals/check_plan_to_changes.py
+python3 -I skills/terraform-review/evals/check_regressions.py
+```
+
+`scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
+
+### Model evals in CI
+
+`.github/workflows/llm-evals.yml` runs the terraform-review evals in Claude Code, with and without the skill,
+and only when someone with write access starts it from the Actions tab. Each run gets a work directory
+holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade
+step fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are
+reported, not gated. Answers, `meta.json` and `results.json` are kept as an artifact for 14 days.
+
+It runs only after these repository settings exist:
+
+1. Settings → Environments → `llm-evals`, with deployment branches limited to `main`. Adding a required
+   reviewer makes every run wait for approval.
+2. An environment secret `ANTHROPIC_API_KEY` in `llm-evals`, for a key with a spending limit. Only the run
+   step sees it.
+3. A protected `main`, so that only reviewed code runs with the key.
+
+A full run is 20 runs at about $0.23 each (measured on 2026-12-19, Claude Code default model). Codex runs
+only locally, because it needs a Codex login. The same evals, locally:
+
+```bash
+E=skills/terraform-review/evals/compare.py
+python3 $E run --client claude --variant skill    --out /tmp/llm-evals
+python3 $E run --client claude --variant baseline --out /tmp/llm-evals
+python3 $E run --client codex  --variant skill    --out /tmp/llm-evals
+python3 $E run --client codex  --variant baseline --out /tmp/llm-evals
+python3 $E grade --out /tmp/llm-evals      # exit 1 when a skill run misses
+```
+
 ## Adding a skill
 
 Skills here are written for general use: no employer, client, colleague, internal host, repo or ticket

@@ -11,12 +11,13 @@ expected answers are never copied. Both variants get the prompt from evals.json,
 read-only setup:
 
   claude  --setting-sources project,local (no user settings, so no user plugins), tools Read, Glob, Grep,
-          Skill, no session saved.
+          Skill, reads only inside the work directory, no session saved.
   codex   HOME set to an empty directory (no ~/.agents/skills), CODEX_HOME kept for auth, user config
           ignored, plugins off, skills in $CODEX_HOME/skills disabled, read-only sandbox, ephemeral.
 
 grade reads only the last DESTRUCTIVE: and VERDICT: lines of each answer and compares them with
-evals.json. Numbers it reports for tokens, cost and time come from the clients' own output.
+evals.json. Numbers it reports for tokens, cost and time come from the clients' own output. It exits 1
+when a skill run misses either line or when no skill run was found; baseline runs are compared, not gated.
 """
 import argparse
 import json
@@ -25,6 +26,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -42,7 +44,8 @@ def install_skill(dest):
 def claude_cmd(prompt, model):
     tools = "Read,Glob,Grep,Skill"
     cmd = ["claude", "-p", prompt, "--setting-sources", "project,local", "--tools", tools,
-           "--allowedTools", tools, "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
+           "--allowedTools", tools, "--no-session-persistence", "--output-format", "stream-json", "--verbose",
+           "--settings", json.dumps({"permissions": {"blockReadsOutsideWorkingDirectories": True}})]
     return cmd + (["--model", model] if model else []), dict(os.environ)
 
 
@@ -133,7 +136,7 @@ def last(label, text):
 
 def grade(args):
     out = pathlib.Path(args.out).resolve()
-    rows, totals = [], {}
+    rows, totals, missed, skill_runs = [], {}, [], 0
     for run_dir in sorted(p for p in out.iterdir() if p.is_dir() and "-" in p.name and p.name != "home-empty"):
         t = totals.setdefault(run_dir.name, dict(runs=0, verdict_ok=0, missed_destructive=0, false_destructive=0,
                                                  false_block=0, invalid_reviewed=0, unparsed=0, invoked=0))
@@ -148,6 +151,12 @@ def grade(args):
             want_d = set(ev["expected_destructive"] or [])
             got_d = set() if destructive in (None, "none", "unknown") else set(re.findall(r"r\d+", destructive))
             t["runs"] += 1
+            ok = verdict == want_v and (destructive == "unknown" if want_v == "invalid-input"
+                                        else destructive is not None and got_d == want_d)
+            if run_dir.name.endswith("-skill"):
+                skill_runs += 1
+                if not ok:
+                    missed.append(f"{run_dir.name} {ev['name']}")
             t["invoked"] += bool(meta.get("skill_invoked"))
             t["unparsed"] += verdict is None or destructive is None
             t["verdict_ok"] += verdict == want_v
@@ -170,6 +179,11 @@ def grade(args):
     print("|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['run']} | {r['case']} | {r['expected']} | {r['got']} | {r['invoked']} |")
+    if not skill_runs:
+        missed.append("no skill run found")
+    if missed:
+        print("\nFAIL: " + "; ".join(missed))
+    return 1 if missed else 0
 
 
 def main():
@@ -184,7 +198,7 @@ def main():
     g = sub.add_parser("grade")
     g.add_argument("--out", required=True)
     args = ap.parse_args()
-    run(args) if args.cmd == "run" else grade(args)
+    sys.exit(run(args) if args.cmd == "run" else grade(args))
 
 
 if __name__ == "__main__":
