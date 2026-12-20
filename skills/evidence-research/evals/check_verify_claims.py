@@ -143,6 +143,17 @@ with tempfile.TemporaryDirectory() as tmp:
             "price: SUPPORTED without url or quote")
     refused("V12 SUPPORTED without a url", {"verdicts": [verdict("price", url="")] + SUPPORTED[:2] + SUPPORTED[3:]},
             "price: SUPPORTED without url or quote")
+    rest = SUPPORTED[:2] + SUPPORTED[3:]
+    refused("V27 a quote of spaces alone is no quote", {"verdicts": [verdict("price", quote="  \n")] + rest},
+            "price: SUPPORTED without url or quote")
+    for label, field, value in (("a url that is a number", "url", 404), ("a quote that is a list", "quote", ["$40"]),
+                                ("a url that is null", "url", None)):
+        refused(f"V28 {label} is no evidence", {"verdicts": [dict(verdict("price"), **{field: value})] + rest},
+                "price: SUPPORTED without url or quote")
+    refused("V29 two SUPPORTED verdicts for one claim, the first without a quote",
+            {"verdicts": [verdict("price", quote="")] + SUPPORTED}, "price: SUPPORTED without url or quote")
+    refused("V29b the same with the bare verdict last", {"verdicts": SUPPORTED + [verdict("price", quote="")]},
+            "price: SUPPORTED without url or quote")
     unmarked = verdict("UNMARKED: the cache is free for a year", "NOT_SUPPORTED", url="", quote="",
                        note="claim without evidence")
     refused("V13 a fact the checker found without data-claim, with every marked claim supported",

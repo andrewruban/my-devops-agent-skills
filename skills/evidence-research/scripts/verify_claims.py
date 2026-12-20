@@ -4,8 +4,9 @@
 Usage:
   python3 -I verify_claims.py <index.html> --verdicts <verdicts.json> --author "<model>" --checker "<model>"
 
-Exits 1 and writes nothing when a data-claim has no SUPPORTED verdict with url and quote, when the
-checker reported claims without data-claim, when a claim has two verdicts that differ, when author and
+Exits 1 and writes nothing when a data-claim has no SUPPORTED verdict with url and quote (both text, and
+not blank; with two verdicts for one claim, in each of them), when the checker reported claims without
+data-claim, when a claim has two verdicts that differ, when author and
 checker are the same model, or when the page or the verdicts file cannot be read (an empty verdicts file,
 as a failed checker leaves it, included).
 On success replaces any earlier verification line and writes evidence.json next to the page.
@@ -28,12 +29,15 @@ def load_verdicts(path):
     items = data.get("verdicts") if isinstance(data, dict) else data
     if not isinstance(items, list) or not all(isinstance(v, dict) and isinstance(v.get("id"), str) for v in items):
         raise ValueError('expected {"verdicts": [...]} or a list, each verdict an object with a string "id"')
-    verdicts, differ = {}, set()
+    verdicts, differ, bare = {}, set(), set()
     for v in items:
         if v["id"] in verdicts and verdicts[v["id"]].get("verdict") != v.get("verdict"):
             differ.add(v["id"])
+        if v.get("verdict") == "SUPPORTED" and not all(
+                isinstance(v.get(k), str) and v[k].strip() for k in ("url", "quote")):
+            bare.add(v["id"])  # whichever of a claim's verdicts comes last, one without evidence refuses it
         verdicts[v["id"]] = v
-    return verdicts, sorted(differ)
+    return verdicts, differ, bare
 
 
 def main():
@@ -61,7 +65,7 @@ def main():
         return 1
 
     try:
-        verdicts, differ = load_verdicts(a.verdicts)
+        verdicts, differ, bare = load_verdicts(a.verdicts)
     except (OSError, ValueError) as e:
         print(f"FAIL no verdicts in {a.verdicts}: {e}", file=sys.stderr)
         return 1
@@ -75,7 +79,7 @@ def main():
             bad.append(f"{c}: no verdict")
         elif v.get("verdict") != "SUPPORTED":
             bad.append(f"{c}: {v.get('verdict')} - {v.get('note', '')}")
-        elif not (v.get("url") and v.get("quote")):
+        elif c in bare:
             bad.append(f"{c}: SUPPORTED without url or quote")
     bad += [f"{i}: claim without data-claim - {v.get('note', '')}"
             for i, v in verdicts.items() if i.startswith("UNMARKED")]
