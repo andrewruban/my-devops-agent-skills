@@ -1,0 +1,42 @@
+[
+  {
+    "query": "изучи задачу PROJ-1234",
+    "should_trigger": true
+  },
+  {
+    "query": "что сделано по PROJ-1234? можно ли закрывать?",
+    "should_trigger": true
+  },
+  {
+    "query": "check & analyze https://jira.example.com/browse/PROJ-1234",
+    "should_trigger": true
+  },
+  {
+    "query": "в чем разница между задачами PROJ-1234 и PROJ-1240? обе про миграцию кэша, не пойму, дублируют ли они друг друга",
+    "should_trigger": true
+  },
+  {
+    "query": "Can PROJ-1234 be closed? I think the last MR was merged on Friday, but I'm not sure anything is left.",
+    "should_trigger": true
+  },
+  {
+    "query": "write this up for Jira: orders-worker pods were OOMKilled at 14:05 with a 512Mi limit after the import job sent a batch of 30 MB messages. We raised the limit to 1Gi and the backlog drained by 14:50.",
+    "should_trigger": false
+  },
+  {
+    "query": "создай задачу в Jira: обновить cert-manager до 1.16 в staging, срок до конца спринта",
+    "should_trigger": false
+  },
+  {
+    "query": "переведи PROJ-1234 в Done и добавь комментарий, что MR !123 смержен",
+    "should_trigger": false
+  },
+  {
+    "query": "Review the diff of MR !123 for PROJ-1234 before I merge it: does the change match what the task asks for?",
+    "should_trigger": false
+  },
+  {
+    "query": "покажи открытые задачи команды platform в текущем спринте",
+    "should_trigger": false
+  }
+]
