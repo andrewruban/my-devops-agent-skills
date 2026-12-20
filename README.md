@@ -269,7 +269,9 @@ python3 $R grade $S --out $O
   0.176.0 shows the model only the names and locations of the skills, not their descriptions, unless the
   user's config sets `omit_skill_descriptions = false` under `[features]`
   ([docs](https://developers.openai.com/codex/skills)). The runner ignores that config, so a trigger run
-  in such a Codex shows what the skill's name loads.
+  in such a Codex shows what the skill's name loads. With `--codex-descriptions` the runner turns that
+  feature off for the run, and the run `codex+descriptions-trigger` shows what the name and the
+  description load together.
 - `--with skills` installs the rest of the catalog the same way. A request about an existing Jira task
   should then load `task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
 - `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.

@@ -152,6 +152,18 @@ descriptions, unless the user's config sets `omit_skill_descriptions = false` un
 runner ignores the user's config, so a trigger run in such a Codex shows what the skill's name loads, and
 a description is read only once Codex has opened the file.
 
+`--codex-descriptions` turns that feature off for the run (`codex exec --disable omit_skill_descriptions`),
+so the list carries each description next to its name:
+
+```bash
+python3 "$R" run skills/<name> --client codex --variant trigger --with skills --codex-descriptions --out /tmp/evals-<name>
+```
+
+The run is named `codex+descriptions-trigger` and sits next to `codex-trigger` in the same `--out` folder,
+so `grade` shows the two side by side: what the name loads, and what the name and the description load.
+Both gate when they run the skill as it is on disk. Run the default list as well: it is what a user of
+Codex has unless they changed their config. The option also goes with `--variant skill`.
+
 `meta.json` records `skills_loaded`, `skills_read` (opened and not followed, Claude Code),
 `skills_answered` (the stand-in's line is in the answer), `triggered` and, for Claude Code,
 `skill_listed`. `grade` shows each attempt as the marker `TRIGGER`, and a miss names the neighbour that
