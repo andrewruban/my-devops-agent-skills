@@ -262,7 +262,9 @@ python3 $R grade $S --out $O
 ```
 
 - Every skill is installed as a stand-in: its real frontmatter and a body that only answers
-  `LOADED: <name> <code>`. The description decides, and an attempt is one short model call.
+  `LOADED: <name> <code>`. The description decides, and an attempt is one short model call. A skill
+  counts as loaded when the client called it or answered with that line; a stand-in that was only opened
+  and read is listed as read.
 - `--with skills` installs the rest of the catalog the same way. A request about an existing Jira task
   should then load `task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
 - `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.
@@ -273,8 +275,9 @@ python3 $R grade $S --out $O
 Claude Code, one attempt per request with the rest of the catalog as neighbours, was right in 8 of 8
 ([results.md](skills/jira-ticket-writer/evals/results.md)). Claude Code reported $0.79 for it: its own
 figure at API prices, which is billed when the client runs on an API key and counts against the plan's
-limits when it is logged in with a subscription. The set of `task-status` has not been run on a model,
-and Codex has not been run for either. How to write the
+limits when it is logged in with a subscription. The first run of `task-status` passed 9 of 10 cases: a
+request to review a merge request against its task loaded the skill in two attempts of three
+([results.md](skills/task-status/evals/results.md)). Codex has not been run for either. How to write the
 requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
