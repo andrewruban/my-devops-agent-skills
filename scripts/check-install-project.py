@@ -122,5 +122,20 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"I8 the project is left as it was ({client})", snapshot(project) == before)
         shutil.rmtree(user)
 
+    # A commit that changes only evals/ changes nothing an install carries, so it does not rename the version.
+    released = subprocess.run(["git", "-C", str(catalog), "rev-parse", "--short", "demo-skill/v1.1.0"], env=ENV,
+                              check=True, capture_output=True, text=True).stdout.strip()
+    (skill / "evals" / "triggers.json").write_text('[{"query": "run the demo", "should_trigger": true}]\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "a trigger set for demo-skill")
+    project = tmp / "project-2"
+    project.mkdir()
+    code, out = install("--ref", "main")
+    check("I9 after a commit to evals/ alone, main installs under the commit that released the version",
+          code == 0 and f"installed demo-skill 1.1.0 ({released})" in out, out)
+    code, out = install("--ref", "demo-skill/v1.1.0")
+    check("I9 and the release tag is the same version, unchanged",
+          code == 0 and f"unchanged demo-skill 1.1.0 ({released})" in out, out)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

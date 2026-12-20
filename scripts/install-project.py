@@ -143,13 +143,19 @@ def git(*args, stdin=None):
     return p.returncode, p.stdout
 
 
+def installed_paths(name):
+    """Git pathspecs for the files of skills/<name> that an install carries: all of them but evals/."""
+    return [f"skills/{name}", f":(exclude)skills/{name}/evals"]
+
+
 def export(ref, name, dest):
     """Writes skills/<name> as it is at Git ref `ref` under dest. Returns the id of the commit that last
-    changed the skill at that ref, so one version has one id; None when the ref or the skill is missing."""
+    changed a file the install carries at that ref, so one version has one id and a commit that touches
+    only evals/ does not rename it; None when the ref or the skill is missing."""
     code, out = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
     if code != 0:
         return None
-    code, out = git("log", "-1", "--format=%H", out.decode().strip(), "--", f"skills/{name}")
+    code, out = git("log", "-1", "--format=%H", out.decode().strip(), "--", *installed_paths(name))
     commit = out.decode().strip()
     if code != 0 or not commit:
         return None
@@ -195,7 +201,7 @@ def known_commit(dst, name):
     if code != 0:
         return None
     have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    code, out = git("log", "--all", "--format=%H", "--", *installed_paths(name))
     for commit in out.decode().split() if code == 0 else []:
         if tree_blobs(commit, name) == have:
             return commit
