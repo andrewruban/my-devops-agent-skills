@@ -37,3 +37,69 @@ counted against the plan's limits.
   listed the work directory with Glob and answered without a skill.
 - One attempt per request is too few to call any of this a pattern. Ten of ten says the description is
   not plainly wrong for these requests, and no more than that.
+
+## The skill against no skill, first run
+
+Measured on 2026-12-20, not re-checked. The three fixtures of `evals/evals.json`, two attempts each, with
+and without the skill, run with `skills/skill-forge/scripts/run_evals.py` and graded by
+`evals/check_description.py`. Claude Code 2.1.345, `--model claude-opus-5-5` (`meta.json` also lists
+claude-haiku-5-5 for side calls). The skill is the one at `c0046a3`. Codex was not run.
+
+| Run | All checks pass | Format | Content | Words per answer: 01, 02, 03 |
+|---|---|---|---|---|
+| claude, no skill | 0/6 | 0/6 | 6/6 | 359 and 389, 151 and 172, 307 and 262 |
+| claude, skill | 5/6 | 5/6 | 6/6 | 417 and 460, 251 and 254, 386 and 314 |
+
+The skill was invoked in all six skill attempts and in no baseline attempt. `run_evals.py grade` exits 1
+on the second skill attempt of 03. Claude Code reported $0.66 for the six baseline attempts ($0.09 to
+$0.12 each) and $0.78 for the six skill attempts ($0.12 to $0.14 each), $1.44 together: its own figure at
+API prices, on a subscription login, so the tokens counted against the plan's limits.
+
+What the script found:
+
+- **Without the skill no fact that the script checks was lost.** All six baseline answers pass every
+  CONTENT check: the reason, the numbers, the unverified points, the check after the merge, the rollback,
+  what is left untouched and the follow-up. They put them under headings such as Why, Changes, Testing,
+  Rollout and Follow-up, and both answers for 03 are in Russian. The FORMAT checks they miss are the
+  skill's convention, as expected.
+- **The skill's one miss is the language.** The second answer for 03 is in Russian, like the request and
+  the notes. It has the skill's shape in translation: "Что меняется", a fenced diff, a heading for the
+  noncurrent rule, one ⚠️ and one 🔴 heading, the follow-up last. The first answer for 03 is in English.
+  So "Write it in the repo's language" held in one attempt of two.
+- **The script overstates that miss.** It reports eight failed checks. Three are the language itself: F1
+  (the context line has no "Raised by"), F3 (the heading is not literally "What changes") and F12. The
+  other five (F5 to F8 and F10) fail only because the script looks for the parts after a heading named
+  "What changes" and finds none.
+
+What reading the answers found, which the script did not:
+
+- **Both skill answers for 02 are padded, and pass.** The notes say that nothing follows the merge and
+  that there is no follow-up. The first answer has a heading "Merging deploys nothing" over "Nothing
+  needs doing after the merge. To roll back, revert this one line." and ends with "No follow-up is
+  planned." The second ends with the same three statements in one paragraph. F8 reads headings only and
+  knows no heading by that name. With the skill the answers for 02 have 251 and 254 words, without it 151
+  and 172.
+- **Both skill answers for 02 say things the notes do not.** Each adds an unverified point of its own,
+  saved searches in the log store, and rows to the consumer table that the notes do not have (environments
+  at DEBUG, the log bill). The first calls the line "the biggest single source of volume in the service".
+  The second computes a daily volume of 4.5 GB. Both name a rollback the notes do not give. No baseline
+  answer for 02 adds a fact.
+- **What the skill answers have and the baseline answers lack**, outside the CONTENT checks: the diff
+  (six of six against none), who owns the repo (six of six against one), and a table of consumers (six
+  of six against none).
+- Both skill answers for 01 put a paragraph about the incident between the context line and "What
+  changes", which is none of the six parts, and give the selector label a load-bearing heading of its
+  own. The notes support both.
+
+## How far the comparison goes
+
+- Two attempts per fixture and three fixtures are too few to call a difference a pattern.
+- The notes of every fixture hold every fact, so the CONTENT checks could not tell the runs apart and did
+  not. On these fixtures the skill changed the shape of the description and not what it reports. Whether
+  a reviewer is better served by that shape is not something these evals measure.
+- The skill was not changed after this run, and neither was the script. Three things are open:
+  whether the description of a change in an English repo stays English when the request is in Russian;
+  the padding on a small change, which the skill forbids and the script lets through; and the five
+  checks that fail together when "What changes" is missing.
+- The skill costs about $0.02 and two seconds more per attempt than the baseline in this run (median
+  15.2 s against 13.0 s).
