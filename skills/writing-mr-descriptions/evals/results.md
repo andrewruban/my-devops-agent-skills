@@ -228,3 +228,30 @@ the first, $0.12 to $0.13 an attempt, $0.75 together, on the subscription login.
   consumer table of one row, the on-call rotation.
 - The baseline was not run on 04, and Codex was not run. Three attempts on one new fixture show that the
   rule is not tied to the wording of 02; they do not show how often it holds.
+
+## After "in the language the repo itself is written in"
+
+Measured on 2026-12-20, not re-checked. Fixture 03 only (`--cases 03`): the request and the notes are in
+Russian, the diff changes an English README. Five attempts with the skill before the sentence
+(`--ref 6a86882`) and five with it (`9646a76`), the same client and model (Claude Code 2.1.345,
+`--model claude-opus-5-5`).
+
+| Skill | All checks pass | Descriptions in Russian |
+|---|---|---|
+| at `6a86882`, before the sentence | 4/5 | 1 of 5 |
+| at `9646a76`, with it | 5/5 | 0 of 5 |
+
+The skill was invoked in all ten attempts. Claude Code reported $0.68 for the five attempts before and
+$0.65 for the five after, $0.13 to $0.14 each, $1.33 together, on the subscription login.
+
+- The five answers with the sentence hold no Cyrillic letter, and each is the description alone, from
+  the context line to the follow-up.
+- Over all runs of 03, the skill without the sentence wrote the description in Russian in 4 of 15
+  attempts, across three versions: 2 of 5, 1 of 2 and 1 of 8. With the sentence it is 0 of 5.
+- **Five attempts do not settle it.** A skill that answered in Russian as often as before, about one
+  time in four, would give five English answers in a row about one time in five.
+- The answer in Russian of the older version fails F1 and F12 only: it keeps "What changes" in English
+  and has every part.
+- Not checked: that the skill answers the person in their language around the description, which the
+  sentence also asks for. The eval asks for the description alone. The opposite case, a request in
+  English about a repo in another language, has no fixture.
