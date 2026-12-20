@@ -262,9 +262,15 @@ python3 $R grade $S --out $O
 ```
 
 - Every skill is installed as a stand-in: its real frontmatter and a body that only answers
-  `LOADED: <name> <code>`. The description decides, and an attempt is one short model call. A skill
-  counts as loaded when the client called it or answered with that line; a stand-in that was only opened
-  and read is listed as read.
+  `LOADED: <name> <code>`. The description decides, and an attempt is one short model call. In Claude
+  Code a skill counts as loaded when the client called it with the Skill tool or answered with that
+  line; a stand-in that was only opened and read is listed as read.
+- Codex has no Skill tool. It loads a skill by opening its `SKILL.md`, so there the opened file is the
+  load, also when Codex then does the task instead of answering with the stand-in's line. Codex CLI from
+  0.176.0 shows the model only the names and locations of the skills, not their descriptions, unless the
+  user's config sets `omit_skill_descriptions = false` under `[features]`
+  ([docs](https://developers.openai.com/codex/skills)). The runner ignores that config, so a trigger run
+  in such a Codex shows what the skill's name loads.
 - `--with skills` installs the rest of the catalog the same way. A request about an existing Jira task
   should then load `task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
 - `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.
@@ -280,9 +286,8 @@ to review a merge request against its task loaded the skill in two attempts of t
 merge request" added to its description it loaded in none of three, and all ten cases pass
 ([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt
 per request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). Codex has
-not been run through for any of the three. A first try of three requests showed that the runner counts too few
-loads there: Codex opens the `SKILL.md` of the skill it picks, and in two attempts of three it then did the
-task instead of answering with the stand-in's line
+not been run through for any of the three. Three requests of `writing-mr-descriptions` were tried there, and
+they are why an opened `SKILL.md` counts as a load in Codex
 ([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals"). How to write the
 requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 

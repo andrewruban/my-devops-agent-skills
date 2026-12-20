@@ -76,10 +76,10 @@ if skills and not replies:  # trigger stand-ins
         if how != "answer" and client == "claude":
             events.append({{"type": "assistant", "message": {{"content": [call]}}}})
         if how != "answer" and client == "codex":
-            command = "/bin/zsh -lc 'cat {folder}/skills/" + name + "/SKILL.md'"
+            command = "/bin/zsh -lc 'cat {folder}/skills/" + ("*" if how == "sweep" else name) + "/SKILL.md'"
             events.append({{"type": "item.completed", "item": {{"type": "command_execution", "command": command,
                                                               "aggregated_output": "..."}}}})
-        if how not in ("event", "peek"):
+        if how not in ("event", "peek", "sweep"):
             answer = [l for l in path.read_text().splitlines() if l.startswith("LOADED: ")][0]
         if how == "peek":
             answer = "The skill " + name + " does not apply here."
@@ -363,12 +363,21 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 0 and a["triggered"] is False and a["skills_loaded"] == [] and a["skills_read"] == ["demo-skill"]
           and "loaded: none (read, not loaded: demo-skill)" in text, text)
     trigger("--cases", "01")
-    for how, loads in (("both", True), ("answer", True), ("event", False)):
+    # Codex loads a skill by opening its SKILL.md, so a command that names the file is a load with or
+    # without the stand-in's line in the answer; a command that sweeps every skill names none.
+    for how, what, loads, answers in (
+            ("both", "its SKILL.md opened and the LOADED line", True, True),
+            ("answer", "the LOADED line alone", True, True),
+            ("event", "its SKILL.md opened and the task done instead of the LOADED line", True, False),
+            ("peek", "its SKILL.md opened and an answer that it does not apply", True, False),
+            ("sweep", "a command over skills/*/SKILL.md", False, False)):
         code, text = trigger("--cases", "01,02", client="codex", extra={"STANDIN_HOW": how})
         a, b = tmeta("t01", run_name="codex-trigger"), tmeta("t02", run_name="codex-trigger")
-        check(f"T7 Codex: with STANDIN_HOW={how} the skill counts as {'loaded' if loads else 'read, not loaded'}",
+        check(f"T7 Codex: {what} is {'a load' if loads else 'not a load'}",
               code == 0 and a["triggered"] is loads and a["skill_listed"] is None and b["triggered"] is False
-              and a["skills_read"] == ([] if loads else ["demo-skill"])
+              and a["skills_loaded"] == (["demo-skill"] if loads else []) and a["skills_read"] == []
+              and a["skills_answered"] == (["demo-skill"] if answers else [])
+              and ("stand-in line not answered: demo-skill" in text) is (loads and not answers)
               and (trig / "codex-trigger/t01/1/work/.agents/skills/demo-skill/SKILL.md").is_file(), text)
     trigger("--cases", "01", client="codex")
 

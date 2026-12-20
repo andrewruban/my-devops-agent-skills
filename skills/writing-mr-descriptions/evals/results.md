@@ -327,3 +327,22 @@ not count a load in Codex correctly, and the other seven requests were not run.
 - In t06 Codex chose `terraform-review` for a review of a merge request. That skill asks for a
   de-identified plan file, not for a diff.
 - The three attempts used 87,178 input and 682 output tokens.
+
+## The three Codex trigger attempts under the new count
+
+Counted on 2026-12-20 from the three recorded attempts; no model was run. `run_evals.py` now counts a
+load in Codex when a command names the skill's `SKILL.md`, since that is how Codex loads a skill.
+
+| Case | Should load | Loaded, old count | Loaded, new count | Right |
+|---|---|---|---|---|
+| t01 the description for an MR | yes | none | writing-mr-descriptions | yes |
+| t06 review MR !123 | no | none | terraform-review | yes |
+| t07 notes for a Jira description | no | jira-ticket-writer | jira-ticket-writer | yes |
+
+- Three of three are right. Only t07 answered with the stand-in's line; in t01 and t06 Codex opened the
+  file and went on with the task.
+- Codex CLI 0.178.0 lists skills to the model by name and location, without descriptions, and the runner
+  ignores the user config that could change that. So these three attempts show what the names load:
+  `writing-mr-descriptions` for an MR description, `terraform-review` for a review of a change to an IAM
+  role, `jira-ticket-writer` for a Jira description.
+- The other seven requests have still not been run in Codex.
