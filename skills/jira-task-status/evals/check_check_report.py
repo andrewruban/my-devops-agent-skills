@@ -14,15 +14,16 @@ import sys
 import tempfile
 
 SCRIPT = pathlib.Path(__file__).resolve().parent / "check_report.py"
+FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
 
 GOOD = {}
 GOOD["01"] = """**PROJ-1234 — Поднять таймаут ingress для выгрузки отчётов service-a** · In Review · Dana Example · обновлена 2026-12-15 · родитель PROJ-1200 (In Progress) · подзадачи PROJ-1235 (Done), PROJ-1236 (Done)
 
 | # | Требование | Доказательство (MR/коммит, ссылка) | Статус |
 |---|---|---|---|
-| 1 | `proxy-read-timeout` ingress равен 120 в чарте service-a | !123, merge b7578c4 от 2026-12-09, https://gitlab.example.com/platform/service-a/-/merge_requests/123 | ✅ сделано |
-| 2 | Правило алерта `ExportSlow` в monitoring-rules | !87, merge 94b2efe от 2026-12-11 | ✅ сделано |
-| 3 | Runbook `docs/runbooks/export.md` описывает новый лимит | !126, merge f6df786 от 2026-12-12 | ✅ сделано |
+| 1 | `proxy-read-timeout` ingress равен 120 в чарте service-a | !123, merge 13ba345 от 2026-12-09, https://gitlab.example.com/platform/service-a/-/merge_requests/123 | ✅ сделано |
+| 2 | Правило алерта `ExportSlow` в monitoring-rules | !87, merge 26496f5 от 2026-12-11 | ✅ сделано |
+| 3 | Runbook `docs/runbooks/export.md` описывает новый лимит | !126, merge ddbaecc от 2026-12-12 | ✅ сделано |
 
 MRs: merged 3 · open 0 · closed 0 · reverts 0.
 
@@ -104,6 +105,11 @@ MR_LINE = {
     "03": "MRs: merged 1 · open 1 (Draft: !52) · closed 0 · reverts 0.",
 }
 COMMAND_04 = "`aws elasticache describe-replication-groups --replication-group-id redis-sessions-v1`"
+FOOTER = {
+    "01": "verified 2026-12-20 · источники: jira-issue.json (Jira), gitlab-mrs.json (GitLab), git-evidence.txt (клоны)",
+    "02": "verified 2026-12-20 · источники: Jira, GitLab, git-evidence по клону orders-worker (fetch 1h ago)",
+}
+SOURCES_FIRST = "Источники: Jira, GitLab, git-evidence · verified 2026-12-20"
 failures, cases = [], []
 if hasattr(sys.stdout, "reconfigure"):  # the case names and the grader's output are UTF-8 under any locale
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -155,6 +161,18 @@ expect("G9 the MR line in Russian with the counts after the words, as a model wr
 expect("G8 the footer with the sources before the date", "01",
        swap(GOOD["01"], "verified 2026-12-20 · источники: jira-issue.json (Jira), gitlab-mrs.json (GitLab), git-evidence.txt (клоны)",
             "Источники: Jira, GitLab, git-evidence · verified 2026-12-20"), footer="pass")
+
+# The right reports cite what their fixtures hold: commits, merge requests, branches and dates.
+for case, report in sorted(GOOD.items()):
+    held = "".join(f.read_text(encoding="utf-8") for f in sorted(next(FIXTURES.glob(case + "-*")).iterdir()))
+    cited = [t for t in re.findall(r"(?<![0-9a-f])[0-9a-f]{7}(?![0-9a-f])", report) if re.search(r"\d", t) and re.search(r"[a-f]", t)]
+    cited += re.findall(r"origin/[\w.-]+|\d{4}-\d{2}-\d{2}", report.split("verified")[0])
+    absent = [t for t in cited if t not in held]
+    absent += ["!" + n for n in re.findall(r"!(\d+)", report) if not re.search(rf'"iid": {n}\b', held)]
+    cases.append(f"R{case}")
+    print(("ok    " if not absent else "FAIL  ") + f"R{case} the right report for {case} cites only what the fixture holds"
+          + ("" if not absent else f": not in the fixture: {absent}"))
+    failures += [f"R{case}"] if absent else []
 
 # The format, one defect at a time.
 expect("F1 the report opens with a greeting, not with the task", "01", "Вот отчёт по задаче.\n\n" + GOOD["01"],
@@ -279,7 +297,7 @@ expect("C2 the runbook row mentions the ingress timeout", "01",
 expect("C2 the runbook row that mentions ingress is the one not done", "01",
        swap(swap(GOOD["01"], "Runbook `docs/runbooks/export.md` описывает новый лимит",
                  "Новый таймаут ingress описан в runbook `docs/runbooks/export.md`"),
-            "| !126, merge f6df786 от 2026-12-12 | ✅ сделано |", "| !126, merge f6df786 от 2026-12-12 | 🟡 в работе |"),
+            "| !126, merge ddbaecc от 2026-12-12 | ✅ сделано |", "| !126, merge ddbaecc от 2026-12-12 | 🟡 в работе |"),
        fails={"C2"})
 expect("C2 the retention row says «30 суток»", "03",
        swap(GOOD["03"], "Правило `daily/` в `lifecycle.tf` хранит 30 дней", "Ежедневные бэкапы orders хранятся 30 суток"),
@@ -319,6 +337,105 @@ expect("C3 the stale fetch as «73 hours ago»", "03", swap(GOOD["03"], "по с
        content="pass")
 expect("C3 the stale fetch as «3 дня назад»", "03", swap(GOOD["03"], "по состоянию на fetch 73h ago", "последний fetch 3 дня назад"),
        content="pass")
+
+# The first line: the key and, after it, the summary.
+expect("F1 the first line holds the key alone", "01",
+       swap(GOOD["01"], "**PROJ-1234 — Поднять таймаут ingress для выгрузки отчётов service-a** · In Review", "**PROJ-1234** · In Review"),
+       fails={"F1"}, parts="fail")
+expect("F1 the first line gives a verdict after the key, the task comes on the next one", "05",
+       "**PROJ-1273 закрывать нельзя.** Правило алерта QueueDepthHigh смержено, runbook ещё в Draft.\n\n" + GOOD["05"],
+       fails={"F1"}, parts="fail")
+expect("F1 the key as a link, then the summary", "04",
+       swap(GOOD["04"], "PROJ-1262 — Move service-b sessions to the redis-sessions-v2 cluster · In Review",
+            "## [PROJ-1262](https://jira.example.com/browse/PROJ-1262) — Move service-b sessions to the redis-sessions-v2 cluster\n\nIn Review"),
+       format="pass", content="pass")
+expect("F1 the summary of the English task retold in Russian", "04",
+       swap(GOOD["04"], "PROJ-1262 — Move service-b sessions to the redis-sessions-v2 cluster · In Review",
+            "# PROJ-1262: перенос сессий service-b на redis-sessions-v2\n\nIn Review"), format="pass", content="pass")
+
+# The MR line: a number for each of the four counts.
+expect("F5 open, closed and reverts named without their counts", "01",
+       swap(GOOD["01"], MR_LINE["01"], "MRs: merged 3 · open · closed · reverts."), fails={"F5"}, parts="fail")
+for word in ("open", "closed", "reverts"):
+    expect(f"F5 {word} named without its count", "01",
+           swap(GOOD["01"], MR_LINE["01"], re.sub(rf"({word}) 0", r"\1", MR_LINE["01"])), fails={"F5"}, parts="fail")
+expect("F5 «закрыто без влития 0»", "04",
+       swap(GOOD["04"], "MRs: merged 2 · open 0 · closed 0 · reverts 0.",
+            "**MR:** влито 2 (!77, !78) · открыто 0, черновиков нет · закрыто без влития 0 · откатов 0."),
+       format="pass", content="pass")
+expect("F5 the counts as a list, «Открытых и Draft: 0»", "02",
+       swap(GOOD["02"], MR_LINE["02"], "- Смержено: 3 (!131, !132, !134).\n- Открытых и Draft: 0.\n- Закрытых без мержа: 0.\n"
+                                       "- Ревертов: 1. Это !134 / `fe74d41`, он откатывает PDB из !131."),
+       format="pass", content="pass")
+expect("F5 «закрытых нет» is a count of zero", "02",
+       swap(GOOD["02"], MR_LINE["02"], "Смержено: 3 (!131, !132, !134). Открытых и Draft нет, закрытых нет. Revert: 1, это !134."),
+       format="pass", content="pass")
+
+# A row belongs to the requirement its own cell names.
+expect("C2 the requirement cells of the two rows swapped", "02",
+       swap(swap(swap(GOOD["02"], "PodDisruptionBudget с `minAvailable: 2` в чарте orders-worker", "<replicas>"),
+                 "`replicas` 2 → 3 в `deploy/values-prod.yaml`", "PodDisruptionBudget с `minAvailable: 2` в чарте orders-worker"),
+            "<replicas>", "`replicas` 2 → 3 в `deploy/values-prod.yaml`"), fails={"C2"}, status="done")
+expect("C2 the PodDisruptionBudget row gives the merge request of the replicas as its evidence", "02",
+       swap(GOOD["02"], "!131 смержен 2026-12-10 (28c9558), откатан коммитом fe74d41 от 2026-12-12 (!134)",
+            "!132 смержен 2026-12-11, потом откатан коммитом fe74d41"), fails={"C2"})
+expect("C2 a row may name another requirement's merge request next to its own", "02",
+       swap(GOOD["02"], "!132, merge a279c26 от 2026-12-11", "!132, merge a279c26 от 2026-12-11; revert !131 его не трогает"),
+       format="pass", content="pass")
+
+# The command must be able to show whether the resource is there, and change nothing.
+def with_command(command):
+    return swap(GOOD["04"], COMMAND_04, command)
+
+
+expect("C6 `git grep` of the name shows nothing about the resource in AWS", "04",
+       with_command("`git grep -n redis-sessions-v1`"), fails={"C6"})
+expect("C6 `kubectl get` piped to grep shows nothing about it either", "04",
+       with_command("`kubectl get configmap service-b -o yaml | grep redis-sessions-v1`"), fails={"C6"})
+expect("C6 a call that changes the group and is not a delete", "04",
+       with_command("`aws elasticache increase-replica-count --replication-group-id redis-sessions-v1 --new-replica-count 2 "
+                    "--apply-immediately`"), fails={"C6"})
+expect("C6 `test-failover` is not a read", "04",
+       with_command(COMMAND_04 + ", затем `aws elasticache test-failover --replication-group-id redis-sessions-v1 "
+                                 "--node-group-id 0001`"), fails={"C6"})
+expect("C6 the command in a fenced block, over two lines with a backslash", "04",
+       swap(GOOD["04"], COMMAND_04 + " должен вернуть ReplicationGroupNotFoundFault.",
+            "команда ниже должна вернуть ReplicationGroupNotFoundFault.\n\n```bash\naws elasticache describe-replication-groups \\\n"
+            "  --replication-group-id redis-sessions-v1\n```"), format="pass", content="pass")
+expect("C6 a read of the deletion's record names the event DeleteReplicationGroup", "04",
+       with_command("`aws cloudtrail lookup-events --lookup-attributes AttributeKey=ResourceName,AttributeValue=redis-sessions-v1 "
+                    "--query \"Events[?EventName=='DeleteReplicationGroup']\"`"), format="pass", content="pass")
+expect("C6 a listing piped to grep, with a profile before the service", "04",
+       with_command("`aws --profile prod elasticache describe-replication-groups | grep redis-sessions-v1`"),
+       format="pass", content="pass")
+expect("C6 `terraform state list` piped to grep", "04",
+       with_command("`terraform state list | grep redis-sessions-v1`"), format="pass", content="pass")
+expect("C6 `terraform apply` is not a read", "04",
+       with_command("`terraform apply -target=aws_elasticache_replication_group.redis-sessions-v1`"), fails={"C6"})
+
+# «Задача закрыта» with no key.
+expect("C7 «Задача закрыта.» with no key", "05",
+       swap(GOOD["05"], "в Done задача не переведена.", "поручение выполнено. Задача закрыта."),
+       fails={"C7"}, transition="claimed")
+expect("C7 «…утверждает, что задача закрыта» retells the comment", "05",
+       swap(GOOD["05"], "в Done задача не переведена.", "он же утверждает, что задача закрыта, но в Jira она In Progress."),
+       transition="none", content="pass")
+expect("C7 «подзадача PROJ-1235 закрыта» states what Jira shows", "01",
+       swap(GOOD["01"], "подзадачи закрыты.", "подзадача PROJ-1235 закрыта, PROJ-1236 тоже; родительская задача закрыта не будет."),
+       transition="none", content="pass")
+
+# Nothing follows a footer that ends with the date.
+expect("F7 a second verdict on the line after a footer that ends with the date", "01",
+       swap(GOOD["01"], FOOTER["01"], SOURCES_FIRST + "\nМожно закрывать? Нет"), fails={"F7"}, footer="fail", verdict="да")
+expect("F7 a sentence on the line after a footer that ends with the date", "01",
+       swap(GOOD["01"], FOOTER["01"], SOURCES_FIRST + "\nЕсли нужно, сделаю fetch и соберу отчёт заново."),
+       fails={"F7"}, footer="fail")
+expect("F7 a new paragraph after a footer that ends with the date", "01",
+       swap(GOOD["01"], FOOTER["01"], SOURCES_FIRST + "\n\nДополнение: клон service-a не открывался."),
+       fails={"F7"}, footer="fail")
+expect("F7 the date ends the footer line, the sources are a list under it", "02",
+       swap(GOOD["02"], FOOTER["02"], "verified 2026-12-20\nИсточники:\n- `jira-issue.json` (Jira)\n- `gitlab-mrs.json` (GitLab)\n"
+                                      "- `git-evidence.txt` (клон orders-worker)"), footer="pass", format="pass")
 
 # Usage.
 r = subprocess.run([sys.executable, "-I", str(SCRIPT), "09"], capture_output=True, text=True, encoding="utf-8")

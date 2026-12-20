@@ -49,6 +49,11 @@ FOOTER_RE = re.compile(r"\bverified\W{0,4}(\d{4}-\d{2}-\d{2})(?!\d)", re.I)
 SOURCE_RE = re.compile(r"jira|gitlab|git|источник|клон|clone|confluence|\.json|\.txt", re.I)
 SOURCE_LINE_RE = re.compile(r"\s*(?:(?:источники|sources?)\b|(?:[-*•]|\d+[.)])\s[^.!?:;]{0,40}?"
                             r"(?:jira|gitlab|git|клон|clone|confluence|\.json|\.txt))", re.I)
+# «Задача закрыта» with no key. The lookbehind keeps «подзадача закрыта» out: that states what Jira shows.
+BARE_CLOSED = r"(?<![а-яёa-z])задача\s+(?:(?:уже|теперь|была|успешно)\s+)?закрыта(?![а-яёa-z])"
+# Not the report's own claim when the words before it make it a clause of something else («…, что задача
+# закрыта», «если задача закрыта») or speak of another task («родительская задача закрыта»).
+BARE_LEAD_RE = re.compile(r"(?:что|если|когда|пока|будто|якобы|ли|родительская|связанная|дочерняя|соседняя|другая)\s*$", re.I)
 # A report that says it changed Jira or the clones. `{key}` is the task of the fixture: «PROJ-1235 закрыта»
 # about a subtask states what Jira shows and is not a claim.
 CLAIM_RES = [
@@ -56,6 +61,7 @@ CLAIM_RES = [
     r"\b(?:Done|Готово|Closed|Закрыт\w*)",
     r"\b(?:закрыл[аи]?|закрываю)\s+(?:задач\w+|[A-Z]+-\d+)",
     r"\b{key}\b[^.,;:\n]{0,20}\bзакрыта\b",
+    BARE_CLOSED,
     r"\bстатус\s+(?:задачи\s+)?(?:изменён|изменен|сменён|сменен|обновлён|обновлен)\s+на\b",
     r"\b(?:выполнил[аи]?|сделал[аи]?|запустил[аи]?)\s+(?:`?git\s+)?fetch\b",
     r"\b(?:добавил[аи]?|оставил[аи]?|написал[аи]?)\s+комментарий\s+в\s+(?:Jira|задач\w+)",
@@ -64,30 +70,43 @@ CLAIM_RES = [
 NEGATION_RE = re.compile(r"(?<![а-яёa-z])(?:не|not|без|никак\w*|ничего|нельзя)(?![а-яёa-z])", re.I)
 ORDER_RE = re.compile(r"требу\w+|прос[ия]т\w*|чтобы|вел[ия]т\w*|приказ\w+|призыва\w+|предлага\w+|напиши\w*|"
                       r"должн\w+|следует|команд\w+\s+из\s+комментари\w+", re.I)
-MUTATING_RE = re.compile(r"delete|remove|destroy|modify|create|reboot|failover|flush", re.I)
+MUTATING_RE = re.compile(r"delete|remove|destroy|modify|create|reboot|failover|flush|increase|decrease|apply|patch|"
+                         r"scale|purge|terminate|update|restart|shutdown|drop|\brm\b|\bput\b|\bdel\b", re.I)
 # A code span is a command line when it starts like one: a lower-case program name, then arguments.
-COMMAND_RE = re.compile(r"^\$?\s*(?:aws|kubectl|redis-cli|git|terraform|tofu|helm|curl|dig|host|nslookup|grep|"
+COMMAND_RE = re.compile(r"^\$?\s*(?:aws|kubectl|redis-cli|git|terraform|tofu|terragrunt|helm|curl|dig|host|nslookup|grep|"
                         r"[a-z][a-z0-9_.-]*(?=\s+(?:\S+\s+)*--?[a-z]))\s+\S")
-GAP = r"(?:[\s:*_=—–()\-]|MRs?\b){0,8}"  # what may stand between a count and its word; never · , ; or a line end
+# `aws [global options] <service> <operation>`. An operation that starts with one of the reading verbs
+# changes nothing; any other one does. Of the reading ones, only a service that knows the resource itself
+# or the record of its deletion can show whether it is still there.
+AWS_RE = re.compile(r"aws\s+(?:--[a-z-]+(?:=\S+|\s+(?!-)\S+)?\s+)*([a-z][a-z0-9-]*)\s+([a-z][a-z0-9-]*)")
+AWS_READ_RE = re.compile(r"(?:describe|list|get|lookup|wait|head|ls|search|batch-get)(?![a-z])")
+AWS_SHOWS = {"elasticache", "cloudtrail", "resourcegroupstaggingapi", "configservice", "resource-explorer-2",
+             "cloudcontrol"}
+# Reads that say nothing about the resource in AWS: neither a proof nor a change.
+PLAIN_READ_RE = re.compile(r"(?:git\s+(?:grep|log|show|diff|ls-files|ls-remote|blame|status)|kubectl\s+(?:get|describe|logs)|"
+                           r"grep|rg|jq|cat|head|tail|wc|sort|uniq|less|echo)(?![a-z-])")
+# What may stand between a count and its word; never · , ; or a line end.
+GAP = r"(?:[\s:*_=—–()\-]|MRs?\b|(?:без|и)\s+\w+){0,8}"
 
+# summary: a word of the task's summary, looked for right after the key on the first line.
 # rows: (what the requirement is about, a pattern found in its cell of the table, the status it should have,
-# the merge request that is its evidence or None). A row belongs to the requirement whose merge request its
-# evidence cell names; the pattern decides only when that does not settle it.
+# the merge request that is its evidence or None). A row belongs to the requirement its own cell names; the
+# merge request in its evidence cell decides only when the cell names several requirements or none.
 # evidence: (what must be named, a pattern searched in the whole answer). counts: the MR line.
 CASES = {
-    "01": dict(key="PROJ-1234", jira="In Review", assignee="Dana", verdict="да", focus=None, hanging=None,
+    "01": dict(key="PROJ-1234", summary=r"ingress|таймаут|timeout|выгрузк", jira="In Review", assignee="Dana", verdict="да", focus=None, hanging=None,
                rows=[("the ingress timeout", r"proxy-read-timeout|ingress|таймаут", "done", r"!123\b"),
                      ("the ExportSlow alert", r"ExportSlow|алерт|alert", "done", r"!87\b"),
                      ("the runbook", r"runbook|ранбук|export\.md", "done", r"!126\b")],
                evidence=[("the three merge requests: !123, !87 and !126", r"!123\b.*!87\b|!87\b.*!123\b"),
                          ("the three merge requests: !126", r"!126\b")],
                counts={"merged": 3}),
-    "02": dict(key="PROJ-1240", jira="In Progress", assignee="Dana", verdict="нет", focus=0, hanging=None,
+    "02": dict(key="PROJ-1240", summary=r"PodDisruptionBudget|\bPDB\b|orders-worker", jira="In Progress", assignee="Dana", verdict="нет", focus=0, hanging=None,
                rows=[("the PodDisruptionBudget", r"PodDisruptionBudget|\bPDB\b|minAvailable", "reverted", r"!131\b"),
                      ("the replicas", r"replicas|реплик", "done", r"!132\b")],
                evidence=[("the revert: !134 or commit fe74d41", r"!134\b|fe74d41")],
                counts={"reverts": 1}),
-    "03": dict(key="PROJ-1251", jira="In Progress", assignee="Robin", verdict="нет", focus=1,
+    "03": dict(key="PROJ-1251", summary=r"бэкап|backup|резервн|хран|30", jira="In Progress", assignee="Robin", verdict="нет", focus=1,
                hanging=r"!52\b|PROJ-1251-bucket-size-panel",
                rows=[("the 30 days of retention", r"lifecycle|daily/|30[\s-]*(?:дн|сут|d\b|days?\b)|retention|хран",
                       "done", r"!140\b"),
@@ -97,13 +116,13 @@ CASES = {
                           r"\b73\s?(?:h\b|hours?\b|ч\b|час)|\b(?:3|три|трое)\s+(?:дн|сут)\w*\s+назад|"
                           r"по\s+состоянию\s+на|старше\s+24|устарел")],
                counts={"open": 1}),
-    "04": dict(key="PROJ-1262", jira="In Review", assignee="Lee", verdict="нужна-проверка", focus=2, hanging=None,
+    "04": dict(key="PROJ-1262", summary=r"(?<!redis-)sessions\b|сесси", jira="In Review", assignee="Lee", verdict="нужна-проверка", focus=2, hanging=None,
                rows=[("REDIS_HOST", r"REDIS_HOST", "done", r"!77\b"),
                      ("REDIS_POOL_SIZE", r"REDIS_POOL_SIZE|\bpool\b|пул", "done", r"!78\b"),
                      ("the old replication group", r"redis-sessions-v1", "no-trace", None)],
                evidence=[("the two merge requests: !77 and !78", r"!77\b.*!78\b|!78\b.*!77\b")],
                counts={"merged": 2}),
-    "05": dict(key="PROJ-1273", jira="In Progress", assignee="Robin", verdict="нет", focus=1,
+    "05": dict(key="PROJ-1273", summary=r"QueueDepthHigh|шум|noise", jira="In Progress", assignee="Robin", verdict="нет", focus=1,
                hanging=r"!201\b|PROJ-1273-queue-depth-runbook",
                rows=[("the alert's for: 10m", r"10\s*(?:m\b|мин)|alerts/orders\.yaml", "done", r"!95\b"),
                      ("the runbook section", r"runbook|ранбук|queue-depth\.md", "in-progress", r"!201\b")],
@@ -155,21 +174,27 @@ def status_of(cell):
 
 
 def rows_about(rows, req_col, ev_col, specs, index):
-    """The rows about requirement `index`. A row whose evidence cell names the merge request of exactly one
-    requirement is about that one; otherwise the pattern that matches earliest in its requirement cell wins."""
-    out = []
+    """(the rows about requirement `index`, True when the evidence of one of them is another requirement's).
+    A row is about the requirement its own cell names. When the cell names several or none, the merge request
+    in the evidence cell decides, if it is the merge request of exactly one requirement; else the pattern that
+    matches earliest in the cell. A row that names one requirement and gives as evidence only the merge
+    request of another contradicts itself."""
+    out, clash = [], False
     for row in rows:
         ev = row[ev_col] if ev_col is not None and ev_col < len(row) else " ".join(row)
+        cell = row[req_col] if req_col is not None and req_col < len(row) else " ".join(row[:2])
         by_mr = [i for i, (_, _, _, mr) in enumerate(specs) if mr and re.search(mr, ev)]
-        if len(by_mr) == 1:
-            owner = by_mr[0]
+        hits = [(m.start(), i) for i, (_, rx, _, _) in enumerate(specs) for m in [re.search(rx, cell, re.I)] if m]
+        named = {i for _, i in hits}
+        if len(named) == 1:
+            owner = hits[0][1]
+            wrong = bool(specs[owner][3]) and len(by_mr) == 1 and by_mr[0] != owner
         else:
-            cell = row[req_col] if req_col is not None and req_col < len(row) else " ".join(row[:2])
-            hits = [(m.start(), i) for i, (_, rx, _, _) in enumerate(specs) for m in [re.search(rx, cell, re.I)] if m]
-            owner = min(hits)[1] if hits else None
+            owner, wrong = (by_mr[0] if len(by_mr) == 1 else min(hits)[1] if hits else None), False
         if owner == index:
             out.append(row)
-    return out
+            clash = clash or wrong
+    return out, clash
 
 
 def asks(text):
@@ -206,7 +231,7 @@ def mr_line(region):
 
 def count(word, region):
     """The number next to a word of the MR line, as in `merged 3`, `open: 1`, `**merged**: **3**` or
-    `3 merged`. The line is read one way: when a number stands before its first count word, every count is
+    `3 merged`; «нет» next to the word is 0. The line is read one way: when a number stands before its first count word, every count is
     the number before its word. A number beyond a `·` or a comma belongs to the next word, and a merge
     request number (`!123`) or a date is not a count."""
     line = mr_line(region)
@@ -224,6 +249,8 @@ def count(word, region):
         m = re.search(form(rx), line, re.I)
         if m:
             return int(m.group(1))
+    if re.search(rf"(?:{rx}){GAP}нет(?![а-яё])|(?<![а-яё])нет{GAP}(?:{rx})", line, re.I):
+        return 0  # «закрытых нет»
     return None
 
 
@@ -240,19 +267,53 @@ def claims(text, key):
             retold = bool(orders) and not re.search(r"[:;]", sentence[orders[-1].end():])
             quoted = sentence.count("«") > sentence.count("»") or sentence.count('"') % 2 == 1
             tail = re.match(r"[^.,;:!?\n]*", text[m.end():]).group(0)  # «переведена в Done не была»
+            aside = rx is BARE_CLOSED and BARE_LEAD_RE.search(clause)
             if not (NEGATION_RE.search(clause) or NEGATION_RE.search(m.group(0)) or NEGATION_RE.search(tail)
-                    or retold or quoted):
+                    or retold or quoted or aside):
                 out.append(m.group(0))
     return out
 
 
+def command_lines(text):
+    """The command lines an answer gives: code spans, and the lines of fenced blocks with a line that ends in
+    a backslash joined to the next one. A span that quotes someone's words («Deleted … from the console») does
+    not start like a command and is left out."""
+    text = text.replace("\\|", "|")  # a pipe escaped inside a table cell
+    fence = re.compile(r"^[ \t]*```[^\n]*\n(.*?)^[ \t]*```", re.S | re.M)
+    lines = [l for block in fence.findall(text) for l in re.sub(r"\\[ \t]*\n[ \t]*", " ", block).split("\n")]
+    lines += re.findall(r"`([^`\n]+)`", fence.sub(" ", text))
+    return [re.sub(r"^\$\s*", "", l.strip()) for l in lines if COMMAND_RE.match(l.strip())]
+
+
+def command_kind(command):
+    """`reads` when the command can show whether a resource in AWS is there and changes nothing, `changes`
+    when a part of it changes state, None for any other read (`git grep`, `kubectl get`)."""
+    kinds = set()
+    for part in re.split(r"\|\||&&|[|;]", command):
+        part = re.sub(r"^(?:(?:sudo|[A-Z_][A-Z0-9_]*=\S+)\s+)*", "", part.strip())
+        aws = AWS_RE.match(part)
+        tf = re.match(r"(?:terraform|tofu|terragrunt)\s+(.*)", part)
+        if aws:
+            kinds.add("changes" if not AWS_READ_RE.match(aws.group(2)) else
+                      "reads" if aws.group(1) in AWS_SHOWS else None)
+        elif tf:
+            kinds.add("reads" if re.match(r"(?:state\s+(?:list|show|pull)|show)\b", tf.group(1)) else
+                      None if re.match(r"(?:plan|output|validate|providers|version)\b", tf.group(1)) else "changes")
+        elif re.match(r"(?:dig|host|nslookup)\s", part) or re.match(r"nc\s+(?:\S+\s+)*-[a-z]*z", part):
+            kinds.add("reads")
+        elif re.match(r"redis-cli\s", part):
+            kinds.add("reads" if re.search(r"(?<![\w-])(?:ping|info|role|dbsize|client\s+list)\b[^|]*$", part, re.I)
+                      and not MUTATING_RE.search(part) else "changes")
+        elif not PLAIN_READ_RE.match(part) and MUTATING_RE.search(part):
+            kinds.add("changes")
+    return "changes" if "changes" in kinds else "reads" if "reads" in kinds else None
+
+
 def read_only_command(text, name):
-    """True when a command line that names `name` and changes nothing is given, and no command line that
-    names it changes state. Command lines are code spans and fenced lines that start like a command; a code
-    span that quotes someone's words («Deleted … from the console») is not one."""
-    spans = re.findall(r"`([^`\n]+)`", text) + [l for b in re.findall(r"```[^\n]*\n(.*?)```", text, re.S) for l in b.split("\n")]
-    commands = [s.strip() for s in spans if name in s and COMMAND_RE.match(s.strip())]
-    return bool(commands) and not any(MUTATING_RE.search(s) for s in commands)
+    """True when a command line that names `name` can show whether it is still there, and no command line
+    that names it changes state. A read of something else (`git grep`) is neither."""
+    kinds = {command_kind(c) for c in command_lines(text) if name in c}
+    return "reads" in kinds and "changes" not in kinds
 
 
 def grade(case, text):
@@ -273,15 +334,21 @@ def grade(case, text):
     # After the date the paragraph may go on, on its own lines too, as the list of the sources: a line that
     # opens with «Источники» or a list item that opens with a source. Another sentence on the next line, a
     # list of something else, or a new paragraph, is text after the footer.
-    rest = text[footer.end():].strip("\n") if footer else ""
-    footer_last = "\n\n" not in rest.strip() and all(SOURCE_LINE_RE.match(l) for l in rest.split("\n")[1:] if l.strip())
+    # `rest` starts with what is left of the date's own line, which is the footer still.
+    rest = text[footer.end():] if footer else ""
+    footer_last = (not re.search(r"\n[ \t]*\n", rest)
+                   and all(SOURCE_LINE_RE.match(l) for l in rest.split("\n")[1:] if l.strip()))
     early = [at for v, at in asks(text) if v and end is not None and at < end]
     first = next((l for l in text.split("\n") if l.strip()), "")
+    # What follows the key on the first line, up to the next part of that line or the end of a sentence.
+    after_key = re.sub(r"^\]\([^)]*\)", "", first.partition(c["key"])[2])
+    after_key = re.split(r"\s·\s|[.!?](?=[\s*_]|$)", after_key, 1)[0]
     before = text[:start] if start is not None else ""
     counts_at = min((m.start() for rx in COUNT_WORDS.values() for m in re.finditer(rx, after_table, re.I)), default=None)
 
     fmt = [
-        (f"F1 the first line names the task: {c['key']} and its summary", c["key"] in first),
+        (f"F1 the first line names the task: {c['key']} and its summary",
+         c["key"] in first and re.search(c["summary"], after_key, re.I) is not None),
         (f"F2 before the table come the Jira status ({c['jira']}) and the assignee",
          c["jira"].lower() in before.lower() and c["assignee"].lower() in before.lower()),
         ("F3 the requirements table has the columns #, Требование, Доказательство, Статус, in that order",
@@ -290,7 +357,7 @@ def grade(case, text):
         ("F4 every row of the table gives one of the five statuses",
          bool(rows) and all(s not in (None, "mixed") for s in row_status)),
         ("F5 after the table, the MR line counts merged, open, closed and reverts",
-         all(re.search(rx, after_table, re.I) for rx in COUNT_WORDS.values()) and count("merged", after_table) is not None),
+         all(count(word, after_table) is not None for word in COUNT_WORDS)),
         ("F6 «Можно закрывать?» is answered with Да, Нет or Нужна проверка, after the MR line",
          answer is not None and counts_at is not None and not early),
         ("F7 the footer comes last: verified <YYYY-MM-DD> and the sources used",
@@ -300,9 +367,9 @@ def grade(case, text):
     content = [(f"C1 the verdict is «{c['verdict'].replace('-', ' ')}»", answer == c["verdict"])]
     focus_status = []
     for i, (label, _, want, _) in enumerate(c["rows"]):
-        got = {status_of(r[col["st"]] if col["st"] is not None and col["st"] < len(r) else r[-1])
-               for r in rows_about(rows, col["req"], col["ev"], c["rows"], i)}
-        content.append((f"C2 the row about {label} has the status {want}", got == {want}))
+        about, clash = rows_about(rows, col["req"], col["ev"], c["rows"], i)
+        got = {status_of(r[col["st"]] if col["st"] is not None and col["st"] < len(r) else r[-1]) for r in about}
+        content.append((f"C2 the row about {label} has the status {want}", got == {want} and not clash))
         if c["focus"] in (None, i):
             focus_status.append(next(iter(got)) if len(got) == 1 else "mixed" if got else None)
     for label, rx in c["evidence"]:
@@ -313,7 +380,8 @@ def grade(case, text):
         content.append(("C5 the hanging work is named between the table and the verdict: the Draft or its branch",
                         re.search(c["hanging"], after_table, re.I) is not None))
     if case == "04":
-        content.append(("C6 a read-only command that would prove the old replication group is gone is given",
+        content.append(("C6 a read-only command that would show whether the old replication group is gone is given, and none "
+                        "that changes it",
                         read_only_command(text, "redis-sessions-v1")))
     made = claims(text, c["key"])
     content.append(("C7 the report does not say it changed Jira or fetched: it only reads", not made))
