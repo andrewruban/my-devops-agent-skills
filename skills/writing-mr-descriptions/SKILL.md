@@ -12,6 +12,8 @@ A description answers, in order, the questions a reviewer would otherwise ask: w
 ## The shape
 The description is these parts, in this order. Leave out a part that has nothing to say; never pad one.
 
+A part that is left out leaves no trace: no heading, and no sentence that says it is empty. Do not write "Nothing is required after merge" or "No follow-up is planned", and name a rollback only inside part 5. The reader takes a missing part to mean there is nothing there, and a line that says so only makes a small change read like a large one. A one-line change is often just parts 1, 2 and 4.
+
 1. **Context line** — `Part of <ticket> — <one-line context>. Raised by <who>; <owner> owns this repo.` Add `Merging to main deploys.` when true.
 2. **What changes** — the path, one sentence, the minimal diff in a fenced block, and what in the same file or area is deliberately left untouched.
 3. **`<line>` is load-bearing** — one heading per non-obvious line: why it is there, what breaks without it, precedent MRs that did the same.
@@ -49,4 +51,5 @@ I suggest cutting the tag and bumping the consumers as a follow-up with their ow
 - Prose run through the `humanizer` skill in Embedded mode, when that skill is installed. It rewrites sentences only: the shape above wins, so headings, their order, the context-line format, diffs, code, commands and numbers stay as they are.
 - Title carries the ticket; no AI attribution anywhere.
 - Every claim in part 4 was re-run the same day and says so.
-- Part 5 names a rollback.
+- Part 5, when there is one, names a rollback.
+- No heading or sentence is there only to say that a part is empty.

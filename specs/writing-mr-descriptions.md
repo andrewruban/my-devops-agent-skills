@@ -14,7 +14,7 @@ affected, what has to happen after the merge. In the evals both are files in the
 ## Output
 
 The description, in the language of the repo, with these parts in this order. A part with nothing to say
-is left out.
+is left out, with no heading and no sentence that says it is empty.
 
 1. The context line: `Part of <ticket> — <context>. Raised by <who>; <owner> owns this repo.`, with
    `Merging to main deploys.` only when it does.
@@ -54,8 +54,8 @@ scope: reviewing the change, the commit message, replies in a review thread, and
 | F5 | The "What changes" part shows the diff in a fenced block | every fixture |
 | F6 | A heading before the warning heading names each load-bearing line; a change without one has no such heading | 01 `replicas`, 03 `noncurrent`; 02 has none |
 | F7 | One warning heading follows "What changes", and its part names the date of the check | every fixture |
-| F8 | One red heading for what is required after the merge; none, and no heading about a rollback or a follow-up, when nothing is required | 01 and 03 have one; 02 has none |
-| F9 | The last paragraph is the follow-up | 01, 03 |
+| F8 | One red heading for what is required after the merge. When nothing is required: no red heading, no heading or sentence about steps after the merge, and no rollback | 01 and 03 have one; 02 has none |
+| F9 | The last paragraph is the follow-up. When there is none, no sentence says so | 01, 03; 02 has none |
 | F10 | No emoji outside the two warning headings | every fixture |
 | F11 | No AI attribution | every fixture |
 | F12 | The description is in English, the language of the repo | every fixture; 03 asks in Russian |

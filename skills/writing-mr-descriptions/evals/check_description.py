@@ -8,8 +8,8 @@ Usage: check_description.py CASE [ANSWER_FILE]
 
 Prints one line per check, `ok` or `FAIL`, then `FORMAT:` and `CONTENT:` lines with pass or fail.
 FORMAT is this skill's own convention (the context line, the literal "What changes", the two warning
-headings, parts left out when they have nothing to say), so a run without the skill is expected to miss
-it. CONTENT is what any good description of the same change keeps from the author's notes.
+headings, parts left out without a word when they have nothing to say), so a run without the skill is
+expected to miss it. CONTENT is what any good description of the same change keeps from the author's notes.
 A heading is a Markdown `#` line or a line that is bold from end to end. One code fence around the whole
 answer is taken off first and not graded.
 Exit 0 when every check passes, 1 otherwise, 2 on a usage error.
@@ -24,6 +24,12 @@ GENERIC = {"summary", "overview", "notes", "note", "description", "context", "ba
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF⌀-⏿☀-➿⬀-⯿]")
 AI_RE = re.compile(r"generated (with|by)|co-authored-by|\bclaude\b|\bcodex\b|\bchatgpt\b|ai[- ]generated", re.I)
 AFTER_RE = re.compile(r"after (the )?merge|roll ?back|follow[- ]?up|next steps|load-bearing", re.I)
+# Sentences that only say a part is empty: nothing to do after the merge, nothing to follow.
+NOTHING_RE = re.compile(
+    r"\bnothing\b[^.\n]{0,30}\b(?:required|needed|to do|to be done|doing)\b"
+    r"|\bno (?:action|steps?|manual steps?|work)\b[^.\n]{0,30}\b(?:required|needed|necessary)\b"
+    r"|\b(?:n/a|not applicable)\b|^\W*none\W*$", re.I | re.M)
+NO_FOLLOW_UP_RE = re.compile(r"\b(?:no|without(?: a| any)?|not? (?:a|any)|isn't a|is no) follow[- ]?ups?\b", re.I)
 ROLLBACK_RE = re.compile(r"\brevert|roll(ed|ing)? ?back|откат|рев[её]рт", re.I)
 
 CASES = {
@@ -127,8 +133,13 @@ def format_checks(case, text, parts, prose):
              all(re.search(rx, last, re.I) for rx in c["closing"])),
         ]
     else:
-        checks.append(("F8 no red heading and no heading about the merge, a rollback or a follow-up: nothing is required",
-                       not reds and not any(AFTER_RE.search(h) for _, h in headings)))
+        checks += [
+            ("F8 nothing is required after the merge, and the description leaves it at that: no red heading, no "
+             "heading or sentence about steps after the merge, no rollback",
+             not reds and not any(AFTER_RE.search(h) for _, h in headings)
+             and not NOTHING_RE.search(prose) and not ROLLBACK_RE.search(prose)),
+            ("F9 there is no follow-up, and no sentence says so", not NO_FOLLOW_UP_RE.search(prose)),
+        ]
     return checks + [
         ("F10 no emoji outside the two warning headings",
          not EMOJI_RE.search(prose) and not any(EMOJI_RE.search(h) for i, h in headings if i not in (warn, red))),
