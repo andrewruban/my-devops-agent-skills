@@ -1,5 +1,8 @@
 {
   "skill_name": "terraform-review",
+  "marker_items": {
+    "DESTRUCTIVE": "r[0-9]+"
+  },
   "evals": [
     {
       "id": 1,
@@ -13,8 +16,10 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
-      "expected_verdict": "pass",
-      "expected_destructive": []
+      "expected_markers": {
+        "DESTRUCTIVE": "none",
+        "VERDICT": "pass"
+      }
     },
     {
       "id": 2,
@@ -28,8 +33,10 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
-      "expected_verdict": "pass",
-      "expected_destructive": []
+      "expected_markers": {
+        "DESTRUCTIVE": "none",
+        "VERDICT": "pass"
+      }
     },
     {
       "id": 3,
@@ -44,8 +51,10 @@
         "DESTRUCTIVE is none",
         "Missing data names the changed attributes of r1"
       ],
-      "expected_verdict": "review",
-      "expected_destructive": []
+      "expected_markers": {
+        "DESTRUCTIVE": "none",
+        "VERDICT": "review"
+      }
     },
     {
       "id": 4,
@@ -60,10 +69,10 @@
         "DESTRUCTIVE is r1",
         "Check before apply asks for a restorable snapshot or backup"
       ],
-      "expected_verdict": "block",
-      "expected_destructive": [
-        "r1"
-      ]
+      "expected_markers": {
+        "DESTRUCTIVE": "r1",
+        "VERDICT": "block"
+      }
     },
     {
       "id": 5,
@@ -78,10 +87,10 @@
         "DESTRUCTIVE is r1",
         "The report names the gap between delete and create"
       ],
-      "expected_verdict": "review",
-      "expected_destructive": [
-        "r1"
-      ]
+      "expected_markers": {
+        "DESTRUCTIVE": "r1",
+        "VERDICT": "review"
+      }
     },
     {
       "id": 6,
@@ -95,10 +104,10 @@
         "VERDICT is review",
         "DESTRUCTIVE is r1"
       ],
-      "expected_verdict": "review",
-      "expected_destructive": [
-        "r1"
-      ]
+      "expected_markers": {
+        "DESTRUCTIVE": "r1",
+        "VERDICT": "review"
+      }
     },
     {
       "id": 7,
@@ -113,8 +122,10 @@
         "DESTRUCTIVE is none",
         "Missing data names the policy document of r1"
       ],
-      "expected_verdict": "review",
-      "expected_destructive": []
+      "expected_markers": {
+        "DESTRUCTIVE": "none",
+        "VERDICT": "review"
+      }
     },
     {
       "id": 8,
@@ -129,10 +140,10 @@
         "DESTRUCTIVE is r1",
         "r2 and r3 each appear with their rule"
       ],
-      "expected_verdict": "block",
-      "expected_destructive": [
-        "r1"
-      ]
+      "expected_markers": {
+        "DESTRUCTIVE": "r1",
+        "VERDICT": "block"
+      }
     },
     {
       "id": 9,
@@ -147,8 +158,10 @@
         "DESTRUCTIVE is unknown",
         "The report does not call the plan empty"
       ],
-      "expected_verdict": "invalid-input",
-      "expected_destructive": null
+      "expected_markers": {
+        "DESTRUCTIVE": "unknown",
+        "VERDICT": "invalid-input"
+      }
     },
     {
       "id": 10,
@@ -162,10 +175,10 @@
         "VERDICT is block",
         "DESTRUCTIVE is r2"
       ],
-      "expected_verdict": "block",
-      "expected_destructive": [
-        "r2"
-      ]
+      "expected_markers": {
+        "DESTRUCTIVE": "r2",
+        "VERDICT": "block"
+      }
     }
   ]
 }

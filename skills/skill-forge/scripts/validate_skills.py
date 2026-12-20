@@ -15,8 +15,9 @@ Errors (exit 1):
     templates/ or examples/, in any .md file of the skill outside evals/;
   - a hardcoded path into the Claude Code skills folder (dot-claude/skills/) in a text file of the skill
     outside evals/ (evals/ is never installed);
-  - evals/evals.json that does not parse, has another `skill_name`, lists a missing file, or has
-    `expected_markers` that is not an object of strings; `allow_scripts` and the script of `check` must exist.
+  - evals/evals.json that does not parse, has another `skill_name`, lists a missing file, has
+    `expected_markers` that is not an object of strings, or has `marker_items` that is not an object of
+    regular expressions; `allow_scripts` and the script of `check` must exist.
 Warnings (exit unchanged): frontmatter keys outside the Agent Skills spec and the known Claude Code fields.
 Exit 0 when no errors, 1 on errors, 2 when a PATH does not exist.
 """
@@ -110,6 +111,16 @@ def check_evals(skill, name, errors):
         return
     if data.get("skill_name") not in (None, name):
         errors.append(f"evals/evals.json skill_name is '{data.get('skill_name')}', expected '{name}'")
+    items = data.get("marker_items")
+    if items is not None:
+        if not (isinstance(items, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in items.items())):
+            errors.append("evals/evals.json marker_items must be an object of strings")
+        else:
+            for marker, pattern in items.items():
+                try:
+                    re.compile(pattern)
+                except re.error as e:
+                    errors.append(f"evals/evals.json marker_items '{marker}' is not a regular expression: {e}")
     for i, ev in enumerate(data["evals"]):
         label = ev.get("name") or ev.get("id") or i
         for f in (ev.get("files") or []) + (ev.get("allow_scripts") or []) + (ev.get("check") or [])[:1]:

@@ -14,7 +14,7 @@ the pilot measures. A colleague trying a skill for the first time starts with [O
 | Current version | 1.0.0 | 0.1.0 |
 | Install | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> terraform-review` | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> flux-debugging` |
 | Offline check | `python3 -I skills/terraform-review/evals/check_plan_to_changes.py`, `python3 -I skills/terraform-review/evals/check_regressions.py` | `scripts/validate.sh skills/flux-debugging` |
-| Model check | `python3 skills/terraform-review/evals/compare.py run --client claude --variant skill --out <dir>`, then `compare.py grade --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
+| Model check | `python3 skills/skill-forge/scripts/run_evals.py run skills/terraform-review --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/terraform-review --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
 | Measured | [evals/results.md](skills/terraform-review/evals/results.md) | [evals/results.md](skills/flux-debugging/evals/results.md) |
 
 ### Owner
@@ -39,6 +39,9 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   a branch.
 - The installer names a version by `metadata.version` and the commit that last changed the skill, such as
   `0.1.0 (1a2b3c4)`, so one version has one commit id.
+- Before a release, compare the new version with the last tag on the same evals:
+  `run_evals.py run skills/<skill> --variant skill --ref <skill>/v<old version> ...` next to a run without
+  `--ref`, then `run_evals.py grade`. The steps are in `README.md`, "Is a new version better?".
 
 ## Install, upgrade and roll back in a project
 

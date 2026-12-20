@@ -79,7 +79,7 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 | Path | Holds |
 |---|---|
 | `skills/<name>/` | the canonical skill, the only copy; clients load it through symlinks |
-| `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format |
+| `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format plus `expected_markers` |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
 | `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `validate.sh`, `check-anon.sh`, `check-install-project.py` |
@@ -127,7 +127,37 @@ python3 $R grade skills/<name> --out /tmp/evals-<name>
 
 `run_evals.py` gives each eval a fresh directory holding only its fixture files and the skill, with user
 settings, plugins and user skills switched off, and grades the last `MARKER:` line of each answer against
-`expected_markers`. `--variant baseline` runs the same prompt without the skill, for comparison.
+`expected_markers`. `--variant baseline` runs the same prompt without the skill, for comparison. Every skill
+with evals uses this one runner and this one format.
+
+### Is a new version better?
+
+The evals on disk are the judge. Run them against the skill without it, as it is on disk, and as it was at
+an older Git ref, then grade all three together:
+
+```bash
+R=skills/skill-forge/scripts/run_evals.py; S=skills/flux-debugging; O=/tmp/evals-flux
+python3 $R run $S --client claude --model <id> --repeat 3 --variant baseline                         --out $O
+python3 $R run $S --client claude --model <id> --repeat 3 --variant skill                            --out $O
+python3 $R run $S --client claude --model <id> --repeat 3 --variant skill --ref flux-debugging/v0.1.0 --out $O
+python3 $R grade $S --out $O
+```
+
+- `--ref` takes the skill from a tag, a branch or a commit. The prompts, fixtures and expected values still
+  come from the working tree, so both versions answer the same evals.
+- `--skill-from <dir> --label <name>` puts another skill in its place, such as someone else's skill for the
+  same task.
+- `--repeat N` runs every case N times; one run per case is too few to call a difference a pattern. Pin
+  the model with `--model`, or the client's default decides what you measured.
+- `grade` prints one line per run (right attempts, cost, time), right attempts per case and run, and
+  every miss. It exits 1 only when the skill on disk misses; the baseline and the older version are
+  compared, not gated.
+
+A new version is better when it is right where the old one was, and right or cheaper somewhere else. When
+the baseline is right as often as the skill on the model you use, the skill only adds cost: shorten it or
+remove it. Run the comparison again when the default model of a client changes. Then record the result in
+`skills/<name>/evals/results.md`, bump `metadata.version` and tag the release ([PILOT.md](PILOT.md),
+"Versions").
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
@@ -158,13 +188,15 @@ path, and that `evals/evals.json` parses and lists existing files. It exits 1 on
 ## CI
 
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator, the install, upgrade and rollback check of `install-project.py`, the converter checks and the
-regression cases of terraform-review. It needs only python3 and git and no secrets, and a step that exits
-non-zero fails the run. The same commands, locally:
+validator, the install, upgrade and rollback check of `install-project.py`, the check of the eval runner
+against stand-ins for both clients, the converter checks and the regression cases of terraform-review. It
+needs only python3 and git and no secrets, and a step that exits non-zero fails the run. The same commands,
+locally:
 
 ```bash
 scripts/validate.sh
 python3 -I scripts/check-install-project.py
+python3 -I skills/skill-forge/evals/check_run_evals.py
 python3 -I skills/terraform-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-review/evals/check_regressions.py
 ```
@@ -177,7 +209,8 @@ python3 -I skills/terraform-review/evals/check_regressions.py
 and only when someone with write access starts it from the Actions tab. Each run gets a work directory
 holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade
 step fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are
-reported, not gated. Answers, `meta.json` and `results.json` are kept as an artifact for 14 days.
+reported, not gated. Answers, `meta.json` and `results.json` are kept as an artifact for 14 days. The
+`repeat` input runs every fixture that many times, at that many times the cost.
 
 It runs only after these repository settings exist:
 
@@ -193,13 +226,16 @@ cache-creation tokens, a CI run with about 4,900. Codex runs only locally, becau
 The same evals, locally:
 
 ```bash
-E=skills/terraform-review/evals/compare.py
-python3 $E run --client claude --variant skill    --out /tmp/llm-evals
-python3 $E run --client claude --variant baseline --out /tmp/llm-evals
-python3 $E run --client codex  --variant skill    --out /tmp/llm-evals
-python3 $E run --client codex  --variant baseline --out /tmp/llm-evals
-python3 $E grade --out /tmp/llm-evals      # exit 1 when a skill run misses
+E=skills/skill-forge/scripts/run_evals.py; S=skills/terraform-review
+python3 $E run $S --client claude --variant skill    --out /tmp/llm-evals
+python3 $E run $S --client claude --variant baseline --out /tmp/llm-evals
+python3 $E run $S --client codex  --variant skill    --out /tmp/llm-evals
+python3 $E run $S --client codex  --variant baseline --out /tmp/llm-evals
+python3 $E grade $S --out /tmp/llm-evals      # exit 1 when a skill run misses
 ```
+
+The numbers above were measured with the runner terraform-review had before it moved to `run_evals.py`.
+The first run through `run_evals.py` in CI has not happened yet.
 
 ## Adding a skill
 

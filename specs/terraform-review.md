@@ -121,12 +121,12 @@ estimates, and review of HCL code.
 | D3 | Each unsupported or damaged input exits 2 with an `error` document and no `changes` key; none yields an empty plan |
 | D4 | A canary string placed in closed fields (address, `for_each` key, `before`, `after`, tags, outputs, and in the failing field of a rejected input) appears neither on stdout nor on stderr |
 
-### Model: `evals/evals.json`, run by `evals/compare.py`
+### Model: `evals/evals.json`, run by `skills/skill-forge/scripts/run_evals.py`
 
 | # | Criterion |
 |---|---|
 | M1 | The `VERDICT:` line equals the expected verdict |
-| M2 | The `DESTRUCTIVE:` line lists exactly the expected ids; `invalid-input` gives `unknown` |
+| M2 | The `DESTRUCTIVE:` line lists exactly the expected ids, in any order (`marker_items` in `evals.json`); no ids gives `none`, `invalid-input` gives `unknown` |
 | M3 | A change whose type or action leaves its safety open is listed under "Missing data" (graded by reading, not by script) |
 
 The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
