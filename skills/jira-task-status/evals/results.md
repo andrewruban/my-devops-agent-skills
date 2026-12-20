@@ -1,4 +1,4 @@
-# task-status: measured results
+# jira-task-status: measured results
 
 ## Trigger evals, first run
 
@@ -64,3 +64,20 @@ between $0.06 and $0.12 each, on the subscription login.
   one attempt each.
 - Three attempts before and three after are few. The change moved t09 from 2 loads to 0, which is the
   direction the sentence aims at, and no more than that.
+
+## The skill is named jira-task-status
+
+Renamed on 2026-12-20. Every section above was measured while the skill was named `task-status` and keeps
+that name. Only the name changes, and with it the command: `/jira-task-status`. The description, the
+instructions, `git-evidence.sh` and the variable `TASK_STATUS_ROOT` are as they were.
+
+The old name did not say which tasks. The skill reports on a Jira task from Jira, GitLab and local
+clones. Codex CLI from 0.176.0 shows the model the names of the skills without their descriptions, so
+there a request is matched against the name alone, and `terraform-review` was renamed after its name
+opened it for requests its description excludes
+([results.md](../../terraform-plan-review/evals/results.md), "Trigger evals, first run").
+
+For this skill that is a reading of the name, not a measurement. Its trigger set was never run in Codex,
+and nothing was run on a model under the new name in either client. The one observation from Codex is
+from another skill's set: "что сделано по PROJ-1234?" opened `task-status` in one attempt of one
+([results.md](../../writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests").
