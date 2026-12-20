@@ -66,6 +66,9 @@ criterion for each.
    scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.agents/skills
    ```
 
+   In Codex, also run `codex features disable omit_skill_descriptions` once. Without it Codex picks a skill
+   by its name alone ([why](#codex-list-skills-with-their-descriptions)).
+
 3. **Check.** `scripts/validate.sh` ends with `no errors`, and `scripts/doctor.py` ends with `no problems`
    ([doctor.py](#doctorpy)). A client session that was already open may need a restart to list the skills.
 4. **Add what your skills need.** Each `FAIL` or `warn` line of the doctor names a command a skill calls and
@@ -110,6 +113,27 @@ this script rather than copy files: copies drift from the repo.
 
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
 loads a skill. `jira-task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
+
+### Codex: list skills with their descriptions
+
+Codex CLI from 0.176.0 gives the model the names and paths of the skills and leaves their descriptions out
+([docs](https://developers.openai.com/codex/skills)). It then picks a skill by its name, and reads the
+description only after it has opened the file. To have Codex choose by name and description, as Claude Code
+does, turn that feature off once:
+
+```bash
+codex features disable omit_skill_descriptions
+```
+
+The command writes `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml`. It holds
+for every skill Codex lists, not only the ones from this catalog, and it makes the list in each session
+longer: about 3,500 characters for the nine skills here.
+
+What it changes was measured on `terraform-plan-review` with Codex CLI 0.178.0, three attempts per request.
+With names only, a request to review a merge request opened the skill in three attempts of three, although
+its description says "Not for reviewing a merge request". With descriptions in the list, all thirty attempts
+were right ([results.md](skills/terraform-plan-review/evals/results.md), "Codex with descriptions in its
+list"). That is one skill, one model and one day.
 
 ### doctor.py
 
