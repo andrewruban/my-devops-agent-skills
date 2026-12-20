@@ -139,6 +139,10 @@ with tempfile.TemporaryDirectory() as tmp:
              "FAIL not json")
     rejected("X9 a status other than SUCCESS, even with an answer in it",
              {"status": "ERROR", "structured_output": ANSWER}, "FAIL status ERROR")
+    fenced = "```json\n" + json.dumps(ANSWER, ensure_ascii=False, indent=2) + "\n```"
+    r, out, written, _ = extract("X16", {"status": "SUCCESS", "response": fenced})
+    check("X16 a response that wraps the JSON in a Markdown code fence is the answer",
+          r.returncode == 0 and out == "" and written == ANSWER, f"exit {r.returncode}: {out} {r.stderr}")
     rejected("X10 output that is a JSON list", [{"status": "SUCCESS"}], "FAIL not an object")
     rejected("X11 output that is not JSON, as after a timeout", '{"status": "SUCC', "FAIL not json")
     rejected("X12 empty output", "", "FAIL not json")

@@ -38,8 +38,8 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   Tags stay local until the maintainer decides to push them. Without a tag, `--ref` takes a commit id or
   a branch.
 - `terraform-plan-review` was named `terraform-review` up to 1.0.2. Those versions keep the old name: their
-  tags are `terraform-review/v1.0.0` and `terraform-review/v1.0.1`, and a project installs them with
-  `--ref terraform-review/v1.0.1 terraform-review`, into a folder of that name. From 1.1.0 the tags are
+  tags are `terraform-review/v1.0.0` to `terraform-review/v1.0.2`, and a project installs them with
+  `--ref terraform-review/v1.0.2 terraform-review`, into a folder of that name. From 1.1.0 the tags are
   `terraform-plan-review/v<version>`.
 - `flux-helmrelease-debugging` was named `flux-debugging` up to 0.1.1, in the same way: the tags
   `flux-debugging/v0.1.0` and `flux-debugging/v0.1.1` stay, a project installs those versions with
@@ -47,8 +47,9 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   `flux-helmrelease-debugging/v<version>`.
 - `run_evals.py --ref` looks for the skill's folder at the ref, so it cannot reach a version from before a
   rename. `README.md`, "Is a new version better?", has the two commands that can.
-- The installer names a version by `metadata.version` and the commit that last changed the skill, such as
-  `0.1.0 (1a2b3c4)`, so one version has one commit id.
+- The installer names a version by `metadata.version` and the commit that last changed a file it installs,
+  such as `0.1.0 (1a2b3c4)`, so one version has one commit id. A commit that touches only `evals/` does not
+  change it.
 - Before a release, compare the new version with the last tag on the same evals:
   `run_evals.py run skills/<skill> --variant skill --ref <skill>/v<old version> ...` next to a run without
   `--ref`, then `run_evals.py grade`. The steps are in `README.md`, "Is a new version better?".

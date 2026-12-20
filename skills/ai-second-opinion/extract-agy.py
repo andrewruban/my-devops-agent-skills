@@ -8,6 +8,7 @@ An answer from a run that also had denied commands is written, with a "WARN deni
 coverage was reduced, and the report must say so.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -43,6 +44,8 @@ def main():
             else:
                 print(f"FAIL empty response (status {raw.get('status')})")
             return 1
+        # A model often wraps the JSON it was asked for in a Markdown code fence.
+        response = re.sub(r"^```(?:json)?\s*|\s*```$", "", response)
         try:
             answer = json.loads(response)
         except ValueError:

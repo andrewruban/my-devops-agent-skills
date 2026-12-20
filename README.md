@@ -372,16 +372,24 @@ on a new skill.
 
 ## CI
 
-`.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator and the check of the validator itself against throwaway skills, the install, upgrade and rollback
-check of `install-project.py`, the check of `doctor.py` against a
-throwaway home folder and stand-in commands, the check of the eval runner against stand-ins for both clients,
-the checks of the answer scripts of ai-second-opinion, of the gate `verify_claims.py` of evidence-research and
-of the export and analysis scripts of export-dialogs against invented answers, verdicts and session files in a
-throwaway home folder, the check of `git-evidence.sh` of jira-task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
-check of `check_description.py` of writing-mr-descriptions against answers written by hand, the converter
-checks and the regression cases of terraform-plan-review. It needs only python3, git and bash and no secrets, and a
-step that exits non-zero fails the run. The same commands, locally:
+`.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`. It needs only
+python3, git and bash and no secrets, and a step that exits non-zero fails the run.
+
+| Step | What it checks |
+|---|---|
+| `scripts/validate.sh` | the catalog: frontmatter, names, files a skill names, `evals.json`, `triggers.json` |
+| `check_validate_skills.py` | the validator itself, against throwaway skills that are right or wrong in one way |
+| `check-install-project.py` | install, upgrade, rollback, `CONFLICT` and `SHADOWED`, against a throwaway catalog and project |
+| `check-doctor.py` | `doctor.py`, against a throwaway home folder and stand-in commands |
+| `check_run_evals.py` | the eval runner, against stand-ins for both clients |
+| `check_scripts.py` (ai-second-opinion) | `check-answer.py` and `extract-agy.py`, against invented answers |
+| `check_verify_claims.py` (evidence-research) | the gate `verify_claims.py`, against invented pages and verdicts |
+| `check_export_dialogs.py` (export-dialogs) | the export and analysis scripts, against invented sessions in a throwaway home folder |
+| `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
+| `check_check_description.py` (writing-mr-descriptions) | the grader `check_description.py`, against answers written by hand |
+| `check_plan_to_changes.py`, `check_regressions.py` (terraform-plan-review) | the plan converter and the regression cases |
+
+The same commands, locally:
 
 ```bash
 scripts/validate.sh
