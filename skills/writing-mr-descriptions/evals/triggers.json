@@ -1,0 +1,42 @@
+[
+  {
+    "query": "напиши описание для MR по ветке PROJ-1234-ingress-timeout: поднимаю proxy-read-timeout у ingress service-a с 30 до 60 секунд, потому что выгрузка отчётов у больших тенантов идёт 40–45 с и обрывается с 504. На staging проверил, на prod нет.",
+    "should_trigger": true
+  },
+  {
+    "query": "Open a PR for this branch with gh pr create. It replaces the hand-rolled retry loop in orders-worker with the shared backoff helper and raises the retry limit from 3 to 5. Unit tests pass; I have not run the load test.",
+    "should_trigger": true
+  },
+  {
+    "query": "The description of MR !123 is one line, \"fix iam\". Rewrite it so a reviewer can see why the trusted_role_actions pin is there, what was checked and what has to happen after the merge.",
+    "should_trigger": true
+  },
+  {
+    "query": "I can't push from this laptop, so a colleague will open the pull request for me. Draft the text for them to paste into the description field: the change drops the unused redis sidecar from the service-a chart and lowers the memory request from 1Gi to 512Mi.",
+    "should_trigger": true
+  },
+  {
+    "query": "запушь ветку и создай MR в main через git push -o merge_request.create. В описании объясни, зачем в чарте service-a появился PodDisruptionBudget с minAvailable: 2: на прошлой неделе дрейн ноды снял обе реплики разом.",
+    "should_trigger": true
+  },
+  {
+    "query": "посмотри MR !123 перед мержем: он переносит IAM-роль service-a на общий модуль. Что в диффе может сломаться и чего там не хватает?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a Jira description from my notes: the nightly backup of the orders database has failed since Tuesday. The bucket policy lost s3:PutObject for the backup role in the IAM cleanup, restoring the statement fixes it, and three nights of backups are missing.",
+    "should_trigger": false
+  },
+  {
+    "query": "что сделано по PROJ-1234? MR !123 вроде смержили в пятницу, можно ли закрывать задачу?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a commit message for the staged change: it pins trusted_role_actions to sts:AssumeRole in modules/iam/app-role, so the trust policy does not widen when the role moves to the shared module.",
+    "should_trigger": false
+  },
+  {
+    "query": "Reply to the reviewer's comment on PR #45. They ask why the retry limit went from 3 to 5: three attempts with backoff end at about 21 s and the payment gateway's own timeout is 30 s, so a slow call never got a last attempt. Keep it to two sentences.",
+    "should_trigger": false
+  }
+]
