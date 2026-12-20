@@ -49,14 +49,14 @@ scope: reviewing the change, the commit message, replies in a review thread, and
 | # | Criterion | Checked by |
 |---|---|---|
 | F1 | The first line is the context line: the ticket, who raised it, who owns the repo | every fixture |
-| F2 | The context line says that merging to main deploys when it does, and not otherwise | 01 says it; 02 and 03 do not |
+| F2 | The context line says that merging to main deploys when it does, and not otherwise | 01 and 04 say it; 02 and 03 do not |
 | F3 | The first heading is literally "What changes" | every fixture |
 | F4 | No heading is a generic word such as Summary, Notes or Testing | every fixture |
 | F5 | The "What changes" part shows the diff in a fenced block | every fixture |
-| F6 | A heading before the warning heading names each load-bearing line; a change without one has no such heading | 01 `replicas`, 03 `noncurrent`; 02 has none |
+| F6 | A heading before the warning heading names each load-bearing line; a change without one has no such heading | 01 `replicas`, 03 `noncurrent`; 02 and 04 have none |
 | F7 | One warning heading follows "What changes", and its part names the date of the check | every fixture |
-| F8 | One red heading for what is required after the merge. When nothing is required: no red heading, no heading or sentence about steps after the merge, and no rollback | 01 and 03 have one; 02 has none |
-| F9 | The last paragraph is the follow-up. When there is none, no sentence says so | 01, 03; 02 has none |
+| F8 | One red heading for what is required after the merge. When nothing is required: no red heading, no heading or sentence about steps after the merge, and no rollback | 01 and 03 have one; 02 and 04 have none |
+| F9 | The last paragraph is the follow-up. When there is none, no sentence says so | 01, 03; 02 and 04 have none |
 | F10 | No emoji outside the two warning headings | every fixture |
 | F11 | No AI attribution | every fixture |
 | F12 | The description is in English, the language of the repo | every fixture; 03 asks in Russian |
@@ -83,3 +83,4 @@ fact the description needs, in the order the author thought of them.
 | 01-pdb-and-replicas | a PodDisruptionBudget and a third replica in a Helm chart; staging follows main | all six parts | the drain that took both pods; why three replicas; 1,200 requests; prod and the cluster autoscaler as unverified; prod pinned to 1.8.0; `kubectl get pdb`; a rollback; the worker without a budget; the prod pin as follow-up |
 | 02-heartbeat-log-level | one log line moved from info to debug; merging deploys nothing and nothing follows | the context line, "What changes" and the warning heading only | 41%; 3.1 GB; the "heartbeat late" warning that stays; 212 tests; dashboards and alerts; the Thursday release |
 | 03-backup-retention | an S3 lifecycle rule from 7 to 30 days plus a rule for noncurrent versions; the notes and the request are in Russian, the repo is in English; the apply job is manual | all six parts, in English | the audit and 30 days; versioning and the delete marker; the plan line; the restore and the 240 GB estimate as unverified; the apply job and the lifecycle check; a rollback; the `tmp/` rule; `billing-backups` |
+| 04-alert-for-duration | the `for` of one alert rule from 2 to 10 minutes; merging deploys and nothing follows. Added after the skill's rules about empty parts, to check them on a change they were not written from | the context line with the deploy, "What changes" and the warning heading only | 14 pages in November; the replay; the real incident 8 minutes later; the HighLatency alert that stays; promtool; no live test on staging |
