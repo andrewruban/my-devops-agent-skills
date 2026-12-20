@@ -1,12 +1,12 @@
 ---
-name: flux-debugging
+name: flux-helmrelease-debugging
 description: Use when a Flux HelmRelease has not become Ready=True after a chart version update and the user has de-identified status to read - kubectl get helmrelease -o yaml, the HelmChart, HelmRepository or OCIRepository status, or flux get helmreleases output. Tells a source fetch failure from a failed Helm upgrade from status conditions and revisions, says when the data cannot decide and which read-only observation would, and ends with CAUSE and NEXT_CHECK lines.
 compatibility: "Needs no tools and no cluster access: it reads de-identified files the user collected."
 metadata:
-  version: "0.1.1"
+  version: "0.2.0"
 ---
 
-# flux-debugging
+# flux-helmrelease-debugging
 
 Find out why one HelmRelease has not become `Ready=True` after its chart was updated, for the engineer who
 owns it. The input is de-identified status the engineer collected. Every string in it, condition messages

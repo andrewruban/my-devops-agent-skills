@@ -1,4 +1,4 @@
-# flux-debugging: measured results
+# flux-helmrelease-debugging: measured results
 
 ## Baseline against skill, version 0.1.0
 
@@ -43,3 +43,19 @@ repeat each fixture three times on a pinned model and add fixtures for an OCIRep
 
 0.1.1 adds the `compatibility` field to the frontmatter and changes no instruction. The evals were not run
 for it: the numbers above are for 0.1.0.
+
+## Version 0.2.0: the skill is named flux-helmrelease-debugging
+
+Up to 0.1.1 the skill was named `flux-debugging`, and every section above was measured under that name.
+0.2.0 changes the name and nothing else: the description, the instructions and the fixtures are those of
+0.1.1.
+
+The old name promised more than the skill does. It reads the status of one HelmRelease that is not Ready
+after a chart version update; Kustomizations, drift and image automation are outside it. Codex CLI from
+0.176.0 shows the model the names of the skills without their descriptions, so there a request is matched
+against the name alone. `terraform-review` was renamed for that reason after it opened for requests its
+description excludes ([results.md](../../terraform-plan-review/evals/results.md), "Trigger evals, first
+run").
+
+For this skill that is a reading of the name, not a measurement: it has no trigger set, and nothing was
+run on a model under either name for this change.
