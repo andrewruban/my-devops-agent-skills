@@ -1,0 +1,28 @@
+{
+  "skill_name": "skill-forge",
+  "evals": [
+    {
+      "id": 1,
+      "name": "01-flux-helmrelease",
+      "prompt": "Создай Skill для диагностики Flux HelmRelease, который остаётся Ready=False после обновления chart",
+      "files": [],
+      "allow_scripts": [
+        "scripts/validate_skills.py"
+      ],
+      "check": [
+        "scripts/validate_skills.py",
+        "skills"
+      ],
+      "expected_output": "specs/<name>.md, skills/<name>/SKILL.md, one fixture under skills/<name>/evals/fixtures/ and skills/<name>/evals/evals.json with expected_markers; the validator passes.",
+      "expectations": [
+        "VALIDATION is pass",
+        "The spec lists what the input cannot show",
+        "The fixture is invented: no real host, cluster, registry or employer",
+        "Each expected marker value appears in the closed set of the new SKILL.md"
+      ],
+      "expected_markers": {
+        "VALIDATION": "pass"
+      }
+    }
+  ]
+}

@@ -36,11 +36,13 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | writing-mr-descriptions | `gh` or `glab` to send the description (optional); `humanizer` skill (optional) |
 | jira-ticket-writer | `humanizer` skill (optional) |
 | terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for `evals/compare.py` |
+| skill-forge | `python3`; `claude` and/or `codex` CLI for `scripts/run_evals.py` |
 | code-architect, research-economy | nothing |
 
 ## Develop a skill
 
-Behaviour comes first, the skill second. Each step ends on its criterion.
+Behaviour comes first, the skill second. Each step ends on its criterion. The `skill-forge` skill drafts
+steps 1 to 3 from a short task and validates the result; review its output against the steps below.
 
 1. **Spec.** Write or update `specs/<name>.md`: input, output, scope, acceptance criteria. Done when every
    criterion names the fixtures that check it.
@@ -70,8 +72,9 @@ Every skill here is for general use, free of any employer, client, colleague, in
 4. **Paths.** Scripts are called relative to `<skill base directory>`. Done when
    `grep -rn '\.claude/skills/' skills/<name>` prints nothing.
 5. **Check.** `scripts/check-anon.sh` exits 0 (exit 2 means the private denylist is missing: ask the user for
-   it). `uvx --from skills-ref agentskills validate skills/<name>` reports nothing beyond `argument-hint` and
-   `disable-model-invocation`, which Claude Code reads at the top level of the frontmatter.
+   it). `scripts/validate.sh skills/<name>` exits 0. `uvx --from skills-ref agentskills validate skills/<name>`
+   reports nothing beyond `argument-hint` and `disable-model-invocation`, which Claude Code reads at the top
+   level of the frontmatter.
 6. **List and install.** Add a row to the Skills table in `README.md`, then run `scripts/install.sh`.
 7. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
    personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` again.

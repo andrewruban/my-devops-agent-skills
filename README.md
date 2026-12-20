@@ -20,6 +20,7 @@ behaviour is in [specs/terraform-review.md](specs/terraform-review.md).
 | [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 | [terraform-review](skills/terraform-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
 | [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
+| [skill-forge](skills/skill-forge/SKILL.md) | Turns a short task into a new skill of this catalog: spec, `SKILL.md`, one invented fixture and an eval graded by its marker lines, then validates it |
 
 Skills from other sources that work well alongside these: [RECOMMENDED.md](RECOMMENDED.md).
 
@@ -40,6 +41,26 @@ this script rather than copy files: copies drift from the repo.
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
 loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
 
+### Install one skill into a project
+
+To give one project a skill, for everyone who works in it, copy the skill into the project's skills folder.
+Name the client every time; the project folder must already exist:
+
+```bash
+scripts/install-project.py --client claude --project ~/src/service-a terraform-review   # -> .claude/skills/terraform-review
+scripts/install-project.py --client codex  --project ~/src/service-a terraform-review   # -> .agents/skills/terraform-review
+```
+
+| Client | Project skills folder | Docs |
+|---|---|---|
+| Claude Code | `<project>/.claude/skills/<name>/`, and the same folder in parent directories up to the repo root | [skills](https://code.claude.com/docs/en/skills) |
+| Codex | `<project>/.agents/skills/<name>/`, and the same folder in every directory from the working directory up to the repo root | [skills](https://developers.openai.com/codex/skills) |
+
+The script validates the skill, then copies it without `evals/`, so the project can commit it. Running it
+again prints `unchanged`. If the target already exists and differs (another version, local edits, extra
+files, a file or a symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes
+nothing and exits 1. Move the target aside and run it again to replace it.
+
 ## Layout
 
 | Path | Holds |
@@ -48,6 +69,7 @@ loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (d
 | `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
+| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `validate.sh`, `check-anon.sh` |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
 
 ### One skill, two clients
@@ -69,6 +91,34 @@ it, because Claude Code skips `AGENTS.md` once a `CLAUDE.md` exists.
 Write the spec in `specs/<name>.md` first, then the fixtures and evals, then the skill. Run the evals in both
 clients and record which checks ran. The steps are in [AGENTS.md](AGENTS.md), "Develop a skill".
 
+`skill-forge` does the first part from a short task. With the skills installed (see Install), start the
+client in the root of this repo:
+
+```bash
+claude '/skill-forge Create a skill that checks TLS certificate expiry in a cert-manager Certificate'
+codex  '$skill-forge Create a skill that checks TLS certificate expiry in a cert-manager Certificate'
+```
+
+It writes `specs/<name>.md`, `skills/<name>/SKILL.md`, one fixture under `skills/<name>/evals/fixtures/` and
+`skills/<name>/evals/evals.json`, validates the skill and ends with `SKILL:` and `VALIDATION:` lines. Then check
+the skill and run its eval in each client:
+
+```bash
+scripts/validate.sh skills/<name>
+scripts/check-anon.sh
+R=skills/skill-forge/scripts/run_evals.py
+python3 $R run skills/<name> --client claude --variant skill --out /tmp/evals-<name>
+python3 $R run skills/<name> --client codex  --variant skill --out /tmp/evals-<name>
+python3 $R grade skills/<name> --out /tmp/evals-<name>
+```
+
+`run_evals.py` gives each eval a fresh directory holding only its fixture files and the skill, with user
+settings, plugins and user skills switched off, and grades the last `MARKER:` line of each answer against
+`expected_markers`. `--variant baseline` runs the same prompt without the skill, for comparison.
+
+Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
+neither client lists two skills under one name.
+
 ## Claude Code fields
 
 The spec allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` in the
@@ -79,8 +129,16 @@ The spec validator reports these fields as unexpected; that is expected.
 ## Validate
 
 ```bash
+scripts/validate.sh                     # the whole catalog
+scripts/validate.sh skills/<name>       # one skill
 uvx --from skills-ref agentskills validate skills/<name>
 ```
+
+`scripts/validate.sh` checks that `name` and `description` are present and valid, that `name` equals the folder
+and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
+`scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/` hardcodes a user skills
+path, and that `evals/evals.json` parses and lists existing files. It exits 1 on any error. The checks live in
+`skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs the same checks in any catalog.
 
 `skills-ref` is the PyPI package of the reference validator from [agentskills/agentskills](https://github.com/agentskills/agentskills); its command is `agentskills`.
 
@@ -89,8 +147,9 @@ uvx --from skills-ref agentskills validate skills/<name>
 Skills here are written for general use: no employer, client, colleague, internal host, repo or ticket
 appears in them.
 
-1. **Draft outside the repo.** Create the skill with the official `skill-creator` in `~/.claude/skills/<name>`
-   and test it on real work there. Its eval workspace (`<name>-workspace/`, real prompts and outputs) stays there.
+1. **Draft outside the repo.** Create the skill in `~/.claude/skills/<name>`, with this repo's `skill-forge`
+   or Anthropic's `skill-creator`, and test it on real work there. Its eval workspace (`<name>-workspace/`, real prompts and
+   outputs) stays there.
 2. **Decide whether it can come here.** If it was written for an employer's task and its value is the
    employer's specifics, it stays private: removing the specifics removes the skill. If someone else wrote
    it, it comes here only under a licence that allows it, or rewritten in your own words.
@@ -100,7 +159,7 @@ appears in them.
      `example.com`, `service-a`;
    - internal structure: module layout, file lists, shared variables, initiative names;
    - "real example" stories and lines such as "from the repo this was written in".
-5. **Check:** `scripts/check-anon.sh`, then the validator above.
+5. **Check:** `scripts/check-anon.sh`, then `scripts/validate.sh` and the spec validator above.
 6. **List it** in the table above and run `scripts/install.sh`: the draft moves to `.trash` and a symlink to
    this repo takes its place. From then on, edit only here. `skill-creator` run against the symlink writes its workspace under
    `skills/`; `.gitignore` excludes it.
