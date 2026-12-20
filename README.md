@@ -280,8 +280,11 @@ to review a merge request against its task loaded the skill in two attempts of t
 merge request" added to its description it loaded in none of three, and all ten cases pass
 ([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt
 per request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). Codex has
-not been run for any of the three. How to write the requests is in `skills/skill-forge/references/evals.md`,
-"Trigger evals".
+not been run through for any of the three. A first try of three requests showed that the runner counts too few
+loads there: Codex opens the `SKILL.md` of the skill it picks, and in two attempts of three it then did the
+task instead of answering with the stand-in's line
+([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals"). How to write the
+requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.

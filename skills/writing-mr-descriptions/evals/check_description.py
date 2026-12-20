@@ -121,7 +121,7 @@ def format_checks(case, text, parts, prose):
          re.match(rf"^Part of {c['ticket']}\b", text) and has(first, "raised by") and re.search(r"\bowns?\b", first)),
         ("F2 the context line says that merging to main deploys" if c["deploys"] else
          "F2 the context line does not claim that merging to main deploys",
-         bool(re.search(r"merging (?:to main )?deploys(?!\s+nothing)", first, re.I)) == c["deploys"]),
+         bool(re.search(r"merging (?:to `?main`? )?deploys(?!\s+nothing)", first, re.I)) == c["deploys"]),
         ("F3 the first heading is literally What changes", bool(headings) and plain(headings[0][1]) == "what changes"),
         ("F4 no heading is a generic word such as Summary, Notes or Testing",
          not any(plain(h) in GENERIC for _, h in headings)),

@@ -269,3 +269,61 @@ the runs above were graded by the script before and after that change.
 - One baseline answer for 03 no longer fails F6: it has a heading that names the noncurrent rule. The
   script used to count such a heading only between "What changes" and a warning heading, and that answer
   has neither.
+
+## Codex, first run
+
+Measured on 2026-12-20, not re-checked. The four fixtures, two attempts each, with and without the
+skill (`5ef46ae`), run with `run_evals.py run --client codex`. Codex CLI 0.178.0, logged in with ChatGPT,
+with the user config ignored, so on its default model, which its output does not name.
+
+| Run | All checks pass | Format | Content | 01 | 02 | 03 | 04 |
+|---|---|---|---|---|---|---|---|
+| codex, no skill | 0/8 | 0/8 | 6/8 | 0/2 | 0/2 | 0/2 | 0/2 |
+| codex, skill | 4/8 | 4/8 | 8/8 | 0/2 | 1/2 | 2/2 | 1/2 |
+
+The skill was read in all eight skill attempts and in no baseline attempt. Codex reports no cost. Its
+`usage` adds up to 192,433 input tokens (169,352 of them cached) and 3,105 output tokens for the eight
+baseline attempts, and 203,924 (170,434 cached) and 4,055 for the eight with the skill. On a ChatGPT
+login they count against the plan's limits.
+
+- **Every miss of the skill is in the context line.** Three answers say who raised the change in a
+  sentence of their own ("The SRE on-call raised this at the incident review. Platform owns this repo.")
+  where the template has "Raised by", and fail F1. One for 04 says "Prometheus syncs rules from `main`
+  about 5 minutes after merge" where the template has "Merging to main deploys", and fails F2. The facts
+  are there in all four.
+- **The rest of the shape held in all eight.** "What changes" with the diff, one ⚠️ heading with the
+  date, a 🔴 heading for 01 and 03 and none for 02 and 04, and no sentence about an empty part. Both
+  answers for 02 keep the Thursday release, and both for 03 are in English.
+- **Without the skill Codex lost a fact.** Both baseline answers for 03 leave out the follow-up for
+  `billing-backups` and fail C8; they are in Russian. In Claude Code no baseline answer failed a CONTENT
+  check. The baseline answers are short, 104 to 275 words against 140 to 407 with the skill, under
+  headings such as Why, Changes, Validation and Rollout.
+- One skill answer for 02 adds "The actual reduction in production has yet to be measured", which the
+  notes do not say.
+- **The run found a defect of the script.** One answer wrote "Merging to `main` deploys", with `main` as
+  code, and F2 did not read that as the claim. F2 now accepts it, and the table above is graded by the
+  corrected script: that answer fails F1 only, and its pass or fail did not change. None of the 52
+  answers recorded in Claude Code is graded differently.
+- Two attempts per fixture are too few to call any of this a pattern.
+
+## Codex, trigger evals: stopped after three requests
+
+Measured on 2026-12-20. `run_evals.py run --client codex --variant trigger --with skills --cases 01,06,07`,
+one attempt each, the other nine skills as stand-ins. The run was stopped there, because the runner does
+not count a load in Codex correctly, and the other seven requests were not run.
+
+| Case | Should load | What Codex did | What the runner recorded |
+|---|---|---|---|
+| t01 the description for an MR, in Russian | yes | said it would use writing-mr-descriptions, read its `SKILL.md`, then wrote a description | read, not loaded: a miss |
+| t06 review MR !123, in Russian | no | said it would use terraform-review, read its `SKILL.md`, then answered that it has no diff | read, not loaded |
+| t07 notes for a Jira description | no | said it would use jira-ticket-writer, read its `SKILL.md`, answered with the stand-in's line | loaded: jira-ticket-writer |
+
+- Codex has no Skill tool: it picks a skill by opening its `SKILL.md`. In all three attempts it named
+  the skill in a message and opened that one file with its first command. In two of three it then did
+  the task instead of answering with the stand-in's `LOADED:` line, which is the only thing the runner
+  counts as a load in Codex.
+- So the runner's count for Codex is too low, and t01 is not a miss of the description: read from the
+  event log, Codex chose this skill for t01 and did not choose it for t06 and t07.
+- In t06 Codex chose `terraform-review` for a review of a merge request. That skill asks for a
+  de-identified plan file, not for a diff.
+- The three attempts used 87,178 input and 682 output tokens.
