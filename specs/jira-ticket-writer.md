@@ -49,7 +49,7 @@ checks read a named section (02 C3, 02 C4, 03 C5), so a run without the four sec
 T is checked by `run_evals.py run --variant trigger`, which installs the skill's frontmatter without its
 instructions and records whether the client loads it. With `--with skills` the other skills of the catalog
 are installed the same way, so t05 and t08 can go to `task-status` and t06 to `writing-mr-descriptions`.
-As of 2026-12-20 the trigger cases have not been run on a model.
+The first run, one attempt per case in Claude Code, is in `evals/results.md`.
 
 ### Fixtures
 
