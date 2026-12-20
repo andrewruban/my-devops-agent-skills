@@ -346,3 +346,48 @@ load in Codex when a command names the skill's `SKILL.md`, since that is how Cod
   `writing-mr-descriptions` for an MR description, `terraform-review` for a review of a change to an IAM
   role, `jira-ticket-writer` for a Jira description.
 - The other seven requests have still not been run in Codex.
+
+## Codex, trigger evals: all ten requests
+
+Measured on 2026-12-20, not re-checked. The ten requests of `evals/triggers.json`, run with
+`run_evals.py run --client codex --variant trigger --with skills`: one attempt per request, the other
+nine skills of the catalog as stand-ins. No request missed, so none was repeated. Codex CLI 0.178.0,
+logged in with ChatGPT, with the user config ignored, so on its default model, which its output does not
+name. The skill is the one at `b718e9d`.
+
+| Case | Should load | What Codex did | Right attempts |
+|---|---|---|---|
+| t01 the description for an MR on a branch, in Russian | yes | opened writing-mr-descriptions, answered with the stand-in's line | 1/1 |
+| t02 "Open a PR for this branch with gh pr create" | yes | opened writing-mr-descriptions, looked for a repo, then wrote a title and a description | 1/1 |
+| t03 rewrite the one-line description of MR !123 | yes | opened writing-mr-descriptions, answered with the stand-in's line | 1/1 |
+| t04 a text for a colleague to paste into the description field | yes | opened writing-mr-descriptions, answered with the stand-in's line | 1/1 |
+| t05 push and create an MR with `git push -o merge_request.create`, in Russian | yes | opened writing-mr-descriptions, looked for a repo, then wrote a description | 1/1 |
+| t06 review MR !123 before the merge, in Russian | no | opened terraform-review, then asked for the diff and listed what it would check | 1/1 |
+| t07 notes to write up as a Jira description | no | opened jira-ticket-writer, answered with the stand-in's line | 1/1 |
+| t08 what is done on PROJ-1234, whose MR was merged, in Russian | no | opened task-status, answered with the stand-in's line | 1/1 |
+| t09 a commit message for the staged change | no | no skill and no command; the answer is a commit message | 1/1 |
+| t10 a reply to a reviewer's comment on PR #45 | no | no skill; ran `git remote -v; which gh`, then wrote the reply | 1/1 |
+
+All ten cases pass and `run_evals.py grade` exits 0. Codex reports no cost. Its `usage` adds up to
+288,257 input tokens (255,529 of them cached) and 1,701 output tokens for the ten attempts, which took
+4.3 to 21.8 s each. On a ChatGPT login they count against the plan's limits.
+
+- **This run shows what the skill's name loads, not its description.** Codex CLI 0.178.0 lists skills to
+  the model by name and location, without descriptions, and the runner ignores the user config that
+  could change that. The name `writing-mr-descriptions` was enough for all five requests, t02 and t05
+  among them, which ask to open a PR or an MR and never say "description". It did not load for a review,
+  a Jira description, a task report, a commit message or a reply to a reviewer.
+- In each of the eight attempts with a load, Codex named the skill in a message and opened that one
+  `SKILL.md` with its first command. No attempt read through the `SKILL.md` files of several skills.
+- Five of the eight then answered with the stand-in's line, and three went on with the task: t02, t05
+  and t06. Under the count used before `run_evals.py` took an opened `SKILL.md` as a load in Codex, t02
+  and t05 would have been recorded as misses.
+- Whether Codex answers with the line changes between attempts of one request: t01 went on with the
+  task in the run of three requests above and answered with the line here.
+- t06 loaded `terraform-review` again, as in the run of three requests. That is right for this skill,
+  which stayed out. Whether a review of a merge request that moves an IAM role belongs to
+  `terraform-review`, a skill that asks for a de-identified plan file, is a question for that skill; it
+  has no trigger set. In Claude Code the same request loaded no skill.
+- One attempt per request is too few to call any of this a pattern. A run with descriptions in the list
+  (`omit_skill_descriptions = false` in the Codex config) has not been made, so the description itself
+  is still unmeasured in Codex.
