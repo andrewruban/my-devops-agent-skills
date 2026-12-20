@@ -86,6 +86,8 @@ CASES = [
     ("03 without who raised it", "03", GOOD_03.replace("Raised by the security team; ", ""), {"F1"}),
     ("02 in the skill's shape", "02", GOOD_02, set()),
     ("02 that claims a deploy", "02", GOOD_02.replace("Merging deploys nothing; it ships with", "Merging to main deploys. See"), {"F2"}),
+    ("02 that claims a deploy, with main as code", "02",
+     GOOD_02.replace("Merging deploys nothing; it ships with", "Merging to `main` deploys. See"), {"F2"}),
     ("02 that says nothing is required", "02", GOOD_02 + "\nNothing needs doing after the merge.\n", {"F8"}),
     ("02 that names a rollback", "02", GOOD_02 + "\nTo undo it, revert this MR.\n", {"F8"}),
     ("02 that says there is no follow-up", "02", GOOD_02 + "\nNo follow-up is planned.\n", {"F9"}),
