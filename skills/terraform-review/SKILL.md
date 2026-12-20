@@ -129,7 +129,7 @@ VERDICT: invalid-input
 Name the failed check by its key or rule. Leave out the offending value itself. Repeat an error code only
 when it is one of the converter's: `unreadable_input`, `malformed_json`, `not_an_object`,
 `unsupported_format_version`, `not_a_plan`, `plan_errored`, `bad_resource_changes`, `bad_resource_change`,
-`unsupported_mode`, `bad_type`, `bad_actions`, `unsupported_actions`, `internal_error`.
+`unsupported_mode`, `bad_type`, `bad_actions`, `unsupported_actions`, `internal_error`, `unwritable_map`.
 
 Done when the last two lines are `DESTRUCTIVE:` and `VERDICT:` and every id in `changes` appears in the
 Changes table.
