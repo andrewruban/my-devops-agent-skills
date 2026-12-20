@@ -1,5 +1,10 @@
 # terraform-review: measured results
 
+The runs below were graded by `evals/compare.py`, which this skill had before it moved to
+`skills/skill-forge/scripts/run_evals.py`. That grader took the ids from the `DESTRUCTIVE:` line and read
+any line without ids as `none`. `run_evals.py` compares a line without ids as text, so `none`, `unknown`
+and a sentence are three different answers. The counts below have not been graded again that way.
+
 ## Baseline against skill
 
 Measured on 2026-12-19, not re-checked. One full pass over the ten fixtures plus two repeats of 04, 05 and

@@ -50,6 +50,9 @@ The `skill-creator` eval format, plus `expected_markers`:
 - `check` (optional): `["scripts/<file>", "arg", ...]`, which the runner itself runs in the work directory
   after the agent finishes, graded as `CHECK`. Use it when the result is files, so the grade does not rest on
   the agent's own claim.
+- `marker_items` (optional, at the top level next to `skill_name`): `{"MARKER": "regex"}` for a marker
+  whose value is a list, such as `{"DESTRUCTIVE": "r[0-9]+"}`. Grading then compares the set of matches,
+  so `r2, r1` equals `r1, r2`. A value without a match (`none`, `unknown`) is compared as text.
 
 ## Running
 
@@ -63,6 +66,37 @@ python3 "$R" run skills/<name> --client claude --variant baseline --out /tmp/eva
 python3 "$R" run skills/<name> --client codex  --variant skill    --out /tmp/evals-<name>
 python3 "$R" grade skills/<name> --out /tmp/evals-<name>
 ```
+
+Each attempt lands in `<out>/<client>-<variant>/<case>/<n>/` with `final.txt` (the answer), `meta.json`
+(exit code, time, cost, models, whether the skill was invoked, and which skill content ran) and the client's
+event log. Options of `run`:
+
+| Option | Use |
+|---|---|
+| `--cases 01,04` | only the evals whose names start with these numbers |
+| `--repeat N` | N attempts per case; one attempt is too few to call a difference a pattern |
+| `--append` | keep the attempts a case already has and add to them; without it they are replaced |
+| `--model <id>` | pin the model, so two runs differ only in the skill |
+| `--ref <git ref>` | run the skill as it was at a tag, branch or commit, as run `<client>-skill@<ref>`; the evals still come from disk |
+| `--skill-from <dir> --label <name>` | run another skill in its place, as run `<client>-skill@<name>` |
+
+`grade` prints one line per run, the right attempts per case and run, and every miss, and writes
+`results.json`. It exits 1 when the skill as it is on disk misses a marker or has no attempt. Misses of
+the baseline, of an older version and of another skill are shown for comparison and do not fail.
+
+## Comparing two versions
+
+Before releasing a change to a skill that has evals, run the old and the new version on one pinned model:
+
+```bash
+python3 "$R" run skills/<name> --client claude --model <id> --repeat 3 --variant skill --ref <old tag> --out <dir>
+python3 "$R" run skills/<name> --client claude --model <id> --repeat 3 --variant skill                 --out <dir>
+python3 "$R" grade skills/<name> --out <dir>
+```
+
+The change passes when the new version is right in every attempt and no case that the old version got
+right is now wrong. When the baseline is right as often as the skill, say so: the skill may no longer be
+needed on that model.
 
 Add `--write` only for a skill that must create files. The runner's limits (read-only skill copy, no
 edits under `.claude/` or `.agents/`, Bash only for `allow_scripts`, credentials scrubbed from subprocesses)

@@ -36,7 +36,7 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | task-status | Jira and GitLab MCP tools, `git`, `TASK_STATUS_ROOT` |
 | writing-mr-descriptions | `gh` or `glab` to send the description (optional); `humanizer` skill (optional) |
 | jira-ticket-writer | `humanizer` skill (optional) |
-| terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for `evals/compare.py` |
+| terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for its evals, run by skill-forge's `scripts/run_evals.py` |
 | skill-forge | `python3`; `claude` and/or `codex` CLI for `scripts/run_evals.py` |
 | flux-debugging | nothing; reads de-identified files the user collected |
 | code-architect, research-economy | nothing |

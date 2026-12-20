@@ -12,6 +12,9 @@ on:
       model:
         description: Model id for claude --model; empty uses the client default
         default: ""
+      repeat:
+        description: Attempts per fixture and variant; the cost grows with it
+        default: "1"
 
 permissions:
   contents: read
@@ -39,21 +42,23 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CASES: ${{ inputs.cases }}
           MODEL: ${{ inputs.model }}
+          REPEAT: ${{ inputs.repeat }}
         run: |
           for variant in skill baseline; do
-            python3 -I skills/terraform-review/evals/compare.py run --client claude --variant "$variant" \
-              --out "$RUNNER_TEMP/llm-evals" ${CASES:+--cases "$CASES"} ${MODEL:+--model "$MODEL"}
+            python3 -I skills/skill-forge/scripts/run_evals.py run skills/terraform-review --client claude \
+              --variant "$variant" --repeat "${REPEAT:-1}" --out "$RUNNER_TEMP/llm-evals" \
+              ${CASES:+--cases "$CASES"} ${MODEL:+--model "$MODEL"}
           done
       - name: Grade; fails when a skill run misses VERDICT or DESTRUCTIVE
         run: |
-          python3 -I skills/terraform-review/evals/compare.py grade --out "$RUNNER_TEMP/llm-evals" \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I skills/skill-forge/scripts/run_evals.py grade skills/terraform-review \
+            --out "$RUNNER_TEMP/llm-evals" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: llm-evals
           path: |
             ${{ runner.temp }}/llm-evals/results.json
-            ${{ runner.temp }}/llm-evals/*/*/final.txt
-            ${{ runner.temp }}/llm-evals/*/*/meta.json
+            ${{ runner.temp }}/llm-evals/*/*/*/final.txt
+            ${{ runner.temp }}/llm-evals/*/*/*/meta.json
           retention-days: 14
