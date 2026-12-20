@@ -138,14 +138,26 @@ so an attempt costs about one short model call. `--with <dir>` installs a neighb
 skill of a catalog folder, the same way; without it the skill competes only with what the client bundles,
 which flatters the description.
 
-A skill counts as loaded when Claude Code called it with the Skill tool, or when the answer of either
-client carries the stand-in's `LOADED:` line. Opening the stand-in's `SKILL.md` is not a load: the work
-directory holds nothing else, so an agent that looks around finds the file, reads it and may answer that
-the skill does not apply. `meta.json` records `skills_loaded`, `skills_read` (opened and not followed),
-`triggered` and, for Claude Code, `skill_listed`. `grade` shows each attempt as the marker `TRIGGER`, and a
-miss names the neighbour that loaded instead. Loading varies from attempt to attempt, so a trigger case is gated by its
-share of right attempts, as `skill-creator` does: at least half for a query that should trigger, more than
-half for one that should not. Run each query three times before reading anything into a result.
+What counts as a load depends on how the client loads a skill. In Claude Code it is a call of the Skill
+tool, or the stand-in's `LOADED:` line in the answer. Opening the stand-in's `SKILL.md` with Read is not a
+load there: the work directory holds nothing else, so an agent that looks around finds the file, reads it
+and may answer that the skill does not apply. Codex has no Skill tool. It starts with a list of skills and
+reads the `SKILL.md` of the one it selects, so in Codex a command that names the skill's `SKILL.md` is the
+load, as is the `LOADED:` line. Codex may go on to do the task instead of answering with that line;
+the run then prints `opened, stand-in line not answered`. A command that sweeps `skills/*/SKILL.md` names
+no skill and is not a load.
+
+Codex CLI from 0.176.0 puts only the names and locations of the skills in that list, without their
+descriptions, unless the user's config sets `omit_skill_descriptions = false` under `[features]`. The
+runner ignores the user's config, so a trigger run in such a Codex shows what the skill's name loads, and
+a description is read only once Codex has opened the file.
+
+`meta.json` records `skills_loaded`, `skills_read` (opened and not followed, Claude Code),
+`skills_answered` (the stand-in's line is in the answer), `triggered` and, for Claude Code,
+`skill_listed`. `grade` shows each attempt as the marker `TRIGGER`, and a miss names the neighbour that
+loaded instead. Loading varies from attempt to attempt, so a trigger case is gated by its share of right
+attempts, as `skill-creator` does: at least half for a query that should trigger, more than half for one
+that should not. Run each query three times before reading anything into a result.
 
 `--ref <old tag>` runs the description as it was, as run `<client>-trigger@<ref>`, next to the one on disk:
 that is how to tell whether a reworded description triggers better. A skill with

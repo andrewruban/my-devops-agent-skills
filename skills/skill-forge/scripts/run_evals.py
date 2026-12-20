@@ -27,11 +27,20 @@ of `skill-creator`: [{"query": "what a user types", "should_trigger": true}, ...
 t02, ... in file order. Each attempt runs the query in an empty work directory where the skill is
 installed as a stand-in: its frontmatter as it is, its body replaced by one instruction to reply
 `LOADED: <name> <code>`. The description decides whether the skill loads, the stand-in ends the run in
-one step, and no script, reference or fixture is installed. The skill counts as loaded when Claude Code
-called it with the Skill tool, or when the answer of either client carries the stand-in's line: the agent
-took the stand-in's instruction as its own. Opening the stand-in's SKILL.md is not a load. The work
-directory holds nothing else, so an agent that looks around finds the file, reads it and may well decide
-the skill does not apply; meta.json lists such skills as `skills_read`. A skill with
+one step, and no script, reference or fixture is installed. What counts as a load depends on how the
+client loads a skill:
+  claude  the Skill tool was called for it, or the answer carries the stand-in's line: the agent took the
+          stand-in's instruction as its own. Opening the stand-in's SKILL.md with Read is not a load. The
+          work directory holds nothing else, so an agent that looks around finds the file, reads it and
+          may well decide the skill does not apply; meta.json lists such skills as `skills_read`.
+  codex   a command names the skill's SKILL.md, or the answer carries the stand-in's line. Codex has no
+          Skill tool: it starts with a list of skills and reads the SKILL.md of the one it selects, so
+          the read is the load, also when Codex then does the task instead of answering with the
+          stand-in's line. A command that sweeps every skill (`skills/*/SKILL.md`) names none and is not
+          a load. Codex CLI from 0.176.0 lists names and locations only, without descriptions, unless
+          the user's config says otherwise; this runner ignores that config, so there the name decides
+          which SKILL.md is opened.
+meta.json also lists `skills_answered`: the skills whose stand-in line is in the answer. A skill with
 `disable-model-invocation: true` never loads by description, so the run refuses it.
   --with DIR        also install, as stand-ins, the skill in DIR or every skill in the catalog folder DIR,
                     so the query can go to a neighbour instead; repeat for several folders
@@ -428,12 +437,15 @@ def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about)
     return code
 
 
-def which_loaded(called, read, final, code_word):
-    """(skills loaded, skills only read). Loaded: called with the Skill tool, or the answer carries the
-    stand-in's line with this attempt's code. A skill whose SKILL.md was opened and not followed was read."""
-    answered = re.findall(rf"LOADED:\s*([A-Za-z0-9._-]+)\s+{re.escape(code_word)}", final)
-    loaded = list(dict.fromkeys(called + answered))
-    return loaded, [s for s in dict.fromkeys(read) if s not in loaded]
+def which_loaded(client, called, read, final, code_word):
+    """(skills loaded, skills only read, skills whose stand-in line is in the answer). Loaded: called with
+    the Skill tool, or the answer carries the stand-in's line with this attempt's code, or, in Codex, its
+    SKILL.md was opened: that is how Codex loads a skill. In Claude Code a SKILL.md that was opened and
+    not followed was only read."""
+    answered = list(dict.fromkeys(re.findall(rf"LOADED:\s*([A-Za-z0-9._-]+)\s+{re.escape(code_word)}", final)))
+    opened = list(dict.fromkeys(read))
+    loaded = list(dict.fromkeys(called + answered + (opened if client == "codex" else [])))
+    return loaded, [s for s in opened if s not in loaded], answered
 
 
 def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about):
@@ -446,10 +458,11 @@ def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about)
     for name, folder in others.items():
         install_stand_in(folder, skills_dir / name, name, code_word)
     code, final, meta, loaded, read, listed = call_client(args, case["query"], work, attempt_dir, installed_name)
-    loaded, read = which_loaded(loaded, read, final, code_word)
+    loaded, read, answered = which_loaded(args.client, loaded, read, final, code_word)
     meta.update(about, query=case["query"], should_trigger=case["should_trigger"], neighbours=sorted(others),
                 skill_digest=hashlib.sha256(frontmatter_text(src).encode()).hexdigest()[:12],
-                stand_in_code=code_word, skills_loaded=loaded, skills_read=read, triggered=installed_name in loaded,
+                stand_in_code=code_word, skills_loaded=loaded, skills_read=read, skills_answered=answered,
+                triggered=installed_name in loaded,
                 skill_listed=None if listed is None else installed_name in listed)
     (attempt_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return code
@@ -513,6 +526,9 @@ def run(args, skill_dir):
                 loaded = ", ".join(meta["skills_loaded"]) or "none"
                 if meta["skills_read"]:
                     loaded += f" (read, not loaded: {', '.join(meta['skills_read'])})"
+                unanswered = [s for s in meta["skills_loaded"] if s not in meta["skills_answered"]]
+                if args.client == "codex" and unanswered:
+                    loaded += f" (opened, stand-in line not answered: {', '.join(unanswered)})"
                 listed = ", NOT LISTED by the client" if meta["skill_listed"] is False else ""
                 ok &= report(case_dir, n, case["name"], code,
                              f"{meta['wall_s']}s, should_trigger={case['should_trigger']}, loaded: {loaded}{listed}")
