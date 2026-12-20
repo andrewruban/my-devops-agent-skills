@@ -35,7 +35,7 @@ path `skills/<name>`.
 | Skill | What it does |
 |---|---|
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
-| [ai-consilium](skills/ai-consilium/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
+| [ai-second-opinion](skills/ai-second-opinion/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
 
 ### Skills and sessions
 
@@ -83,8 +83,8 @@ To try one skill in a scratch project first, without step 2, follow [ONBOARDING.
 
 A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
 
-- **Trigger phrases.** The `description` of `ai-consilium`, `evidence-research`, `jira-task-status` and
-  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-consilium` presents its results
+- **Trigger phrases.** The `description` of `ai-second-opinion`, `evidence-research`, `jira-task-status` and
+  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-second-opinion` presents its results
   in Russian. Replace them with the words you type.
 - **Trackers.** `jira-task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
@@ -316,7 +316,7 @@ The spec allows only `name`, `description`, `license`, `compatibility`, `metadat
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
 ([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-consilium, jira-task-status) and `disable-model-invocation` (export-dialogs).
+`argument-hint` (ai-second-opinion, jira-task-status) and `disable-model-invocation` (export-dialogs).
 The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
