@@ -1,0 +1,42 @@
+[
+  {
+    "query": "посмотри план перед apply: Atlantis запланировал изменения в стеке orders, changes.json лежит в текущей папке. Что там удаляется или пересоздаётся?",
+    "should_trigger": true
+  },
+  {
+    "query": "Review this Terraform plan before I comment atlantis apply on the MR. The de-identified list of changes is in changes.json: 14 resources, two of them replaced.",
+    "should_trigger": true
+  },
+  {
+    "query": "Atlantis planned 9 changes for the billing stack and the summary says 1 to destroy. I only have the planfile from terragrunt plan on my laptop. Can you tell me whether it is safe to apply?",
+    "should_trigger": true
+  },
+  {
+    "query": "terragrunt plan для модуля с RDS показал 1 to destroy и 3 to change. Проверь по changes.json, что именно уничтожается, прежде чем я запущу apply.",
+    "should_trigger": true
+  },
+  {
+    "query": "Which resources does this plan destroy or replace, and what should I check before the apply? changes.json is in the working directory, and the ids map stays with me.",
+    "should_trigger": true
+  },
+  {
+    "query": "посмотри MR !123 перед мержем: он переносит IAM-роль service-a на общий модуль. Что в диффе может сломаться и чего там не хватает?",
+    "should_trigger": false
+  },
+  {
+    "query": "Review the Terraform code on this branch before I open the MR: modules/queue adds an aws_sqs_queue with a dead-letter queue and a for_each over the tenants. Is the module laid out sensibly, and are the variable names clear?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a Terraform module for an S3 bucket with versioning, a lifecycle rule that expires noncurrent versions after 30 days, and an output for the bucket ARN.",
+    "should_trigger": false
+  },
+  {
+    "query": "atlantis apply упал с Error acquiring the state lock, хотя сейчас никто ничего не применяет. Как безопасно снять блокировку?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write the description for MR !123: it moves the IAM role of service-a to the shared module and pins trusted_role_actions to sts:AssumeRole. The plan shows one update and no destroys; I have not applied it.",
+    "should_trigger": false
+  }
+]

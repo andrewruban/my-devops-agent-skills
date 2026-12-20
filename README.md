@@ -277,13 +277,14 @@ python3 $R grade $S --out $O
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 
-`jira-ticket-writer`, `task-status` and `writing-mr-descriptions` have a `triggers.json`. The first run of
-`jira-ticket-writer` in Claude Code, one attempt per request with the rest of the catalog as neighbours, was
-right in 8 of 8 ([results.md](skills/jira-ticket-writer/evals/results.md)). Claude Code reported $0.79 for it:
-its own figure at API prices, which is billed when the client runs on an API key and counts against the plan's
-limits when it is logged in with a subscription. The first run of `task-status` passed 9 of 10 cases: a request
-to review a merge request against its task loaded the skill in two attempts of three. With "Not for reviewing a
-merge request" added to its description it loaded in none of three, and all ten cases pass
+`jira-ticket-writer`, `task-status`, `writing-mr-descriptions` and `terraform-review` have a `triggers.json`;
+the one of `terraform-review` has not been run yet. The first run of `jira-ticket-writer` in Claude Code, one
+attempt per request with the rest of the catalog as neighbours, was right in 8 of 8
+([results.md](skills/jira-ticket-writer/evals/results.md)). Claude Code reported $0.79 for it: its own figure at
+API prices, which is billed when the client runs on an API key and counts against the plan's limits when it is
+logged in with a subscription. The first run of `task-status` passed 9 of 10 cases: a request to review a merge
+request against its task loaded the skill in two attempts of three. With "Not for reviewing a merge request"
+added to its description it loaded in none of three, and all ten cases pass
 ([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt per
 request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). In Codex the
 same ten requests, one attempt each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills without their
