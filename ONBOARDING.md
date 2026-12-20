@@ -20,7 +20,9 @@ git -C /tmp/flux-try init -q      # Codex runs only inside a Git repository
 scripts/install-project.py --client claude --project /tmp/flux-try --ref main flux-debugging
 ```
 
-Expect `installed flux-debugging 0.1.0 (<commit>)`. For Codex, use `--client codex`. Once the maintainer
+Expect `installed flux-debugging 0.1.0 (<commit>)`. For Codex, use `--client codex`. If it prints
+`SHADOWED`, the skill is already installed for your user; move `~/.claude/skills/flux-debugging` aside
+(`~/.agents/skills/flux-debugging` for Codex) and run the command again. Once the maintainer
 has tagged a release, pin it with `--ref flux-debugging/v0.1.0` instead of `main`. Upgrading and rolling
 back are in [PILOT.md](PILOT.md).
 

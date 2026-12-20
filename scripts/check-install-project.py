@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that scripts/install-project.py installs a pinned version, upgrades it, rolls it back, and keeps
-a user's edits when they conflict.
+"""Checks that scripts/install-project.py installs a pinned version, upgrades it, rolls it back, keeps a
+user's edits when they conflict, and refuses when a user-level copy of the skill would run instead.
 
 Usage: python3 -I scripts/check-install-project.py
 Builds a throwaway catalog (this repo's installer and validator, one invented skill tagged v1.0.0 and
@@ -74,9 +74,13 @@ with tempfile.TemporaryDirectory() as tmp:
     project.mkdir()
     target = project / ".claude" / "skills" / "demo-skill"
 
-    def install(*args):
-        p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
-                            "--project", str(project), *args, "demo-skill"], env=ENV, capture_output=True, text=True)
+    home = tmp / "home"  # the installer looks for user-level skills under HOME
+    home.mkdir()
+
+    def install(*args, client="claude"):
+        p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", client,
+                            "--project", str(project), *args, "demo-skill"], env=dict(ENV, HOME=str(home)),
+                           capture_output=True, text=True)
         return p.returncode, p.stdout + p.stderr
 
     code, out = install("--ref", "demo-skill/v1.0.0")
@@ -107,6 +111,16 @@ with tempfile.TemporaryDirectory() as tmp:
 
     leftovers = [p.name for p in (project / ".claude").iterdir() if p.name.startswith(".install-")]
     check("I7 no staging folder is left behind", not leftovers, ", ".join(leftovers))
+
+    for client, parts in (("claude", (".claude", "skills")), ("codex", (".agents", "skills"))):
+        user = home.joinpath(*parts, "demo-skill")
+        user.mkdir(parents=True)
+        (user / "SKILL.md").write_text(SKILL.format(version="0.9.0", body="A copy installed for the user."))
+        before = snapshot(project)
+        code, out = install("--ref", "demo-skill/v1.0.0", client=client)
+        check(f"I8 a user-level copy blocks a {client} install with SHADOWED", code == 1 and "SHADOWED" in out, out)
+        check(f"I8 the project is left as it was ({client})", snapshot(project) == before)
+        shutil.rmtree(user)
 
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

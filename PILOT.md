@@ -57,9 +57,12 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref terra
 | `unchanged <skill> <version> (<commit>)` | the target already holds exactly this version |
 | `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one |
 | `CONFLICT ...`, exit 1 | the target matches no commit of the catalog, usually because of local edits; the differences are printed and nothing changes |
+| `SHADOWED ...`, exit 1 | the user's skills folder holds a skill of the same name, such as a link made by `scripts/install.sh`, so the project copy would not be the one that runs; nothing changes |
 
 On `CONFLICT`, the local edits stay where they are. To take the new version, move the target aside, install
 again, then carry the edits over from the moved copy, or send them as a change to the catalog.
+On `SHADOWED`, move the user's copy aside, as `scripts/install.sh` does with `<skills-dir>.trash`, and install
+again.
 
 User scope (`scripts/install.sh`) links every skill to the clone, so the installed version is whatever the
 clone has checked out. Checking out a tag there moves all skills at once; pin a single skill with project
