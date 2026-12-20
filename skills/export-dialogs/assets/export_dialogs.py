@@ -5,7 +5,14 @@ Export Claude Code and Codex CLI dialog sessions to structured markdown.
 Usage:
     python3 export_dialogs.py [--output DIR] [--source claude|codex|all]
                               [--all] [--limit N]
+
+Checked with Python 3.9 and 3.13. Sessions are found under the home folder: ~/.claude/projects/*/<id>.jsonl
+and the threads of ~/.codex/state_5.sqlite. A session without dialog text is skipped and does not count
+towards --limit. When a session is exported again under another file name (a Codex thread updated on a later
+day), the file of the earlier export is removed, so one session has one file.
 """
+
+from __future__ import annotations
 
 import argparse
 import datetime as dt
@@ -69,6 +76,17 @@ def save_meta(meta_path: pathlib.Path, data: dict) -> None:
     tmp = meta_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(meta_path)
+
+
+def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str) -> None:
+    """Remove the file an earlier export of this session wrote under another name."""
+    old = (entry or {}).get("filename")
+    if not old or old == filename or pathlib.Path(old).name != old or not old.endswith(".md"):
+        return
+    try:
+        (output_dir / old).unlink()
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -291,10 +309,9 @@ def export_claude(
 
         eligible.append((jsonl_path, mtime))
 
-    if limit is not None:
-        eligible = eligible[:limit]
-
     for jsonl_path, mtime in eligible:
+        if limit is not None and exported >= limit:
+            break
         session_id = jsonl_path.stem
         print(f"  [claude] parsing {session_id[:8]}…", end=" ", flush=True)
 
@@ -306,6 +323,7 @@ def export_claude(
         filename = make_filename(session["date_token"], session["title"], session_id)
         out_path = output_dir / filename
         out_path.write_text(make_markdown(session, "Claude Code"), encoding="utf-8")
+        drop_previous(output_dir, meta.get(session_id), filename)
 
         meta[session_id] = {
             "last_exported_mtime": mtime,
@@ -476,10 +494,9 @@ def export_codex(
 
         eligible.append(row)
 
-    if limit is not None:
-        eligible = eligible[:limit]
-
     for row in eligible:
+        if limit is not None and exported >= limit:
+            break
         session_id = row["id"]
         rollout_path = row.get("rollout_path", "")
 
@@ -497,6 +514,7 @@ def export_codex(
         filename = make_filename(session["date_token"], session["title"], session_id)
         out_path = output_dir / filename
         out_path.write_text(make_markdown(session, "Codex CLI"), encoding="utf-8")
+        drop_previous(output_dir, meta.get(session_id), filename)
 
         meta[session_id] = {
             "last_updated_at": row.get("updated_at", 0),
@@ -538,7 +556,7 @@ def main() -> int:
         "--limit",
         type=int,
         default=None,
-        help="Export only the N most recent sessions per source",
+        help="Export only the N most recent sessions per source that have dialog text",
     )
     args = parser.parse_args()
 

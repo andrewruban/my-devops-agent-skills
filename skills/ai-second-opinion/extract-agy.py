@@ -32,7 +32,11 @@ def main():
     denied = raw.get("denied_actions")
     answer = raw.get("structured_output")
     if answer is None:
-        response = (raw.get("response") or "").strip()
+        response = raw.get("response") or ""
+        if not isinstance(response, str):
+            print("FAIL not json: response is not text")
+            return 1
+        response = response.strip()
         if not response:
             if denied:
                 print(f"FAIL denied: {json.dumps(denied)}")

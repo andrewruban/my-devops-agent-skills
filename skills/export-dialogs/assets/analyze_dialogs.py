@@ -4,7 +4,11 @@ Analyze exported AI dialog sessions and generate a structured report.
 
 Usage:
     python3 analyze_dialogs.py [--input DIR] [--output DIR] [--source claude|codex|all]
+
+Checked with Python 3.9 and 3.13.
 """
+
+from __future__ import annotations
 
 import argparse
 import datetime as dt
