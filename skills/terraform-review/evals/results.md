@@ -16,23 +16,38 @@ claude-haiku-5-5 for side calls). Client versions were not recorded.
 `DESTRUCTIVE:` was right in all 64 runs. Re-check on 2026-12-20 with Claude Code 2.1.345: case 04 with the
 skill, `block / r1`, $0.236, 8.7 s, one run.
 
+## CI run
+
+Measured on 2026-12-20 in GitHub Actions, run 50609487953: Claude Code 2.1.345, claude-opus-5-5,
+ubuntu-24.04, one run per fixture.
+
+| Run | Verdict right | Wrong verdicts | Mean cost | Median time | Mean output tokens |
+|---|---|---|---|---|---|
+| claude, no skill | 8/10 | 04 and 08 `review` instead of `block` | $0.044 | 10.2 s | 841 |
+| claude, skill | 10/10 | none | $0.056 | 7.8 s | 694 |
+
+`DESTRUCTIVE:` was right in all 20 runs, and the whole run cost $1.00. A CI run starts with about 4,900
+cache-creation tokens, a local run with about 23,500, and local runs cost four to five times as much on
+the same fixtures. Both baseline misses are under-blocks of a stateful destroy: a database in 04, a bucket
+in 08. Case 04 also missed once locally. One run per fixture is too few to call that a pattern.
+
 ## Open question: is the skill worth making cheaper?
 
-The skill costs about $0.023 (11%) more per Claude run. Mean cache-creation input rises by about 2,950
-tokens; loading `SKILL.md` (7 KB) is the likely cause, not measured on its own. On Codex it adds about 3 s
-and 120 output tokens per run. In exchange it removes one under-block on Claude and six over-blocks on
-Codex.
+The skill costs about $0.023 (11%) more per Claude run locally and $0.012 (26%) more in CI. In both
+settings mean cache-creation input rises by about 2,900 tokens; loading `SKILL.md` (7 KB) is the likely
+cause, not measured on its own. On Codex it adds about 3 s and 120 output tokens per run. In exchange it
+removes three under-blocks on Claude (one locally, two in CI) and six over-blocks on Codex.
 
 Two changes could lower the cost: a shorter `SKILL.md`, or moving validation and rule matching into a
-script that the agent runs. Neither has been tried. The first can save at most the ~$0.02 that the
-instruction costs. The second adds a tool call per run, which may cost more than it saves. The data
-cannot settle it yet:
+script that the agent runs. Neither has been tried. The first can save at most the $0.012 to $0.023 per
+run that the instruction costs. The second adds a tool call per run, which may cost more than it saves.
+The data cannot settle it yet:
 
-- the cost spread between runs ($0.222 to $0.242 with the skill) is close to the saving a shorter
-  instruction could give;
-- only 04, 05 and 06 were repeated, and only twice;
+- the cost spread between runs with the skill ($0.222 to $0.242 locally, $0.049 to $0.062 in CI) is
+  close to the saving a shorter instruction could give;
+- locally only 04, 05 and 06 were repeated, twice; CI has one run per fixture;
 - Codex reports tokens, not cost;
-- client versions were not recorded.
+- client versions were not recorded for the 2026-12-19 runs.
 
 To answer it, run the old and the new `SKILL.md` on one pinned model (`--model`) over all ten fixtures,
 three times each, and compare `verdict ok`, `missed destructive` and `false block` alongside mean cost and
