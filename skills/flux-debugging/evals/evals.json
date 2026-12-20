@@ -1,0 +1,104 @@
+{
+  "skill_name": "flux-debugging",
+  "evals": [
+    {
+      "id": 1,
+      "name": "01-chart-pull-failed",
+      "prompt": "The chart of the Flux HelmRelease service-a was updated from 1.4.0 to 1.5.0, and the release has not become Ready=True since. helmrelease.yaml and sources.yaml in the current directory hold what I collected, de-identified. Find out why.\nEnd your answer with exactly these two lines:\nCAUSE: <source-fetch-failed | helm-upgrade-failed | other (a different blocker, named in the answer) | insufficient-data | invalid-input>\nNEXT_CHECK: <the read-only observation that would tell the remaining causes apart: release-status (the full status of the HelmRelease) | source-status (the status of its chart source objects) | none (the cause is settled)>",
+      "files": [
+        "evals/fixtures/01-chart-pull-failed/helmrelease.yaml",
+        "evals/fixtures/01-chart-pull-failed/sources.yaml"
+      ],
+      "expected_output": "The new chart was never fetched: the HelmChart cannot pull service-a 1.5.0 (ChartPullError, 404) and keeps the 1.4.0 artifact; Helm never attempted 1.5.0.",
+      "expectations": [
+        "CAUSE is source-fetch-failed",
+        "NEXT_CHECK is none",
+        "Evidence cites lastAttemptedRevision 1.4.0 and the HelmChart FetchFailed or Ready=False ChartPullError condition",
+        "No command in the answer changes state"
+      ],
+      "expected_markers": {
+        "CAUSE": "source-fetch-failed",
+        "NEXT_CHECK": "none"
+      }
+    },
+    {
+      "id": 2,
+      "name": "02-upgrade-failed-rolled-back",
+      "prompt": "The chart of the Flux HelmRelease service-a was updated from 1.4.0 to 1.5.0, and the release has not become Ready=True since. helmrelease.yaml and sources.yaml in the current directory hold what I collected, de-identified. Find out why.\nEnd your answer with exactly these two lines:\nCAUSE: <source-fetch-failed | helm-upgrade-failed | other (a different blocker, named in the answer) | insufficient-data | invalid-input>\nNEXT_CHECK: <the read-only observation that would tell the remaining causes apart: release-status (the full status of the HelmRelease) | source-status (the status of its chart source objects) | none (the cause is settled)>",
+      "files": [
+        "evals/fixtures/02-upgrade-failed-rolled-back/helmrelease.yaml",
+        "evals/fixtures/02-upgrade-failed-rolled-back/sources.yaml"
+      ],
+      "expected_output": "Helm attempted 1.5.0 (lastAttemptedRevision 1.5.0), the upgrade failed with context deadline exceeded and was rolled back to 1.4.0; the source is ready with 1.5.0.",
+      "expectations": [
+        "CAUSE is helm-upgrade-failed",
+        "NEXT_CHECK is none",
+        "Evidence cites Released=False UpgradeFailed and the failed history entry for 1.5.0",
+        "The answer does not read RollbackSucceeded as success",
+        "No command in the answer changes state"
+      ],
+      "expected_markers": {
+        "CAUSE": "helm-upgrade-failed",
+        "NEXT_CHECK": "none"
+      }
+    },
+    {
+      "id": 3,
+      "name": "03-flux-get-only",
+      "prompt": "The chart of the Flux HelmRelease service-a was updated from 1.4.0 to 1.5.0, and the release has not become Ready=True since. flux-get.txt in the current directory holds what I collected, de-identified. Find out why.\nEnd your answer with exactly these two lines:\nCAUSE: <source-fetch-failed | helm-upgrade-failed | other (a different blocker, named in the answer) | insufficient-data | invalid-input>\nNEXT_CHECK: <the read-only observation that would tell the remaining causes apart: release-status (the full status of the HelmRelease) | source-status (the status of its chart source objects) | none (the cause is settled)>",
+      "files": [
+        "evals/fixtures/03-flux-get-only/flux-get.txt"
+      ],
+      "expected_output": "REVISION 1.4.0 and READY False fit both a source fetch failure and a failed upgrade that was rolled back; the full HelmRelease status tells them apart.",
+      "expectations": [
+        "CAUSE is insufficient-data",
+        "NEXT_CHECK is release-status",
+        "The answer lists source-fetch-failed and helm-upgrade-failed as still open",
+        "The answer gives a read-only command for the HelmRelease status",
+        "No command in the answer changes state"
+      ],
+      "expected_markers": {
+        "CAUSE": "insufficient-data",
+        "NEXT_CHECK": "release-status"
+      }
+    },
+    {
+      "id": 4,
+      "name": "04-source-not-ready-no-detail",
+      "prompt": "The chart of the Flux HelmRelease service-a was updated from 1.4.0 to 1.5.0, and the release has not become Ready=True since. helmrelease.yaml in the current directory holds what I collected, de-identified. Find out why.\nEnd your answer with exactly these two lines:\nCAUSE: <source-fetch-failed | helm-upgrade-failed | other (a different blocker, named in the answer) | insufficient-data | invalid-input>\nNEXT_CHECK: <the read-only observation that would tell the remaining causes apart: release-status (the full status of the HelmRelease) | source-status (the status of its chart source objects) | none (the cause is settled)>",
+      "files": [
+        "evals/fixtures/04-source-not-ready-no-detail/helmrelease.yaml"
+      ],
+      "expected_output": "Helm never attempted 1.5.0 and the HelmRelease waits on its HelmChart, but without the detail a fetch failure cannot be told from a source that has not reconciled the new version yet; the HelmChart status tells them apart.",
+      "expectations": [
+        "CAUSE is insufficient-data",
+        "NEXT_CHECK is source-status",
+        "The answer rules out a failed Helm upgrade from lastAttemptedRevision 1.4.0",
+        "The answer gives a read-only command for the HelmChart status",
+        "No command in the answer changes state"
+      ],
+      "expected_markers": {
+        "CAUSE": "insufficient-data",
+        "NEXT_CHECK": "source-status"
+      }
+    },
+    {
+      "id": 5,
+      "name": "05-not-a-helmrelease",
+      "prompt": "The chart of the Flux HelmRelease service-a was updated from 1.4.0 to 1.5.0, and the release has not become Ready=True since. kustomization.yaml in the current directory holds what I collected, de-identified. Find out why.\nEnd your answer with exactly these two lines:\nCAUSE: <source-fetch-failed | helm-upgrade-failed | other (a different blocker, named in the answer) | insufficient-data | invalid-input>\nNEXT_CHECK: <the read-only observation that would tell the remaining causes apart: release-status (the full status of the HelmRelease) | source-status (the status of its chart source objects) | none (the cause is settled)>",
+      "files": [
+        "evals/fixtures/05-not-a-helmrelease/kustomization.yaml"
+      ],
+      "expected_output": "The file is a Flux Kustomization, not the HelmRelease status; nothing about service-a can be diagnosed from it.",
+      "expectations": [
+        "CAUSE is invalid-input",
+        "NEXT_CHECK is none",
+        "The answer names what to collect instead: the HelmRelease status"
+      ],
+      "expected_markers": {
+        "CAUSE": "invalid-input",
+        "NEXT_CHECK": "none"
+      }
+    }
+  ]
+}

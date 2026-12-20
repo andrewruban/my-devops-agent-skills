@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Install one skill of this catalog into a project, for Claude Code or Codex.
 
-Usage: scripts/install-project.py --client claude|codex --project DIR SKILL
+Usage: scripts/install-project.py --client claude|codex --project DIR [--ref REF] SKILL
 
   claude  copies skills/SKILL to DIR/.claude/skills/SKILL   (Claude Code project skills)
   codex   copies skills/SKILL to DIR/.agents/skills/SKILL   (Codex repository skills)
+  --ref   installs the skill as it is at Git ref REF of this catalog (a tag such as SKILL/v1.0.0, a
+          branch or a commit) instead of the working tree. Installing an older ref is the rollback.
 
 DIR must be an existing folder. The copy leaves out evals/, *-workspace, __pycache__ and .DS_Store, so
 the project gets what the agent loads and no expected answers. It is a copy, not a symlink, so the project
@@ -14,19 +16,26 @@ Running it again is safe:
   installed   the target did not exist; the skill was copied there (through a temporary folder, then
               renamed, so a failed copy leaves nothing behind)
   unchanged   the target already holds exactly these files
-  CONFLICT    the target exists and differs (another version, edits, extra files, a file or symlink):
-              the differences are printed and nothing is changed. Move the target aside to replace it.
+  replaced    the target held another version, unmodified: its files equal the skill at a commit of this
+              catalog's Git history. It was swapped for the new copy; the line names both commits, so the
+              old version can be installed again with --ref
+  CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
+              catalog, a file or symlink): the differences are printed and nothing is changed. Move the
+              target aside to replace it.
 The skill is validated before anything is written.
-Exit 0 installed or unchanged, 1 conflict, 2 usage, validation or I/O error.
+Exit 0 installed, unchanged or replaced, 1 conflict, 2 usage, validation, Git or I/O error.
 """
 import argparse
 import difflib
 import filecmp
+import io
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -65,21 +74,29 @@ def show_diff(src, dst, rel, limit=40):
         print(f"    ... {len(lines) - limit} more diff lines")
 
 
-def conflict(src, dst):
-    """Prints how dst differs from src. Returns True when they differ."""
+def target_files(dst):
+    """Relative paths of every file under an installed target, except what Python and Finder make."""
+    junk = {"__pycache__", ".DS_Store"}  # made by Python and Finder (with ._* AppleDouble files), not by the user
+    return {r for r in (p.relative_to(dst) for p in dst.rglob("*") if p.is_file() or p.is_symlink())
+            if not junk & set(r.parts) and r.suffix != ".pyc" and not any(x.startswith("._") for x in r.parts)}
+
+
+def conflict(src, dst, quiet=False):
+    """Prints how dst differs from src, unless quiet. Returns True when they differ."""
     if dst.is_symlink() or not dst.is_dir():
         kind = "a symlink to " + os.readlink(dst) if dst.is_symlink() else "a file, not a folder"
-        print(f"CONFLICT  {dst} is {kind}")
+        if not quiet:
+            print(f"CONFLICT  {dst} is {kind}")
         return True
     want, have = files(src), files(dst)
-    junk = {"__pycache__", ".DS_Store"}  # made by Python and Finder (with ._* AppleDouble files), not by the user
-    have_all = {r for r in (p.relative_to(dst) for p in dst.rglob("*") if p.is_file() or p.is_symlink())
-                if not junk & set(r.parts) and r.suffix != ".pyc" and not any(x.startswith("._") for x in r.parts)}
+    have_all = target_files(dst)
     changed = sorted(r for r in want & have if not filecmp.cmp(src / r, dst / r, shallow=False))
     only_target = sorted(have_all - want)
     only_catalog = sorted(want - have)
     if not (changed or only_target or only_catalog):
         return False
+    if quiet:
+        return True
     print(f"CONFLICT  {dst} differs from the catalog version:")
     for r in changed:
         print(f"  changed in target:   {r}")
@@ -92,29 +109,132 @@ def conflict(src, dst):
 
 
 def install(src, dst):
+    """Copies src to dst through a staging folder. An existing dst moves out only once the copy is done."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     # Stage next to the skills folder, not inside it, so a leftover is never loaded as a skill.
     tmp = pathlib.Path(tempfile.mkdtemp(prefix=f".install-{src.name}-", dir=dst.parent.parent))
+    old = tmp / ".old"
     try:
         stage = tmp / src.name
         shutil.copytree(src, stage, ignore=lambda d, names: [
             n for n in names if ignored((pathlib.Path(d) / n).relative_to(src))])
-        os.rename(stage, dst)
+        if dst.exists():
+            os.rename(dst, old)
+        try:
+            os.rename(stage, dst)
+        except OSError:
+            if old.exists():
+                os.rename(old, dst)
+            raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def git(*args, stdin=None):
+    """Runs git in the catalog. Returns (exit code, stdout bytes)."""
+    try:
+        p = subprocess.run(["git", "-C", str(REPO), *args], input=stdin, capture_output=True)
+    except OSError:
+        return 127, b""
+    return p.returncode, p.stdout
+
+
+def export(ref, name, dest):
+    """Writes skills/<name> as it is at Git ref `ref` under dest. Returns the id of the commit that last
+    changed the skill at that ref, so one version has one id; None when the ref or the skill is missing."""
+    code, out = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    if code != 0:
+        return None
+    code, out = git("log", "-1", "--format=%H", out.decode().strip(), "--", f"skills/{name}")
+    commit = out.decode().strip()
+    if code != 0 or not commit:
+        return None
+    code, tar = git("archive", "--format=tar", commit, f"skills/{name}")
+    if code != 0:
+        return None
+    top = pathlib.PurePosixPath("skills", name)
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        members = t.getmembers()
+        for m in members:
+            rel = pathlib.PurePosixPath(m.name)
+            inside = rel == top or top in rel.parents or (m.isdir() and rel in top.parents)
+            if not inside or ".." in rel.parts or not (m.isfile() or m.isdir()):
+                raise ValueError(f"unexpected entry '{m.name}' in the archive of {ref}")
+        t.extractall(dest, members)
+    return commit
+
+
+def tree_blobs(commit, name):
+    """{relative path: blob id} of the files an install carries, for skills/<name> at commit."""
+    _, out = git("ls-tree", "-r", "-z", commit, "--", f"skills/{name}/")
+    blobs = {}
+    for rec in out.split(b"\0"):
+        if b"\t" not in rec:
+            continue
+        meta, path = rec.split(b"\t", 1)
+        _, kind, blob = meta.decode().split()
+        rel = pathlib.Path(os.fsdecode(path)).relative_to(pathlib.Path("skills", name))
+        if kind == "blob" and not ignored(rel):
+            blobs[rel] = blob
+    return blobs
+
+
+def known_commit(dst, name):
+    """The newest catalog commit at which skills/<name> holds exactly the files of dst, or None."""
+    if dst.is_symlink() or not dst.is_dir():
+        return None
+    rels = sorted(target_files(dst))
+    if not rels or any((dst / r).is_symlink() for r in rels):
+        return None
+    code, out = git("hash-object", "--no-filters", "--stdin-paths",
+                    stdin="".join(f"{dst / r}\n" for r in rels).encode())
+    if code != 0:
+        return None
+    have = dict(zip(rels, out.decode().split()))
+    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    for commit in out.decode().split() if code == 0 else []:
+        if tree_blobs(commit, name) == have:
+            return commit
+    return None
+
+
+def label(skill_dir, commit):
+    """'<metadata.version> (<commit>)' for messages; the version is 'unversioned' when SKILL.md has none."""
+    m = re.match(r"---\n(.*?)\n---", (skill_dir / "SKILL.md").read_text(errors="replace"), re.S)
+    v = m and re.search(r"^metadata:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+version:[ \t]*[\"']?([^\"'\s]+)",
+                        m.group(1) + "\n", re.M)
+    return f"{v.group(1) if v else 'unversioned'} ({commit[:7] if commit else 'working tree'})"
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--client", choices=sorted(CLIENT_DIRS), required=True)
     ap.add_argument("--project", required=True, help="existing project folder")
+    ap.add_argument("--ref", help="Git ref of this catalog to install from (tag, branch or commit); "
+                                  "default: the working tree")
     ap.add_argument("skill", help="folder name under skills/")
     args = ap.parse_args()
+    if "/" in args.skill:
+        print(f"install: '{args.skill}' is not a skill folder name", file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory() as tmp:
+        commit = None
+        src = REPO / "skills" / args.skill
+        if args.ref:
+            try:
+                commit = export(args.ref, args.skill, pathlib.Path(tmp))
+            except (ValueError, tarfile.TarError, OSError) as e:
+                print(f"install: cannot read {args.skill} at {args.ref}: {e}", file=sys.stderr)
+                return 2
+            src = pathlib.Path(tmp) / "skills" / args.skill
+        return deploy(args, src, commit)
 
-    src = REPO / "skills" / args.skill
+
+def deploy(args, src, commit):
     project = pathlib.Path(args.project).expanduser()
-    if "/" in args.skill or not (src / "SKILL.md").is_file():
-        print(f"install: no skill '{args.skill}' in {REPO / 'skills'}", file=sys.stderr)
+    where = f"at ref '{args.ref}' of {REPO}" if args.ref else f"in {REPO / 'skills'}"
+    if not (src / "SKILL.md").is_file():
+        print(f"install: no skill '{args.skill}' {where}", file=sys.stderr)
         return 2
     if not project.is_dir():
         print(f"install: project folder {project} does not exist", file=sys.stderr)
@@ -125,22 +245,32 @@ def main():
         print(f"install: {args.skill} does not validate; nothing installed", file=sys.stderr)
         return 2
     dst = project.resolve().joinpath(*CLIENT_DIRS[args.client], args.skill)
+    new = label(src, commit)
     print(f"target    {args.client}: {dst}")
+    old = None
     if dst.exists() or dst.is_symlink():
-        if conflict(src, dst):
+        if not conflict(src, dst, quiet=True):
+            print(f"unchanged {args.skill} {new}")
+            return 0
+        old = known_commit(dst, args.skill)
+        if old is None:
+            conflict(src, dst)
+            print("          it matches no commit of the catalog's Git history, so it may hold local edits")
             print("          nothing changed; move the target aside and run again to replace it")
             return 1
-        print(f"unchanged {args.skill}")
-        return 0
+        was = label(dst, old)
     try:
         install(src, dst)
     except OSError as e:
-        print(f"install: copy failed, nothing installed: {e}", file=sys.stderr)
+        print(f"install: copy failed, nothing changed: {e}", file=sys.stderr)
         return 2
     if conflict(src, dst):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
-    print(f"installed {args.skill}")
+    if old:
+        print(f"replaced  {args.skill} {was} -> {new}; to go back: --ref {old[:7]}")
+    else:
+        print(f"installed {args.skill} {new}")
     return 0
 
 

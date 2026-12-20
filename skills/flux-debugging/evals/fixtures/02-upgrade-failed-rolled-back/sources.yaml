@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: List
+items:
+- apiVersion: source.toolkit.fluxcd.io/v1
+  kind: HelmChart
+  metadata:
+    name: apps-service-a
+    namespace: flux-system
+    generation: 6
+  spec:
+    chart: service-a
+    version: 1.5.0
+    interval: 10m
+    sourceRef:
+      kind: HelmRepository
+      name: charts
+  status:
+    observedGeneration: 6
+    observedChartName: service-a
+    observedSourceArtifactRevision: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+    artifact:
+      revision: 1.5.0
+      digest: sha256:dff03fdb8ca76e2149f649499b4380c7f9803cff532824fe932cbe32e0bfd7d2
+      lastUpdateTime: "2026-12-18T08:31:40Z"
+      size: 18991
+    conditions:
+    - type: Ready
+      status: "True"
+      reason: ChartPullSucceeded
+      message: "pulled 'service-a' chart with version '1.5.0'"
+      observedGeneration: 6
+      lastTransitionTime: "2026-12-18T08:31:40Z"
+    - type: ArtifactInStorage
+      status: "True"
+      reason: ChartPullSucceeded
+      message: "pulled 'service-a' chart with version '1.5.0'"
+      observedGeneration: 6
+      lastTransitionTime: "2026-12-18T08:31:40Z"
+- apiVersion: source.toolkit.fluxcd.io/v1
+  kind: HelmRepository
+  metadata:
+    name: charts
+    namespace: flux-system
+    generation: 1
+  spec:
+    url: https://charts.example.com
+    interval: 1h
+  status:
+    observedGeneration: 1
+    artifact:
+      revision: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+      digest: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+      lastUpdateTime: "2026-12-18T07:58:03Z"
+    conditions:
+    - type: Ready
+      status: "True"
+      reason: Succeeded
+      message: "stored artifact: revision 'sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048'"
+      observedGeneration: 1
+      lastTransitionTime: "2026-10-14T12:00:31Z"

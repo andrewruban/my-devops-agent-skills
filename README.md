@@ -5,7 +5,9 @@ Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use th
 with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
 
 `terraform-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
-behaviour is in [specs/terraform-review.md](specs/terraform-review.md).
+behaviour is in [specs/terraform-review.md](specs/terraform-review.md). `terraform-review` and `flux-debugging`
+are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PILOT.md), and
+[ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
 
 ## Skills
 
@@ -19,6 +21,7 @@ behaviour is in [specs/terraform-review.md](specs/terraform-review.md).
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
 | [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 | [terraform-review](skills/terraform-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
+| [flux-debugging](skills/flux-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 | [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
 | [skill-forge](skills/skill-forge/SKILL.md) | Turns a short task into a new skill of this catalog: spec, `SKILL.md`, one invented fixture and an eval graded by its marker lines, then validates it |
 
@@ -50,6 +53,7 @@ Name the client every time; the project folder must already exist:
 ```bash
 scripts/install-project.py --client claude --project ~/src/service-a terraform-review   # -> .claude/skills/terraform-review
 scripts/install-project.py --client codex  --project ~/src/service-a terraform-review   # -> .agents/skills/terraform-review
+scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review
 ```
 
 | Client | Project skills folder | Docs |
@@ -57,10 +61,14 @@ scripts/install-project.py --client codex  --project ~/src/service-a terraform-r
 | Claude Code | `<project>/.claude/skills/<name>/`, and the same folder in parent directories up to the repo root | [skills](https://code.claude.com/docs/en/skills) |
 | Codex | `<project>/.agents/skills/<name>/`, and the same folder in every directory from the working directory up to the repo root | [skills](https://developers.openai.com/codex/skills) |
 
-The script validates the skill, then copies it without `evals/`, so the project can commit it. Running it
-again prints `unchanged`. If the target already exists and differs (another version, local edits, extra
-files, a file or a symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes
-nothing and exits 1. Move the target aside and run it again to replace it.
+The script validates the skill, then copies it without `evals/`, so the project can commit it. `--ref` takes
+the skill as it is at a Git ref of this clone (a tag such as `terraform-review/v1.0.0`, a branch or a
+commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
+`unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
+this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
+goes back. If the target differs from every commit (local edits, extra files, a file or a
+symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes nothing and exits
+1. Move the target aside and run it again to replace it. Versions and tags: [PILOT.md](PILOT.md).
 
 ## Layout
 
@@ -70,7 +78,7 @@ nothing and exits 1. Move the target aside and run it again to replace it.
 | `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
-| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `validate.sh`, `check-anon.sh` |
+| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `validate.sh`, `check-anon.sh`, `check-install-project.py` |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
 
 ### One skill, two clients
@@ -146,11 +154,13 @@ path, and that `evals/evals.json` parses and lists existing files. It exits 1 on
 ## CI
 
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator, the converter checks and the regression cases of terraform-review. It needs only python3 and no
-secrets, and a step that exits non-zero fails the run. The same commands, locally:
+validator, the install, upgrade and rollback check of `install-project.py`, the converter checks and the
+regression cases of terraform-review. It needs only python3 and git and no secrets, and a step that exits
+non-zero fails the run. The same commands, locally:
 
 ```bash
 scripts/validate.sh
+python3 -I scripts/check-install-project.py
 python3 -I skills/terraform-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-review/evals/check_regressions.py
 ```

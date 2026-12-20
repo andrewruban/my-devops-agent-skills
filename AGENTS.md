@@ -38,6 +38,7 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | jira-ticket-writer | `humanizer` skill (optional) |
 | terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for `evals/compare.py` |
 | skill-forge | `python3`; `claude` and/or `codex` CLI for `scripts/run_evals.py` |
+| flux-debugging | nothing; reads de-identified files the user collected |
 | code-architect, research-economy | nothing |
 
 ## Develop a skill
@@ -76,7 +77,9 @@ Every skill here is for general use, free of any employer, client, colleague, in
    it). `scripts/validate.sh skills/<name>` exits 0. `uvx --from skills-ref agentskills validate skills/<name>`
    reports nothing beyond `argument-hint` and `disable-model-invocation`, which Claude Code reads at the top
    level of the frontmatter.
-6. **List and install.** Add a row to the Skills table in `README.md`, then run `scripts/install.sh`.
+6. **List and install.** Add a row to the Skills table in `README.md`, then run `scripts/install.sh`. A skill
+   in `PILOT.md` also bumps `metadata.version` in its `SKILL.md` with every change to a file the installer
+   copies (`PILOT.md`, "Versions").
 7. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
    personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` again.
 

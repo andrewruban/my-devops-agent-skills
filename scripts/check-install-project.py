@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Checks that scripts/install-project.py installs a pinned version, upgrades it, rolls it back, and keeps
+a user's edits when they conflict.
+
+Usage: python3 -I scripts/check-install-project.py
+Builds a throwaway catalog (this repo's installer and validator, one invented skill tagged v1.0.0 and
+v1.1.0) and a throwaway project in a temporary folder, runs the installer against them and removes both.
+Git runs with the user's and the system's Git config switched off. Needs python3 and git, runs offline.
+Exit 0 when every case passes, 1 otherwise.
+"""
+import hashlib
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="check",
+           GIT_AUTHOR_EMAIL="check@example.com", GIT_COMMITTER_NAME="check", GIT_COMMITTER_EMAIL="check@example.com")
+SKILL = """---
+name: demo-skill
+description: Use when checking the installer. Returns nothing useful.
+metadata:
+  version: "{version}"
+---
+
+# demo-skill
+
+{body}
+"""
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(("ok    " if ok else "FAIL  ") + name + (f": {detail}" if detail and not ok else ""))
+    if not ok:
+        failures.append(name)
+
+
+def git(catalog, *args):
+    subprocess.run(["git", "-C", str(catalog), *args], env=ENV, check=True, capture_output=True)
+
+
+def snapshot(root):
+    """{relative path: sha256} of every file under root."""
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = pathlib.Path(tmp)
+    catalog, project = tmp / "catalog", tmp / "project"
+    (catalog / "scripts").mkdir(parents=True)
+    (catalog / "skills" / "skill-forge" / "scripts").mkdir(parents=True)
+    shutil.copy2(REPO / "scripts" / "install-project.py", catalog / "scripts")
+    shutil.copy2(REPO / "skills" / "skill-forge" / "scripts" / "validate_skills.py",
+                 catalog / "skills" / "skill-forge" / "scripts")
+    skill = catalog / "skills" / "demo-skill"
+    (skill / "evals").mkdir(parents=True)
+    (skill / "SKILL.md").write_text(SKILL.format(version="1.0.0", body="First version."))
+    (skill / "evals" / "evals.json").write_text('{"skill_name": "demo-skill", "evals": []}\n')
+    git(catalog, "init", "-q", "-b", "main")
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "v1.0.0")
+    git(catalog, "tag", "demo-skill/v1.0.0")
+    (skill / "SKILL.md").write_text(SKILL.format(version="1.1.0", body="Second version. Read references/notes.md."))
+    (skill / "references").mkdir()
+    (skill / "references" / "notes.md").write_text("Notes added in 1.1.0.\n")
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "v1.1.0")
+    git(catalog, "tag", "demo-skill/v1.1.0")
+    project.mkdir()
+    target = project / ".claude" / "skills" / "demo-skill"
+
+    def install(*args):
+        p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
+                            "--project", str(project), *args, "demo-skill"], env=ENV, capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    code, out = install("--ref", "demo-skill/v1.0.0")
+    v1 = snapshot(target)
+    check("I1 a pinned version installs", code == 0 and "installed demo-skill 1.0.0" in out, out)
+    check("I1 the copy leaves out evals/", not (target / "evals").exists())
+
+    code, out = install("--ref", "demo-skill/v1.0.0")
+    check("I2 the same version again is unchanged", code == 0 and "unchanged demo-skill 1.0.0" in out, out)
+
+    code, out = install("--ref", "demo-skill/v1.1.0")
+    check("I3 an unmodified older version is upgraded",
+          code == 0 and "replaced  demo-skill 1.0.0" in out and "-> 1.1.0" in out, out)
+    check("I3 the upgrade brings the new file", (target / "references" / "notes.md").is_file())
+
+    code, out = install("--ref", "demo-skill/v1.0.0")
+    check("I4 rolling back restores 1.0.0 byte for byte", code == 0 and snapshot(target) == v1, out)
+
+    with open(target / "SKILL.md", "a") as f:
+        f.write("A local edit.\n")
+    edited = snapshot(target)
+    code, out = install("--ref", "demo-skill/v1.1.0")
+    check("I5 a local edit blocks the upgrade with CONFLICT", code == 1 and "CONFLICT" in out, out)
+    check("I5 the local edit is kept, nothing else changes", snapshot(target) == edited)
+
+    code, out = install("--ref", "demo-skill/v9.9.9")
+    check("I6 an unknown ref fails and changes nothing", code == 2 and snapshot(target) == edited, out)
+
+    leftovers = [p.name for p in (project / ".claude").iterdir() if p.name.startswith(".install-")]
+    check("I7 no staging folder is left behind", not leftovers, ", ".join(leftovers))
+
+print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
+sys.exit(1 if failures else 0)

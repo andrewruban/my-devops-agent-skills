@@ -1,0 +1,91 @@
+# Team pilot
+
+Two skills are in the team pilot: `terraform-review` and `flux-debugging`. For each one, this page gives
+the owner, the input it supports, the current version, how to install, check and roll it back, and what
+the pilot measures. A colleague trying a skill for the first time starts with [ONBOARDING.md](ONBOARDING.md).
+
+## Skills
+
+| | terraform-review | flux-debugging |
+|---|---|---|
+| Owner | unassigned | unassigned |
+| Supported input | `changes.json`, schema `"1"`, made by `scripts/plan_to_changes.py` from `terraform show -json` or `terragrunt show -json`; stateful and access-control lists cover the AWS provider | one Flux HelmRelease after a chart version update: de-identified `kubectl get helmrelease -o yaml`, optionally the HelmChart, HelmRepository and OCIRepository status, or `flux get helmreleases` output; APIs `helm.toolkit.fluxcd.io/v2` and `source.toolkit.fluxcd.io/v1` |
+| Not supported | raw plans, state, `.tfvars`, HCL review, attribute-level rules | Kustomizations, drift, image automation, commands against a cluster, the workload's own failure after a failed upgrade |
+| Current version | 1.0.0 | 0.1.0 |
+| Install | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> terraform-review` | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> flux-debugging` |
+| Offline check | `python3 -I skills/terraform-review/evals/check_plan_to_changes.py`, `python3 -I skills/terraform-review/evals/check_regressions.py` | `scripts/validate.sh skills/flux-debugging` |
+| Model check | `python3 skills/terraform-review/evals/compare.py run --client claude --variant skill --out <dir>`, then `compare.py grade --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
+| Measured | [evals/results.md](skills/terraform-review/evals/results.md) | [evals/results.md](skills/flux-debugging/evals/results.md) |
+
+### Owner
+
+The owner of a skill triages its papercuts, decides when a fix is a new version, and reviews changes to
+its spec. To take a skill, open a pull request that puts your name in the Owner row. While a skill is
+unassigned, papercuts reach the repository's issue list and nobody has committed to answer them.
+
+## Versions
+
+- The version is `metadata.version` in the skill's `SKILL.md`, in semver: patch for a fix that keeps
+  every eval result, minor for new input, rules or fixtures, major when the input format or the marker
+  values change. Bump it in the same commit as any change to a file the installer copies (everything in
+  the skill folder except `evals/`).
+- A released version gets an annotated tag `<skill>/v<version>` on the commit that sets it:
+
+  ```bash
+  git tag -a flux-debugging/v0.1.0 -m "flux-debugging 0.1.0" <commit>
+  ```
+
+  Tags stay local until the maintainer decides to push them. Without a tag, `--ref` takes a commit id or
+  a branch.
+- The installer names a version by `metadata.version` and the commit that last changed the skill, such as
+  `0.1.0 (1a2b3c4)`, so one version has one commit id.
+
+## Install, upgrade and roll back in a project
+
+Project scope copies one skill into `<project>/.claude/skills/` (Claude Code) or `<project>/.agents/skills/`
+(Codex), so the project can commit it:
+
+```bash
+scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review
+scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.1.0 terraform-review   # upgrade
+scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review   # roll back
+```
+
+| Output | Meaning |
+|---|---|
+| `installed <skill> <version> (<commit>)` | the skill was not there and is now |
+| `unchanged <skill> <version> (<commit>)` | the target already holds exactly this version |
+| `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one |
+| `CONFLICT ...`, exit 1 | the target matches no commit of the catalog, usually because of local edits; the differences are printed and nothing changes |
+
+On `CONFLICT`, the local edits stay where they are. To take the new version, move the target aside, install
+again, then carry the edits over from the moved copy, or send them as a change to the catalog.
+
+User scope (`scripts/install.sh`) links every skill to the clone, so the installed version is whatever the
+clone has checked out. Checking out a tag there moves all skills at once; pin a single skill with project
+scope instead.
+
+`python3 -I scripts/check-install-project.py` checks install, upgrade, rollback and the conflict case
+against a throwaway catalog and project; CI runs it on every pull request.
+
+## Feedback
+
+Report a defect with the papercut template, `.github/ISSUE_TEMPLATE/papercut.md`. The repository is public,
+so an issue is visible to anyone: de-identify the input first, and when the defect cannot be shown without
+real names, describe it to the skill's owner directly instead of filing it.
+
+## What the pilot collects
+
+The pilot has no usage data yet. Each participant records, per run of a pilot skill:
+
+| Field | Why |
+|---|---|
+| skill, version, client and model | ties a result to what ran |
+| whether the answer was right, by the participant's own check | the only measure of value outside the fixtures |
+| minutes from collecting the input to a decision, and the same for a case handled without the skill, when there is one | the time the skill saves or costs |
+| minutes spent de-identifying the input | the cost a converter would remove |
+| papercuts filed | defects per run |
+
+The maintainer records, per change to a pilot skill: minutes spent on the manual steps (running the evals
+in each client, writing `results.md`, bumping the version and tagging), the eval cost from `meta.json`,
+and whether a run failed for a setup reason rather than the skill.
