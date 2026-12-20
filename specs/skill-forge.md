@@ -39,7 +39,7 @@ means the agent could not run it, and the reply says why.
 | `references/review.md` | review rules for the draft: description, scope, trust in input, what the input cannot show, de-identification, paths |
 | `references/evals.md` | how to choose fixtures, write `evals.json`, and run and grade the evals |
 | `scripts/validate_skills.py` | catalog validator, also run by the catalog command `scripts/validate.sh` |
-| `scripts/run_evals.py` | runs each eval in Claude Code or Codex from a scratch directory: without the skill, with it, with an older version by Git ref, or with another skill; repeats a case on request and grades the marker lines. `evals/check_run_evals.py` checks it offline |
+| `scripts/run_evals.py` | runs each eval in Claude Code or Codex from a scratch directory: without the skill, with it, with an older version by Git ref, or with another skill; repeats a case on request and grades the marker lines. With `--variant trigger` it runs the requests of `evals/triggers.json` against a stand-in that holds only the skill's frontmatter and records whether the client loads it. `evals/check_run_evals.py` checks it offline |
 
 ## Scope
 

@@ -17,7 +17,9 @@ Errors (exit 1):
     outside evals/ (evals/ is never installed);
   - evals/evals.json that does not parse, has another `skill_name`, lists a missing file, has
     `expected_markers` that is not an object of strings, or has `marker_items` that is not an object of
-    regular expressions; `allow_scripts` and the script of `check` must exist.
+    regular expressions; `allow_scripts` and the script of `check` must exist;
+  - evals/triggers.json that does not parse or is not a list of objects with a non-empty `query` string
+    and a `should_trigger` boolean, or that gives one query twice.
 Warnings (exit unchanged): frontmatter keys outside the Agent Skills spec and the known Claude Code fields.
 Exit 0 when no errors, 1 on errors, 2 when a PATH does not exist.
 """
@@ -132,6 +134,29 @@ def check_evals(skill, name, errors):
             errors.append(f"evals/evals.json eval {label}: expected_markers must be an object of strings")
 
 
+def check_triggers(skill, errors):
+    path = skill / "evals" / "triggers.json"
+    if not path.exists():
+        return
+    try:
+        data = json.loads(path.read_text())
+    except ValueError as e:
+        errors.append(f"evals/triggers.json does not parse: {e}")
+        return
+    if not isinstance(data, list) or not data:
+        errors.append("evals/triggers.json must be a list of {query, should_trigger}")
+        return
+    seen = set()
+    for i, item in enumerate(data, 1):
+        if not (isinstance(item, dict) and isinstance(item.get("query"), str) and item["query"].strip()
+                and isinstance(item.get("should_trigger"), bool)):
+            errors.append(f"evals/triggers.json item {i} needs a `query` string and a `should_trigger` boolean")
+        elif item["query"] in seen:
+            errors.append(f"evals/triggers.json item {i} repeats an earlier query")
+        else:
+            seen.add(item["query"])
+
+
 def check(skill):
     """Returns (name or None, errors, warnings)."""
     errors, warnings = [], []
@@ -169,6 +194,7 @@ def check(skill):
             if HARDCODED in line:
                 errors.append(f"{f.relative_to(skill)}:{n} hardcodes '{HARDCODED}'; use <skill base directory>")
     check_evals(skill, name, errors)
+    check_triggers(skill, errors)
     return name or None, list(dict.fromkeys(errors)), warnings
 
 

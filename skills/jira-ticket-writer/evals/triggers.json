@@ -1,0 +1,34 @@
+[
+  {
+    "query": "been debugging checkout all morning. payment-service returns 502 for about 12% of EU requests since 06:30 UTC: the gateway times out after 30 s, then the fallback processor rejects the call because its client certificate expired on 2026-12-01. can you write this up for Jira?",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn my notes into a ticket for the platform board:\n- export endpoint p99 went from 1.2 s to 9 s after Tuesday's deploy\n- planner statistics on the orders table are stale\n- ANALYZE brings it back to 1.4 s\n- the 3 s SLA is breached for every tenant with more than 2M rows",
+    "should_trigger": true
+  },
+  {
+    "query": "I compared three ways to store the session token after the audit finding (localStorage, an httpOnly cookie, in-memory with silent refresh). The pros and cons are below. I need a Jira description that ends with a recommendation.\n\nlocalStorage: open to XSS, no backend change\nhttpOnly cookie: needs CSRF protection, one sprint\nin-memory: safest, breaks multi-tab",
+    "should_trigger": true
+  },
+  {
+    "query": "make a jira ticket from this incident log, my manager wants it today:\n14:02 alert: queue depth 40k on orders-worker\n14:05 consumer pods OOMKilled, limit 512Mi\n14:20 limit raised to 1Gi, backlog drained by 14:50\ncause: a batch of 30 MB messages from the import job",
+    "should_trigger": true
+  },
+  {
+    "query": "What has been done on PROJ-1234? Can it be closed?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write the description for the merge request on this branch: it moves the IAM role of service-a onto the shared module and pins trusted_role_actions.",
+    "should_trigger": false
+  },
+  {
+    "query": "The export endpoint has been slow since yesterday, p99 is around 9 s. Help me find out why.",
+    "should_trigger": false
+  },
+  {
+    "query": "Summarise the comments on PROJ-1234 and tell me who is waiting on whom.",
+    "should_trigger": false
+  }
+]

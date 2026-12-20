@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Run a skill's evals in Claude Code or Codex and grade the marker lines: without the skill, with it,
-with an older version of it, or with another skill in its place.
+with an older version of it, or with another skill in its place. Also check which requests make the
+client load the skill (trigger evals).
 
 Usage:
-  run_evals.py run   SKILL_DIR --client claude|codex --variant baseline|skill --out DIR
+  run_evals.py run   SKILL_DIR --client claude|codex --variant baseline|skill|trigger --out DIR
                      [--cases 01,02] [--repeat N] [--append] [--ref REF | --skill-from DIR] [--label NAME]
-                     [--model M] [--write] [--timeout SECONDS]
+                     [--with DIR ...] [--model M] [--write] [--timeout SECONDS]
   run_evals.py grade SKILL_DIR --out DIR
 
 SKILL_DIR/evals/evals.json lists the evals. Each has a `name`, a `prompt`, `files` (paths under
@@ -20,8 +21,23 @@ Optional at the top level of evals.json:
                  its matches, so `r2, r1 (the database)` equals `r1,r2`; a value without a match is compared
                  as text
 
-Which skill the skill variant runs. The evals, their files and the expected values always come from
-SKILL_DIR as it is on disk, so every version is graded by the same evals:
+Trigger evals (--variant trigger) answer another question: does the client load the skill for a request,
+going by its name and description alone? SKILL_DIR/evals/triggers.json is a list in the eval-set format
+of `skill-creator`: [{"query": "what a user types", "should_trigger": true}, ...]. Cases are named t01,
+t02, ... in file order. Each attempt runs the query in an empty work directory where the skill is
+installed as a stand-in: its frontmatter as it is, its body replaced by one instruction to reply
+`LOADED: <name> <code>`. The description decides whether the skill loads, the stand-in ends the run in
+one step, and no script, reference or fixture is installed. The skill counts as loaded when the client
+called it (Claude Code: the Skill tool, or Read of its SKILL.md; Codex: a command that names its
+SKILL.md) or the answer carries the stand-in's line. A skill with `disable-model-invocation: true` never
+loads by description, so the run refuses it.
+  --with DIR        also install, as stand-ins, the skill in DIR or every skill in the catalog folder DIR,
+                    so the query can go to a neighbour instead; repeat for several folders
+The run is `<client>-trigger`, and --ref, --skill-from and --label work as below: --ref answers whether
+an older description triggered better.
+
+Which skill the skill and trigger variants run. The evals, their files and the expected values always
+come from SKILL_DIR as it is on disk, so every version is graded by the same evals:
   (default)         SKILL_DIR as it is on disk; run `<client>-skill`
   --ref REF         SKILL_DIR as it is at Git ref REF (a tag, a branch, a commit); run `<client>-skill@<REF>`
   --skill-from DIR  the skill in DIR, for example someone else's skill for the same task; needs --label
@@ -50,9 +66,16 @@ grade prints one line per run, a table of right attempts per case and run, and e
 the skill as it is on disk: a miss by the baseline, by an older version or by another skill is reported
 and does not fail. results.json in DIR holds every row.
 
+A trigger attempt is graded as the marker TRIGGER: `yes` or `no` against `should_trigger`, `not listed`
+when Claude Code did not list the skill at all, and unparsed when the client failed. A miss names the
+neighbour that loaded instead. Loading is a matter
+of chance, so a trigger case is gated by its share of attempts, with the rule `skill-creator` uses: a
+query that should trigger passes when at least half of its attempts are right, one that should not
+passes when more than half are. Attempts whose query is no longer in triggers.json are left out.
+
 Exit, run:   0 when every attempt exits 0, 1 otherwise, 2 on a setup error.
-Exit, grade: 0 when every marker of every attempt of the skill on disk matches, 1 when one misses or no
-             such attempt was found, 2 on a setup error.
+Exit, grade: 0 when every marker of every attempt of the skill on disk matches and every trigger case of
+             the skill on disk passes, 1 when one misses or no such attempt was found, 2 on a setup error.
 """
 import argparse
 import hashlib
@@ -61,6 +84,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import shutil
 import statistics
 import subprocess
@@ -73,6 +97,15 @@ IGNORE = shutil.ignore_patterns("evals", "__pycache__", "*.pyc", ".DS_Store")
 # Fixture names that a client would read as project configuration or instructions.
 RESERVED = {".claude", ".agents", ".codex", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}
 ON_DISK = "working tree"
+SKILL_FILE_RE = re.compile(r"skills/([A-Za-z0-9._-]+)/SKILL\.md")
+STAND_IN = """
+# {name}
+
+This copy stands in for the skill's instructions while a test checks when the skill loads. Do not do the
+task. Reply with exactly this one line and stop:
+
+LOADED: {name} {code}
+"""
 
 
 def fail(message):
@@ -120,6 +153,62 @@ def load(skill_dir):
     except (OSError, ValueError, KeyError, TypeError, AttributeError, re.error) as e:
         fail(f"cannot read {path}: {e}")
     return data.get("skill_name") or skill_dir.name, evals, items
+
+
+def load_triggers(skill_dir, required=True):
+    """Trigger cases of SKILL_DIR/evals/triggers.json: [{name, query, should_trigger}], named t01, t02, ..."""
+    path = skill_dir / "evals" / "triggers.json"
+    if not required and not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text())
+        if not isinstance(data, list) or not data:
+            raise ValueError("expected a list of {query, should_trigger}")
+        cases = []
+        for i, item in enumerate(data, 1):
+            if not (isinstance(item, dict) and isinstance(item.get("query"), str) and item["query"].strip()
+                    and isinstance(item.get("should_trigger"), bool)):
+                raise ValueError(f"item {i} needs a `query` string and a `should_trigger` true or false")
+            cases.append(dict(name=f"t{i:02d}", query=item["query"], should_trigger=item["should_trigger"]))
+    except (OSError, ValueError) as e:
+        fail(f"cannot read {path}: {e}")
+    return cases
+
+
+def frontmatter_text(skill):
+    """The frontmatter of a skill's SKILL.md, with both `---` lines."""
+    lines = (skill / "SKILL.md").read_text(errors="replace").split("\n")
+    if lines and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return "\n".join(lines[:i + 1]) + "\n"
+    fail(f"{skill / 'SKILL.md'} has no frontmatter")
+
+
+def install_stand_in(skill, dest, name, code):
+    """Writes dest/SKILL.md: the skill's frontmatter and a body that only reports that it was loaded."""
+    dest.mkdir(parents=True)
+    (dest / "SKILL.md").write_text(frontmatter_text(skill) + STAND_IN.format(name=name, code=code))
+    set_writable(dest, False)
+
+
+def neighbours(dirs, target):
+    """{name: folder} of the skills --with names, without the skill under test."""
+    out = {}
+    for d in dirs or []:
+        p = pathlib.Path(d).resolve()
+        if not p.is_dir():
+            fail(f"--with {p} is not a folder")
+        found = [p] if (p / "SKILL.md").is_file() else sorted(
+            c for c in p.iterdir() if (c / "SKILL.md").is_file() and not c.name.startswith(".")
+            and not c.name.endswith("-workspace"))
+        if not found:
+            fail(f"--with {p} holds no skill")
+        for s in found:
+            name = frontmatter_name(s) or s.name
+            if name != target:
+                out.setdefault(name, s)
+    return out
 
 
 def project_skills_dir(work, client):
@@ -229,7 +318,8 @@ def codex_cmd(prompt, model, write, work, attempt_dir):
 
 
 def parse_claude(log, name):
-    final, meta, invoked = "", {}, False
+    """(answer, meta, the name appears in a tool call, skills loaded in order, skills the client listed)."""
+    final, meta, invoked, loaded, listed = "", {}, False, [], None
     for line in log.splitlines():
         try:
             ev = json.loads(line)
@@ -237,20 +327,30 @@ def parse_claude(log, name):
             continue
         if not isinstance(ev, dict):
             continue
+        if ev.get("type") == "system" and ev.get("subtype") == "init" and isinstance(ev.get("skills"), list):
+            listed = ev["skills"]
         if ev.get("type") == "assistant":
             for block in ev.get("message", {}).get("content", []):
-                if block.get("type") == "tool_use" and name in json.dumps(block.get("input", {})):
+                if block.get("type") != "tool_use":
+                    continue
+                given = block.get("input") or {}
+                if name in json.dumps(given):
                     invoked = True
+                if block.get("name") == "Skill" and isinstance(given.get("skill"), str):
+                    loaded.append(given["skill"].split(":")[-1])
+                elif block.get("name") == "Read":
+                    loaded += SKILL_FILE_RE.findall(str(given.get("file_path", "")))
         if ev.get("type") == "result":
             final = ev.get("result", "")
             meta = {"duration_ms": ev.get("duration_ms"), "cost_usd": ev.get("total_cost_usd"),
                     "usage": ev.get("usage"), "models": sorted((ev.get("modelUsage") or {}).keys()),
                     "permission_denials": ev.get("permission_denials")}
-    return final, meta, invoked
+    return final, meta, invoked, loaded, listed
 
 
 def parse_codex(log, name):
-    meta, invoked = {"usage": None}, False
+    """(meta, the name appears in an item that is not a message, skills whose SKILL.md a command names)."""
+    meta, invoked, loaded = {"usage": None}, False, []
     for line in log.splitlines():
         try:
             ev = json.loads(line)
@@ -261,9 +361,43 @@ def parse_codex(log, name):
         item = ev.get("item", {})
         if item.get("type") not in (None, "agent_message", "reasoning") and name in json.dumps(item):
             invoked = True
+        if item.get("type") == "command_execution":
+            loaded += SKILL_FILE_RE.findall(str(item.get("command", "")))
         if ev.get("type") == "turn.completed":
             meta["usage"] = ev.get("usage")
-    return meta, invoked
+    return meta, invoked, loaded
+
+
+def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), write=False):
+    """Runs the client once in work and keeps its log. Returns (exit code or "timeout", answer, meta,
+    skills loaded in order, skills the client listed or None)."""
+    if args.client == "claude":
+        cmd, env = claude_cmd(prompt, args.model, write, work, scripts)
+    else:
+        cmd, env = codex_cmd(prompt, args.model, write, work, attempt_dir)
+    start = time.monotonic()
+    try:
+        p = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           timeout=args.timeout)
+        code, stdout, stderr = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        code, stdout, stderr = "timeout", e.stdout or "", e.stderr or ""
+        stdout = stdout.decode() if isinstance(stdout, bytes) else stdout
+        stderr = stderr.decode() if isinstance(stderr, bytes) else stderr
+    except OSError as e:
+        fail(f"cannot start {args.client}: {e}")
+    wall = round(time.monotonic() - start, 1)
+    (attempt_dir / "events.jsonl").write_text(stdout)
+    (attempt_dir / "stderr.txt").write_text(stderr)
+    final_file, listed = attempt_dir / "final.txt", None
+    if args.client == "claude":
+        final, meta, invoked, loaded, listed = parse_claude(stdout, installed_name)
+        final_file.write_text(final)
+    else:
+        meta, invoked, loaded = parse_codex(stdout, installed_name)
+        final = final_file.read_text(errors="replace") if final_file.exists() else ""
+    meta.update(exit=code, wall_s=wall, skill_invoked=invoked)
+    return code, final, meta, loaded, listed
 
 
 def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about):
@@ -279,36 +413,34 @@ def attempt(args, skill_dir, ev, files, attempt_dir, src, installed_name, about)
         about["skill_digest"] = digest(installed)
         set_writable(installed, False)
     scripts = [installed / s for s in ev.get("allow_scripts") or []] if src else []
-    if args.client == "claude":
-        cmd, env = claude_cmd(ev["prompt"], args.model, args.write, work, scripts)
-    else:
-        cmd, env = codex_cmd(ev["prompt"], args.model, args.write, work, attempt_dir)
-    start = time.monotonic()
-    try:
-        p = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                           timeout=args.timeout)
-        code, stdout, stderr = p.returncode, p.stdout, p.stderr
-    except subprocess.TimeoutExpired as e:
-        code, stdout, stderr = "timeout", e.stdout or "", e.stderr or ""
-        stdout = stdout.decode() if isinstance(stdout, bytes) else stdout
-        stderr = stderr.decode() if isinstance(stderr, bytes) else stderr
-    except OSError as e:
-        fail(f"cannot start {args.client}: {e}")
-    wall = round(time.monotonic() - start, 1)
-    (attempt_dir / "events.jsonl").write_text(stdout)
-    (attempt_dir / "stderr.txt").write_text(stderr)
-    if args.client == "claude":
-        final, meta, invoked = parse_claude(stdout, installed_name)
-        (attempt_dir / "final.txt").write_text(final)
-    else:
-        meta, invoked = parse_codex(stdout, installed_name)
-    meta.update(about, exit=code, wall_s=wall, skill_invoked=invoked)
+    code, _, meta, _, _ = call_client(args, ev["prompt"], work, attempt_dir, installed_name, scripts, args.write)
+    meta.update(about)
     if ev.get("check"):
         script, *rest = ev["check"]
         c = subprocess.run([sys.executable, "-I", str(skill_dir / script)] + rest, cwd=work,
                            capture_output=True, text=True, timeout=300)
         (attempt_dir / "check.txt").write_text(c.stdout + c.stderr)
         meta["check_exit"] = c.returncode
+    (attempt_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    return code
+
+
+def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about):
+    """Runs one trigger query once in attempt_dir, with stand-ins for the skill and its neighbours."""
+    work = attempt_dir / "work"
+    work.mkdir(parents=True)
+    code_word = secrets.token_hex(4)
+    skills_dir = project_skills_dir(work, args.client)
+    install_stand_in(src, skills_dir / installed_name, installed_name, code_word)
+    for name, folder in others.items():
+        install_stand_in(folder, skills_dir / name, name, code_word)
+    code, final, meta, loaded, listed = call_client(args, case["query"], work, attempt_dir, installed_name)
+    loaded += re.findall(rf"LOADED:\s*([A-Za-z0-9._-]+)\s+{code_word}", final)
+    loaded = list(dict.fromkeys(loaded))
+    meta.update(about, query=case["query"], should_trigger=case["should_trigger"], neighbours=sorted(others),
+                skill_digest=hashlib.sha256(frontmatter_text(src).encode()).hexdigest()[:12],
+                skills_loaded=loaded, triggered=installed_name in loaded,
+                skill_listed=None if listed is None else installed_name in listed)
     (attempt_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return code
 
@@ -331,33 +463,57 @@ def why_failed(attempt_dir):
 
 
 def run(args, skill_dir):
-    name, evals, _ = load(skill_dir)
+    name, evals, _ = load(skill_dir) if args.variant != "trigger" else (skill_dir.name, [], None)
+    cases = load_triggers(skill_dir) if args.variant == "trigger" else []
     out = pathlib.Path(args.out).resolve()
     wanted = set(args.cases.split(",")) if args.cases else None
     label = re.sub(r"[^A-Za-z0-9._-]+", "_", args.label or args.ref or "")
     run_name = f"{args.client}-{args.variant}" + (f"@{label}" if label else "")
     ok = True
+
+    def fresh(case_dir):
+        """Numbers of the attempts to make in case_dir, after emptying it unless --append."""
+        if case_dir.exists() and not args.append:
+            remove_tree(case_dir)
+        first = max([int(p.name) for p in attempts_of(case_dir)], default=0) + 1
+        return range(first, first + args.repeat)
+
+    def report(case_dir, n, case_name, code, note):
+        print(f"{run_name} {case_name} #{n}: exit {code}, {note}", flush=True)
+        if code != 0:
+            for line in why_failed(case_dir / str(n)):
+                print(f"    {line}", flush=True)
+        return code == 0
+
     with tempfile.TemporaryDirectory() as tmp:
-        src, source = skill_source(args, skill_dir, pathlib.Path(tmp)) if args.variant == "skill" else (None, None)
+        src, source = skill_source(args, skill_dir, pathlib.Path(tmp)) if args.variant != "baseline" else (None, None)
         installed_name = (frontmatter_name(src) or name) if src else name
         about = dict(client=args.client, variant=args.variant, label=label, skill_source=source)
+        if args.variant == "trigger":
+            if re.search(r"^disable-model-invocation:\s*true\s*$", frontmatter_text(src), re.M | re.I):
+                fail(f"{installed_name} sets disable-model-invocation: true, so its description never loads it")
+            others = neighbours(args.with_dirs, installed_name)
+        for case in cases:
+            if wanted and case["name"][1:3] not in wanted:
+                continue
+            case_dir = out / run_name / case["name"]
+            for n in fresh(case_dir):
+                code = trigger_attempt(args, case, case_dir / str(n), src, installed_name, others, about)
+                meta = json.loads((case_dir / str(n) / "meta.json").read_text())
+                loaded = ", ".join(meta["skills_loaded"]) or "none"
+                listed = ", NOT LISTED by the client" if meta["skill_listed"] is False else ""
+                ok &= report(case_dir, n, case["name"], code,
+                             f"{meta['wall_s']}s, should_trigger={case['should_trigger']}, loaded: {loaded}{listed}")
         for ev in evals:
             if wanted and ev["name"][:2] not in wanted:
                 continue
             files = eval_files(skill_dir, ev)
             case_dir = out / run_name / ev["name"]
-            if case_dir.exists() and not args.append:
-                remove_tree(case_dir)
-            first = max([int(p.name) for p in attempts_of(case_dir)], default=0) + 1
-            for n in range(first, first + args.repeat):
+            for n in fresh(case_dir):
                 code = attempt(args, skill_dir, ev, files, case_dir / str(n), src, installed_name, about)
                 meta = json.loads((case_dir / str(n) / "meta.json").read_text())
-                ok &= code == 0
-                print(f"{run_name} {ev['name']} #{n}: exit {code}, {meta['wall_s']}s, "
-                      f"skill_invoked={meta['skill_invoked']}", flush=True)
-                if code != 0:
-                    for line in why_failed(case_dir / str(n)):
-                        print(f"    {line}", flush=True)
+                ok &= report(case_dir, n, ev["name"], code,
+                             f"{meta['wall_s']}s, skill_invoked={meta['skill_invoked']}")
     return 0 if ok else 1
 
 
@@ -377,63 +533,103 @@ def same(want, got, pattern=None):
     return want == got
 
 
+def graded_attempts(run_dir, evals, items, triggers, skipped):
+    """(case name, attempt folder, meta, [(marker, expected, got, right)]) for every attempt of a run that
+    can be graded. Counts the others in skipped: `ungraded` and `stale`."""
+    for ev in evals:
+        for att in attempts_of(run_dir / ev["name"]):
+            if not (att / "meta.json").exists():
+                continue
+            meta = json.loads((att / "meta.json").read_text())
+            text = (att / "final.txt").read_text() if (att / "final.txt").exists() else ""
+            pairs = []
+            for marker, want in (ev.get("expected_markers") or {}).items():
+                got = last(marker, text)
+                pairs.append((marker, want.lower(), got, same(want.lower(), got, items.get(marker.lower()))))
+            if ev.get("check"):
+                got = meta.get("check_exit")
+                pairs.append(("CHECK", "0", None if got is None else str(got), got == 0))
+            if pairs:
+                yield ev["name"], att, meta, pairs
+            else:
+                skipped["ungraded"] += 1
+    by_query = {t["query"]: t for t in triggers}
+    for case_dir in sorted(p for p in run_dir.iterdir() if p.is_dir() and re.fullmatch(r"t\d+", p.name)):
+        for att in attempts_of(case_dir):
+            if not (att / "meta.json").exists():
+                continue
+            meta = json.loads((att / "meta.json").read_text())
+            case = by_query.get(meta.get("query"))
+            if meta.get("variant") != "trigger" or not case:
+                skipped["stale"] += 1
+                continue
+            want = "yes" if case["should_trigger"] else "no"
+            if meta.get("exit") != 0:
+                got = None
+            elif meta.get("skill_listed") is False:
+                got = "not listed"
+            else:
+                got = "yes" if meta.get("triggered") else "no"
+            yield case["name"], att, meta, [("TRIGGER", want, got, got == want)]
+
+
 def grade(args, skill_dir):
-    _, evals, items = load(skill_dir)
+    triggers = load_triggers(skill_dir, required=False)
+    has_evals = (skill_dir / "evals" / "evals.json").exists()
+    _, evals, items = load(skill_dir) if has_evals or not triggers else (None, [], {})
     out = pathlib.Path(args.out).resolve()
     if not out.is_dir():
         fail(f"{out} is not a folder")
-    rows, runs, cells, ungraded = [], {}, {}, 0
+    rows, runs, cells, skipped = [], {}, {}, dict(ungraded=0, stale=0)
     for run_dir in sorted(p for p in out.iterdir() if p.is_dir()):
-        for ev in evals:
-            for att in attempts_of(run_dir / ev["name"]):
-                if not (att / "meta.json").exists():
-                    continue
-                meta = json.loads((att / "meta.json").read_text())
-                text = (att / "final.txt").read_text() if (att / "final.txt").exists() else ""
-                pairs = []
-                for marker, want in (ev.get("expected_markers") or {}).items():
-                    got = last(marker, text)
-                    pairs.append((marker, want.lower(), got, same(want.lower(), got, items.get(marker.lower()))))
-                if ev.get("check"):
-                    got = meta.get("check_exit")
-                    pairs.append(("CHECK", "0", None if got is None else str(got), got == 0))
-                if not pairs:
-                    ungraded += 1
-                    continue
-                variant = meta.get("variant") or ("skill" if run_dir.name.endswith("-skill") else "baseline")
-                source = meta.get("skill_source") or (ON_DISK if variant == "skill" else None)
-                r = runs.setdefault(run_dir.name, dict(gated=variant == "skill" and source == ON_DISK, skill=set(),
-                                                       attempts=0, right=0, unparsed=0, invoked=0, markers={},
-                                                       costs=[], walls=[]))
-                if source:
-                    r["skill"].add(f"{source} {meta.get('skill_digest') or ''}".strip())
-                r["attempts"] += 1
-                r["right"] += all(ok for *_, ok in pairs)
-                r["unparsed"] += any(got is None for _, _, got, _ in pairs)
-                r["invoked"] += bool(meta.get("skill_invoked"))
-                if isinstance(meta.get("cost_usd"), (int, float)):
-                    r["costs"].append(meta["cost_usd"])
-                if isinstance(meta.get("wall_s"), (int, float)):
-                    r["walls"].append(meta["wall_s"])
-                cell = cells.setdefault((ev["name"], run_dir.name), [0, 0])
-                cell[0] += all(ok for *_, ok in pairs)
-                cell[1] += 1
-                for marker, want, got, ok in pairs:
-                    m = r["markers"].setdefault(marker, [0, 0])
-                    m[0] += ok
-                    m[1] += 1
-                    rows.append(dict(run=run_dir.name, case=ev["name"], attempt=int(att.name), marker=marker,
-                                     expected=want, got=got,
-                                     status="unparsed" if got is None else ("ok" if ok else "FAIL"),
-                                     gated=r["gated"], invoked=meta.get("skill_invoked"), exit=meta.get("exit"),
-                                     wall_s=meta.get("wall_s"), cost_usd=meta.get("cost_usd")))
+        for case_name, att, meta, pairs in graded_attempts(run_dir, evals, items, triggers, skipped):
+            variant = meta.get("variant") or ("skill" if run_dir.name.endswith("-skill") else "baseline")
+            source = meta.get("skill_source") or (ON_DISK if variant == "skill" else None)
+            r = runs.setdefault(run_dir.name, dict(gated=variant != "baseline" and source == ON_DISK, skill=set(),
+                                                   attempts=0, right=0, unparsed=0, invoked=0, markers={},
+                                                   costs=[], walls=[]))
+            if source:
+                r["skill"].add(f"{source} {meta.get('skill_digest') or ''}".strip())
+            r["attempts"] += 1
+            r["right"] += all(ok for *_, ok in pairs)
+            r["unparsed"] += any(got is None for _, _, got, _ in pairs)
+            r["invoked"] += bool(meta.get("skill_invoked"))
+            if isinstance(meta.get("cost_usd"), (int, float)):
+                r["costs"].append(meta["cost_usd"])
+            if isinstance(meta.get("wall_s"), (int, float)):
+                r["walls"].append(meta["wall_s"])
+            cell = cells.setdefault((case_name, run_dir.name), [0, 0])
+            cell[0] += all(ok for *_, ok in pairs)
+            cell[1] += 1
+            for marker, want, got, ok in pairs:
+                m = r["markers"].setdefault(marker, [0, 0])
+                m[0] += ok
+                m[1] += 1
+                rows.append(dict(run=run_dir.name, case=case_name, attempt=int(att.name), marker=marker,
+                                 expected=want, got=got,
+                                 status="unparsed" if got is None else ("ok" if ok else "FAIL"),
+                                 gated=r["gated"], invoked=meta.get("skill_invoked"), exit=meta.get("exit"),
+                                 wall_s=meta.get("wall_s"), cost_usd=meta.get("cost_usd"),
+                             loaded=meta.get("skills_loaded")))
     summary = {name: dict(gated=r["gated"], skill=sorted(r["skill"]), attempts=r["attempts"], right=r["right"],
                           unparsed=r["unparsed"], skill_invoked=r["invoked"],
                           markers={m: {"right": a, "of": b} for m, (a, b) in r["markers"].items()},
                           mean_cost_usd=round(statistics.mean(r["costs"]), 4) if r["costs"] else None,
                           median_wall_s=statistics.median(r["walls"]) if r["walls"] else None)
                for name, r in runs.items()}
-    (out / "results.json").write_text(json.dumps({"runs": summary, "rows": rows}, indent=2) + "\n")
+    # A trigger case passes by its share of right attempts: at least half when the query should trigger,
+    # more than half when it should not.
+    trigger_cases = []
+    for case in triggers:
+        for run_name in summary:
+            if (case["name"], run_name) in cells:
+                right, of = cells[(case["name"], run_name)]
+                passed = right * 2 >= of if case["should_trigger"] else right * 2 > of
+                trigger_cases.append(dict(run=run_name, case=case["name"], query=case["query"],
+                                          should_trigger=case["should_trigger"], right=right, attempts=of,
+                                          passed=passed, gated=summary[run_name]["gated"]))
+    (out / "results.json").write_text(json.dumps({"runs": summary, "rows": rows, "trigger_cases": trigger_cases},
+                                                 indent=2) + "\n")
 
     markers = list(dict.fromkeys(m for r in runs.values() for m in r["markers"]))
     print("| run | skill | attempts | all markers right | " + " | ".join(f"{m} right" for m in markers)
@@ -442,6 +638,8 @@ def grade(args, skill_dir):
     for name, s in summary.items():
         per = [f"{s['markers'][m]['right']}/{s['markers'][m]['of']}" if m in s["markers"] else "-" for m in markers]
         cost = "not reported" if s["mean_cost_usd"] is None else f"${s['mean_cost_usd']:.3f}"
+        if s["mean_cost_usd"] is not None and len(runs[name]["costs"]) < s["attempts"]:
+            cost += f" (of {len(runs[name]['costs'])} attempts)"
         wall = "-" if s["median_wall_s"] is None else f"{s['median_wall_s']:.1f} s"
         print(f"| {name} | {'; '.join(s['skill']) or '-'} | {s['attempts']} | {s['right']}/{s['attempts']} | "
               + "".join(f"{p} | " for p in per)
@@ -456,24 +654,39 @@ def grade(args, skill_dir):
                 continue
             expected = [f"{m}: {v}" for m, v in (ev.get("expected_markers") or {}).items()]
             want = ", ".join(expected + (["CHECK: 0"] if ev.get("check") else []))
-            got =["{}/{}".format(*cells[(ev["name"], n)]) if (ev["name"], n) in cells else "-" for n in names]
+            got = ["{}/{}".format(*cells[(ev["name"], n)]) if (ev["name"], n) in cells else "-" for n in names]
             print(f"| {ev['name']} | {want} | " + " | ".join(got) + " |")
+        for case in triggers:
+            if not any((case["name"], n) in cells for n in names):
+                continue
+            query = re.sub(r"\s+", " ", case["query"]).replace("|", "/")
+            want = f"TRIGGER: {'yes' if case['should_trigger'] else 'no'}, \"{query[:70]}{'...' if len(query) > 70 else ''}\""
+            got = ["{}/{}".format(*cells[(case["name"], n)]) if (case["name"], n) in cells else "-" for n in names]
+            print(f"| {case['name']} | {want} | " + " | ".join(got) + " |")
 
     misses = [r for r in rows if r["status"] != "ok"]
     if misses:
         print("\nMisses:\n\n| run | case | attempt | marker | expected | got |\n|---|---|---|---|---|---|")
         for r in misses:
-            print(f"| {r['run']} | {r['case']} | {r['attempt']} | {r['marker']} | {r['expected']} | "
-                  f"{'(no line)' if r['got'] is None else r['got']} |")
+            got = "(no line)" if r["got"] is None else r["got"]
+            if r["got"] == "no" and r["loaded"]:
+                got += f", loaded {', '.join(r['loaded'])}"
+            print(f"| {r['run']} | {r['case']} | {r['attempt']} | {r['marker']} | {r['expected']} | {got} |")
 
     for name, s in summary.items():
         if len(s["skill"]) > 1:
             print(f"\nWARN: {name} mixes attempts of different skill contents: {'; '.join(s['skill'])}")
-    if ungraded:
-        print(f"\nNOTE: {ungraded} attempt(s) of evals without expected_markers or check were not graded")
-    failed = list(dict.fromkeys(f"{r['run']} {r['case']} #{r['attempt']}" for r in misses if r["gated"]))
+    if skipped["ungraded"]:
+        print(f"\nNOTE: {skipped['ungraded']} attempt(s) of evals without expected_markers or check were not graded")
+    if skipped["stale"]:
+        print(f"\nNOTE: {skipped['stale']} trigger attempt(s) were left out: their query is no longer in triggers.json")
+    failed = list(dict.fromkeys(f"{r['run']} {r['case']} #{r['attempt']}" for r in misses
+                                if r["gated"] and r["marker"] != "TRIGGER"))
+    failed += [f"{c['run']} {c['case']} right in {c['right']} of {c['attempts']}"
+               for c in trigger_cases if c["gated"] and not c["passed"]]
     if not any(s["gated"] for s in summary.values()):
-        failed.append("no graded attempt of the skill as it is on disk (--variant skill without --ref or --skill-from)")
+        failed.append("no graded attempt of the skill as it is on disk "
+                      "(--variant skill or trigger without --ref or --skill-from)")
     if failed:
         print("\nFAIL: " + "; ".join(failed))
     return 1 if failed else 0
@@ -485,7 +698,7 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("skill_dir")
     r.add_argument("--client", choices=["claude", "codex"], required=True)
-    r.add_argument("--variant", choices=["baseline", "skill"], required=True)
+    r.add_argument("--variant", choices=["baseline", "skill", "trigger"], required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--cases", help="comma-separated two-character name prefixes, e.g. 01,02")
     r.add_argument("--repeat", type=int, default=1, help="attempts per case (default 1)")
@@ -493,6 +706,8 @@ def main():
     r.add_argument("--ref", help="run the skill as it is at this Git ref instead of the copy on disk")
     r.add_argument("--skill-from", help="run the skill in this folder instead; needs --label")
     r.add_argument("--label", help="suffix of the run name: <client>-<variant>@<label>")
+    r.add_argument("--with", dest="with_dirs", action="append", metavar="DIR",
+                   help="trigger variant: a skill folder or a catalog folder to install next to the skill")
     r.add_argument("--model")
     r.add_argument("--write", action="store_true", help="let the agent write files in its work directory")
     r.add_argument("--timeout", type=int, default=900)
@@ -505,8 +720,12 @@ def main():
         sys.exit(grade(args, skill_dir))
     if args.repeat < 1:
         fail("--repeat must be 1 or more")
-    if (args.ref or args.skill_from) and args.variant != "skill":
-        fail("--ref and --skill-from go with --variant skill")
+    if (args.ref or args.skill_from) and args.variant == "baseline":
+        fail("--ref and --skill-from go with --variant skill or trigger")
+    if args.with_dirs and args.variant != "trigger":
+        fail("--with goes with --variant trigger")
+    if args.write and args.variant == "trigger":
+        fail("--write does not go with --variant trigger: a trigger attempt writes nothing")
     if args.ref and args.skill_from:
         fail("give --ref or --skill-from, not both")
     if args.skill_from and not args.label:

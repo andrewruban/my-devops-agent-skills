@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Checks scripts/run_evals.py without a model: work directories, repeats, an older version by Git ref,
-another skill in place of this one, marker grading and which runs gate the exit code.
+another skill in place of this one, marker grading, trigger evals and which runs gate the exit code.
 
 Usage: python3 -I skills/skill-forge/evals/check_run_evals.py
 Builds a throwaway catalog (one invented skill tagged v1.0.0 and v1.1.0, two evals) and stand-ins for the
 `claude` and `codex` commands in a temporary folder, runs the runner against them and removes everything.
 The stand-ins answer from the work directory: `review` without a skill, otherwise the value of the `Reply:`
-line of the installed SKILL.md. Git runs with the user's and the system's Git config switched off.
+line of the installed SKILL.md. When the installed skills are trigger stand-ins (no `Reply:` line), they
+load the first skill whose name the prompt contains and answer with its `LOADED:` line.
+Git runs with the user's and the system's Git config switched off.
 Needs python3 and git, runs offline, spends nothing. Exit 0 when every case passes, 1 otherwise.
 """
 import importlib.util
@@ -44,16 +46,39 @@ import sys
 if os.environ.get("STANDIN_FAIL"):
     sys.exit("stand-in could not start: " + os.environ["STANDIN_FAIL"])
 args = sys.argv[1:]
+client = "{client}"
 work = pathlib.Path(args[args.index("-C") + 1]) if "-C" in args else pathlib.Path.cwd()
+prompt = args[args.index("-p") + 1] if "-p" in args else args[-1]
 skills = sorted(work.glob("{folder}/skills/*/SKILL.md"))
 verdict, events = "review", []
-if skills:
+if client == "claude":
+    listed = [] if os.environ.get("STANDIN_UNLISTED") else [s.parent.name for s in skills]
+    events.append({{"type": "system", "subtype": "init", "skills": listed + ["bundled-skill"]}})
+replies = [l[7:] for s in skills for l in s.read_text().splitlines() if l.startswith("Reply: ")]
+if replies:
     name = skills[0].parent.name
-    verdict = [l[7:] for l in skills[0].read_text().splitlines() if l.startswith("Reply: ")][0]
+    verdict = replies[0]
     events.append({{"type": "assistant", "item": {{"type": "command_execution", "command": "read " + name}},
                    "message": {{"content": [{{"type": "tool_use", "name": "Skill", "input": {{"skill": name}}}}]}}}})
 seen = (work / "input.txt").read_text().strip() if (work / "input.txt").exists() else "missing"
 answer = "Report.\\nINPUT: " + seen + "\\nVERDICT: draft\\n\\n> **VERDICT:** `" + verdict.upper() + "`\\n"
+if skills and not replies:  # trigger stand-ins
+    named = [s for s in skills if s.parent.name in prompt or os.environ.get("STANDIN_ALWAYS_LOAD")]
+    answer = "I can help with that."
+    if named and not os.environ.get("STANDIN_NEVER_LOAD"):
+        path, name, how = named[0], named[0].parent.name, os.environ.get("STANDIN_HOW", "both")
+        if how == "read":
+            call = {{"type": "tool_use", "name": "Read", "input": {{"file_path": str(path)}}}}
+        else:
+            call = {{"type": "tool_use", "name": "Skill", "input": {{"skill": name}}}}
+        if how != "answer" and client == "claude":
+            events.append({{"type": "assistant", "message": {{"content": [call]}}}})
+        if how != "answer" and client == "codex":
+            command = "/bin/zsh -lc 'cat {folder}/skills/" + name + "/SKILL.md'"
+            events.append({{"type": "item.completed", "item": {{"type": "command_execution", "command": command,
+                                                              "aggregated_output": "..."}}}})
+        if how != "event":
+            answer = [l for l in path.read_text().splitlines() if l.startswith("LOADED: ")][0]
 if "-o" in args:
     pathlib.Path(args[args.index("-o") + 1]).write_text(answer)
     events.append({{"type": "turn.completed", "usage": {{"input_tokens": 1, "output_tokens": 1}}}})
@@ -248,6 +273,163 @@ with tempfile.TemporaryDirectory() as tmp:
     check("R11 a client that fails to start exits 1 and its stderr is shown",
           code == 1 and "exit 1" in text and "stderr.txt: stand-in could not start: no sandbox" in text, text)
 
+    # Trigger evals: which queries load the skill, going by its frontmatter alone.
+    trig = tmp / "triggers"
+    queries = [("please demo-skill this input", True), ("what is the weather", False),
+               ("ask other-skill about it", False), ("never demo-skill here", False)]
+
+    def write_triggers(items, to=skill):
+        (to / "evals").mkdir(exist_ok=True)
+        (to / "evals" / "triggers.json").write_text(
+            json.dumps([{"query": q, "should_trigger": s} for q, s in items], indent=2) + "\n")
+
+    def trigger(*args, client="claude", extra=None, to=trig, of=skill):
+        return runner("run", str(of), "--client", client, "--variant", "trigger", "--out", str(to), *args,
+                      extra=extra)
+
+    def tmeta(case, n=1, run_name="claude-trigger", to=trig):
+        return json.loads((to / run_name / case / str(n) / "meta.json").read_text())
+
+    def tgrade(to=trig, of=skill):
+        code, text = runner("grade", str(of), "--out", str(to))
+        return code, text, json.loads((to / "results.json").read_text())
+
+    code, text = trigger()
+    check("T1 a trigger run without triggers.json is a setup error", code == 2 and "triggers.json" in text, text)
+    write_triggers(queries[:3])
+    (skill / "SKILL.md").write_text(SKILL.format(name="demo-skill", reply="block").replace(
+        "checking the eval runner", "checking when the skill loads"))
+    code, text = trigger()
+    work = trig / "claude-trigger" / "t01" / "1" / "work"
+    stand_in = (work / ".claude" / "skills" / "demo-skill" / "SKILL.md")
+    body = stand_in.read_text() if stand_in.exists() else ""
+    check("T2 a trigger attempt holds only a stand-in: the skill's frontmatter and a LOADED line",
+          code == 0 and [p.name for p in work.iterdir()] == [".claude"]
+          and [p.name for p in stand_in.parent.iterdir()] == ["SKILL.md"]
+          and "description: Use when checking when the skill loads." in body and "Reply:" not in body
+          and re.search(r"^LOADED: demo-skill [0-9a-f]{8}$", body, re.M) is not None
+          and not stand_in.stat().st_mode & 0o222, text + body)
+    a, b, c = tmeta("t01"), tmeta("t02"), tmeta("t03")
+    check("T3 meta.json records the query, what loaded and whether the client listed the skill",
+          a["variant"] == "trigger" and a["query"] == queries[0][0] and a["triggered"] is True
+          and a["skills_loaded"] == ["demo-skill"] and a["skill_listed"] is True and a["exit"] == 0
+          and b["triggered"] is False and b["skills_loaded"] == [] and c["triggered"] is False
+          and len(a["skill_digest"]) == 12 and a["skill_digest"] == b["skill_digest"], json.dumps([a, b, c]))
+    code, text, results = tgrade()
+    check("T4 trigger attempts are graded as TRIGGER and gate the grade",
+          code == 0 and results["runs"]["claude-trigger"]["markers"] == {"TRIGGER": {"right": 3, "of": 3}}
+          and results["runs"]["claude-trigger"]["gated"] is True
+          and '| t01 | TRIGGER: yes, "please demo-skill this input" | 1/1 |' in text
+          and '| t03 | TRIGGER: no, "ask other-skill about it" | 1/1 |' in text, text)
+
+    many = tmp / "neighbours"
+    (many / "third-skill").mkdir(parents=True)
+    (many / "third-skill" / "SKILL.md").write_text(SKILL.format(name="third-skill", reply="x"))
+    (many / "demo-skill").mkdir()
+    (many / "demo-skill" / "SKILL.md").write_text(SKILL.format(name="demo-skill", reply="x"))
+    code, text = trigger("--with", str(other), "--with", str(many), "--cases", "03")
+    c = tmeta("t03")
+    installed = sorted(p.name for p in (trig / "claude-trigger" / "t03" / "1" / "work" / ".claude" / "skills").iterdir())
+    check("T5 --with installs neighbours as stand-ins, and a query that goes to one is not a trigger",
+          code == 0 and installed == ["demo-skill", "other-skill", "third-skill"]
+          and c["neighbours"] == ["other-skill", "third-skill"] and c["skills_loaded"] == ["other-skill"]
+          and c["triggered"] is False and "loaded: other-skill" in text
+          and "Reply:" not in (trig / "claude-trigger/t03/1/work/.claude/skills/other-skill/SKILL.md").read_text(), text)
+    code, text = run("--with", str(other))
+    check("T5 --with outside the trigger variant is a setup error", code == 2 and "--with" in text, text)
+
+    first = tmp / "a-first-skill"
+    first.mkdir()
+    (first / "SKILL.md").write_text(SKILL.format(name="a-first-skill", reply="x"))
+    trigger("--with", str(first), "--cases", "01", extra={"STANDIN_ALWAYS_LOAD": "1"})
+    code, text, results = tgrade()
+    check("T5 a miss names the neighbour that loaded instead",
+          code == 1 and "| claude-trigger | t01 | 1 | TRIGGER | yes | no, loaded a-first-skill |" in text, text)
+
+    for how in ("answer", "event", "read"):
+        code, text = trigger("--cases", "01", extra={"STANDIN_HOW": how})
+        check(f"T6 Claude Code: the skill counts as loaded by {how}",
+              code == 0 and tmeta("t01")["triggered"] is True and tmeta("t01")["skills_loaded"] == ["demo-skill"], text)
+    for how in ("both", "answer", "event"):
+        code, text = trigger("--cases", "01,02", client="codex", extra={"STANDIN_HOW": how})
+        a, b = tmeta("t01", run_name="codex-trigger"), tmeta("t02", run_name="codex-trigger")
+        check(f"T7 Codex: the skill counts as loaded by {how}, under .agents/skills",
+              code == 0 and a["triggered"] is True and a["skill_listed"] is None and b["triggered"] is False
+              and (trig / "codex-trigger/t01/1/work/.agents/skills/demo-skill/SKILL.md").is_file(), text)
+
+    write_triggers(queries)
+    code, text = trigger("--cases", "04")
+    code, text, results = tgrade()
+    check("T8 a query that should not trigger and does fails the grade",
+          code == 1 and "claude-trigger t04 right in 0 of 1" in text
+          and "| claude-trigger | t04 | 1 | TRIGGER | no | yes |" in text, text)
+    trigger("--cases", "04", "--append", "--repeat", "2", extra={"STANDIN_NEVER_LOAD": "1"})
+    code, text, results = tgrade()
+    t04 = [c for c in results["trigger_cases"] if c["case"] == "t04" and c["run"] == "claude-trigger"]
+    check("T8 the same case passes once more than half of its attempts are right, and the miss stays listed",
+          code == 0 and t04 and t04[0]["right"] == 2 and t04[0]["attempts"] == 3 and t04[0]["passed"] is True
+          and "| claude-trigger | t04 | 1 | TRIGGER | no | yes |" in text, text)
+    trigger("--cases", "01", "--append", extra={"STANDIN_NEVER_LOAD": "1"})
+    code, text, results = tgrade()
+    check("T9 a query that should trigger passes with half of its attempts right",
+          code == 0 and "| claude-trigger | t01 | 2 | TRIGGER | yes | no |" in text, text)
+    trigger("--cases", "02", "--append", extra={"STANDIN_ALWAYS_LOAD": "1"})
+    code, text, results = tgrade()
+    check("T9 a query that should not trigger fails with half of its attempts right",
+          code == 1 and "claude-trigger t02 right in 1 of 2" in text, text)
+    trigger("--cases", "02")
+
+    code, said = trigger("--cases", "02", extra={"STANDIN_UNLISTED": "1"})
+    code, text, results = tgrade()
+    check("T10 a skill the client did not list is a miss, whatever the query expects",
+          tmeta("t02")["skill_listed"] is False and "NOT LISTED by the client" in said
+          and "| claude-trigger | t02 | 1 | TRIGGER | no | not listed |" in text and code == 1, said + text)
+    code, text = trigger("--cases", "02", extra={"STANDIN_FAIL": "no sandbox"})
+    code2, text2, results = tgrade()
+    check("T10 a client that failed is a miss, not a query that did not trigger",
+          code == 1 and "| claude-trigger | t02 | 1 | TRIGGER | no | (no line) |" in text2 and code2 == 1, text + text2)
+    trigger("--cases", "02")
+
+    code, text = trigger("--ref", "demo-skill/v1.0.0", "--cases", "01")
+    old_run = "claude-trigger@demo-skill_v1.0.0"
+    body = (trig / old_run / "t01/1/work/.claude/skills/demo-skill/SKILL.md").read_text()
+    code, text, results = tgrade()
+    check("T11 --ref installs the description as it was at that tag, and that run does not gate",
+          "checking the eval runner" in body and "LOADED: demo-skill" in body
+          and results["runs"][old_run]["gated"] is False and results["runs"]["claude-trigger"]["gated"] is True
+          and code == 0, text + body)
+
+    write_triggers(queries[:2] + queries[3:])
+    code, text, results = tgrade()
+    check("T12 attempts of a query that left triggers.json are left out, and cases are renumbered",
+          "trigger attempt(s) were left out" in text and '| t03 | TRIGGER: no, "never demo-skill here" |' in text
+          and "other-skill about it" not in text, text)
+
+    manual = tmp / "manual-skill"
+    manual.mkdir()
+    (manual / "SKILL.md").write_text(SKILL.format(name="manual-skill", reply="x").replace(
+        "---\n\n#", "disable-model-invocation: true\n---\n\n#"))
+    write_triggers(queries[:1], to=manual)
+    code, text = trigger(of=manual, to=tmp / "manual-out")
+    check("T13 a skill with disable-model-invocation is refused", code == 2 and "disable-model-invocation" in text, text)
+
+    alone = tmp / "catalog2" / "alone-skill"
+    alone.mkdir(parents=True)
+    (alone / "SKILL.md").write_text(SKILL.format(name="alone-skill", reply="x"))
+    write_triggers([("use alone-skill now", True)], to=alone)
+    code, text = trigger(of=alone, to=tmp / "alone-out")
+    code2, text2, results = tgrade(to=tmp / "alone-out", of=alone)
+    check("T14 a skill with triggers.json and no evals.json runs and grades",
+          code == 0 and code2 == 0 and results["runs"]["claude-trigger"]["right"] == 1, text + text2)
+
+    for bad, why in (('{"query": "x"}', "a list"), ('[{"query": "x"}]', "should_trigger"),
+                     ('[{"query": "x", "should_trigger": true}, {"query": "x", "should_trigger": false}]', "repeats")):
+        (alone / "evals" / "triggers.json").write_text(bad)
+        p = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(alone)], capture_output=True, text=True)
+        check(f"V3 the validator rejects triggers.json: {why}", p.returncode == 1 and why in p.stdout, p.stdout + p.stderr)
+    (skill / "SKILL.md").write_text(SKILL.format(name="demo-skill", reply="block"))
+    (skill / "evals" / "triggers.json").unlink()
+
     (skill / "evals" / "evals.json").write_text(evals_json("block", {"marker_items": {"VERDICT": "("}}))
     p = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(skill)], capture_output=True, text=True)
     check("V1 the validator rejects a marker_items value that is not a regular expression",
@@ -257,7 +439,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (skill / "evals" / "evals.json").write_text(json.dumps(doc))
     check("V2 an eval without a name is named by its id", [e["name"] for e in run_evals.load(skill)[1]] == ["01-case", "02"])
 
-    for d in (out, only):
+    for d in (out, only, trig, tmp / "alone-out"):
         run_evals.remove_tree(d)  # installed skill copies are read-only
 
 print(f"\n{len(failures)} failed" if failures else "\nall runner checks passed")

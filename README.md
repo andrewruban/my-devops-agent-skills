@@ -168,6 +168,7 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 |---|---|
 | `skills/<name>/` | the canonical skill, the only copy; clients load it through symlinks |
 | `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format plus `expected_markers` |
+| `skills/<name>/evals/triggers.json` | requests that should and should not load the skill, in the eval-set format of `skill-creator` |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
 | `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, and the checks of the scripts themselves, `check-install-project.py` and `check-doctor.py` |
@@ -247,6 +248,30 @@ remove it. Run the comparison again when the default model of a client changes. 
 `skills/<name>/evals/results.md`, bump `metadata.version` and tag the release ([PILOT.md](PILOT.md),
 "Versions").
 
+### Does the description load the skill?
+
+The evals above tell the agent what to do, so the skill always loads. `evals/triggers.json` holds requests
+as a user types them, each marked `should_trigger` true or false, and the trigger variant records whether
+the client loads the skill for each:
+
+```bash
+R=skills/skill-forge/scripts/run_evals.py; S=skills/jira-ticket-writer; O=/tmp/triggers-jira
+python3 $R run $S --client claude --model <id> --variant trigger --with skills --repeat 3 --out $O
+python3 $R run $S --client claude --model <id> --variant trigger --with skills --repeat 3 --ref main --out $O
+python3 $R grade $S --out $O
+```
+
+- Every skill is installed as a stand-in: its real frontmatter and a body that only answers
+  `LOADED: <name> <code>`. The description decides, and an attempt is one short model call.
+- `--with skills` installs the rest of the catalog the same way. A request about an existing Jira task
+  should then load `task-status`, not `jira-ticket-writer`; without neighbours the skill has no rival.
+- `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.
+- `grade` passes a request that should load the skill when at least half of its attempts did, and one
+  that should not when more than half did not.
+
+So far only `jira-ticket-writer` has a `triggers.json`, and it has not been run on a model. How to write
+the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
+
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
 
@@ -271,7 +296,8 @@ uvx --from skills-ref agentskills validate skills/<name>
 present, is 1 to 500 characters, that `name` equals the folder
 and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
 `scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/` hardcodes a user skills
-path, and that `evals/evals.json` parses and lists existing files. It exits 1 on any error. The checks live in
+path, that `evals/evals.json` parses and lists existing files, and that `evals/triggers.json` is a list of
+`query` and `should_trigger` pairs. It exits 1 on any error. The checks live in
 `skills/skill-forge/scripts/validate_skills.py`, so `skill-forge` runs the same checks in any catalog.
 
 `skills-ref` is the PyPI package of the reference validator from [agentskills/agentskills](https://github.com/agentskills/agentskills); its command is `agentskills`.
