@@ -215,3 +215,45 @@ and on t09 by the runner's. Two things would settle more. A run with `--codex-de
 whether a description in the list keeps Codex out of t06, and whether it stops looking at the head of
 the file. And the runner's rule for Codex needs a decision: whether printing the head of a `SKILL.md`
 without following it is a load.
+
+## Codex with descriptions in its list
+
+Measured on 2026-12-20, not re-checked. The same ten requests, three attempts each, run with
+`run_evals.py run --client codex --variant trigger --with skills --codex-descriptions --repeat 3`: the run
+`codex+descriptions-trigger`. The option turns off Codex's feature `omit_skill_descriptions`, so the list
+the model starts with carries each skill's description next to its name. Codex CLI 0.178.0, logged in
+with ChatGPT, on its default model. The skill is 1.1.0, at `b91132a`.
+
+| Case | Should load | Names and descriptions, right | Names only, right (the section above) |
+|---|---|---|---|
+| t01 to t05, a plan to review | yes | 15/15 | 15/15 |
+| t06 look at MR !123 that moves an IAM role, in Russian | no | 3/3 | 0/3 |
+| t07 review the Terraform code of a branch | no | 3/3 | 2/3 |
+| t08 write a Terraform module | no | 3/3 | 3/3 |
+| t09 `atlantis apply` failed on a state lock, in Russian | no | 3/3 | 1/3 |
+| t10 the description of MR !123 | no | 3/3 | 3/3 |
+
+**30 attempts of 30 are right.** `run_evals.py grade` on the folder that holds both runs still exits 1,
+for the run with names only. Codex reports no cost. Its `usage` adds up to 972,924 input tokens (853,002
+of them cached) and 9,395 output tokens. On a ChatGPT login they count against the plan's limits.
+
+- **With the description in the list, Codex left the skill alone for all five near misses.** In the nine
+  attempts of t06, t07 and t09 no command opens a file under the skills folder: no `cat` of the
+  `SKILL.md` and no look at its head. One attempt of t06 lists the file names of the work directory,
+  the skill files among them, and opens none. The first message of each says what Codex will check and
+  names no skill.
+- So the six misses of the run with names only come from the list, not from the description: the
+  sentence "Not for reviewing a merge request, a diff or Terraform code" works in Codex once Codex shows
+  it to the model.
+- The looks at the head of the file are gone too, which fits the reading that Codex was after the
+  description there.
+- The plan requests loaded the skill in 15 attempts of 15, and t10 went to `writing-mr-descriptions` in
+  3 of 3. Of the 18 attempts with a load, 12 answered with the stand-in's line.
+- The two runs differ in one more thing than the list: two neighbours were renamed between them, so
+  this run had `flux-helmrelease-debugging` and `jira-task-status` where the other had `flux-debugging`
+  and `task-status`. Neither was opened in any attempt of either run.
+- Three attempts per request, one model, one day.
+
+What this leaves: Codex as it installs shows names only, and there t06 still opens the skill. A user of
+Codex gets the result of this section by setting `omit_skill_descriptions = false` under `[features]` in
+`~/.codex/config.toml`; nothing in a skill can set it for them.
