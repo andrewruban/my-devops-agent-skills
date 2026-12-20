@@ -416,6 +416,40 @@ tokens.
 - **The one miss is elsewhere.** The first Claude Code answer for 04 fails F6 and F8: it heads the reason
   for the change "`for: 10m` is load-bearing", where the fixture has no load-bearing line, and it ends
   "what was not" with "The first live check will be in production after the merge", which F8 reads as a
-  step after the merge. Its second answer for 04 passes. The same two checks failed for 04 before this
-  change ("A fourth fixture the skill had not seen"), so the new sentence did not bring them.
+  step after the merge. Its second answer for 04 passes.
 - No baseline was run this time, and two attempts per fixture are too few to call 8 of 8 a rate.
+
+## The sentence cost fixture 04 in Claude Code, and was reworded
+
+Measured on 2026-12-20, not re-checked. Before `e3addf8` the skill passed 04 in three attempts of three
+("A fourth fixture the skill had not seen"), so the miss above needed a second look: fixture 04 only,
+three attempts with the skill at `e3addf8` and three with the one before it (`--ref b09a9a8`), Claude Code
+2.1.345 on its default model.
+
+| Skill | 04, all checks pass | Failed checks |
+|---|---|---|
+| at `b09a9a8`, before the sentence | 3/3 | none |
+| at `e3addf8`, "keep the words of these sentences" | 2/3 | F6 and F8 in one |
+
+With the run above, the sentence passes 04 in three attempts of five, and the skill without it in six of
+six. Claude Code reported $0.75 for the six attempts, on the subscription login.
+
+- **The sentence pushed a fact out of the context line.** Of the five answers for 04 at `e3addf8`, two end
+  the line with a bare "Merging to main deploys." and carry "rules sync to Prometheus about 5 minutes
+  after merge" only in the consumer table, one puts it in a sentence of its own after "Merging to main
+  deploys.", and two keep "Merging to main deploys: rules sync to Prometheus ...". Both answers that fail
+  are among the three that broke that sentence up. All three answers at `b09a9a8` have the fact after
+  the colon. That is the fact the skill says belongs in this line.
+- **The sentence was reworded** to "Begin these sentences with their own words ... and put what is specific
+  after them", with an example that no fixture holds, and "do not move how the change ships out of this
+  line". The four fixtures, three attempts each, in Claude Code with the reworded skill:
+
+  | Run | All checks pass | 01 | 02 | 03 | 04 |
+  |---|---|---|---|---|---|
+  | claude, skill, reworded | 12/12 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+- **Codex has not run the reworded sentence.** The same run in Codex made eight attempts and all eight
+  ended in two seconds with "You've hit your usage limit": the ChatGPT plan's limit, reached by the
+  trigger runs of the same evening. The 8 of 8 above is for the first wording. Run
+  `run_evals.py run skills/writing-mr-descriptions --client codex --variant skill --repeat 2` before
+  relying on the context line in Codex.
