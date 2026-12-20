@@ -37,9 +37,12 @@ Reply: {reply}
 FAKE = '''#!/usr/bin/env python3
 """Stand-in for the {client} command. Answers from the work directory and spends nothing."""
 import json
+import os
 import pathlib
 import sys
 
+if os.environ.get("STANDIN_FAIL"):
+    sys.exit("stand-in could not start: " + os.environ["STANDIN_FAIL"])
 args = sys.argv[1:]
 work = pathlib.Path(args[args.index("-C") + 1]) if "-C" in args else pathlib.Path.cwd()
 skills = sorted(work.glob("{folder}/skills/*/SKILL.md"))
@@ -111,8 +114,9 @@ with tempfile.TemporaryDirectory() as tmp:
     def git(*args):
         subprocess.run(["git", "-C", str(catalog), *args], env=env, check=True, capture_output=True)
 
-    def runner(*args):
-        p = subprocess.run([sys.executable, "-I", str(RUNNER), *args], env=env, capture_output=True, text=True)
+    def runner(*args, extra=None):
+        p = subprocess.run([sys.executable, "-I", str(RUNNER), *args], env=dict(env, **(extra or {})),
+                           capture_output=True, text=True)
         return p.returncode, p.stdout + p.stderr
 
     def run(*args, client="claude", variant="skill", to=out):
@@ -237,6 +241,12 @@ with tempfile.TemporaryDirectory() as tmp:
     run(variant="baseline", to=only)
     code, text = runner("grade", str(skill), "--out", str(only))
     check("R10 a grade without a run of the skill on disk fails", code == 1 and "no graded attempt" in text, text)
+
+    broken = tmp / "client-fails"
+    code, text = runner("run", str(skill), "--client", "claude", "--variant", "baseline", "--cases", "01",
+                        "--out", str(broken), extra={"STANDIN_FAIL": "no sandbox"})
+    check("R11 a client that fails to start exits 1 and its stderr is shown",
+          code == 1 and "exit 1" in text and "stderr.txt: stand-in could not start: no sandbox" in text, text)
 
     (skill / "evals" / "evals.json").write_text(evals_json("block", {"marker_items": {"VERDICT": "("}}))
     p = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(skill)], capture_output=True, text=True)

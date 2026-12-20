@@ -98,6 +98,9 @@ The change passes when the new version is right in every attempt and no case tha
 right is now wrong. When the baseline is right as often as the skill, say so: the skill may no longer be
 needed on that model.
 
+On Linux, Claude Code needs bubblewrap for these runs (`sudo apt-get install -y bubblewrap`); without it
+`claude` exits 1 at once, and the runner prints the reason from its stderr under the attempt's line.
+
 Add `--write` only for a skill that must create files. The runner's limits (read-only skill copy, no
 edits under `.claude/` or `.agents/`, Bash only for `allow_scripts`, credentials scrubbed from subprocesses)
 are defence in depth, not a boundary: run evals on fixtures you wrote, and use a container or VM for any

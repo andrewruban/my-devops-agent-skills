@@ -37,6 +37,14 @@ jobs:
         with:
           persist-credentials: false
       - run: npm install -g @anthropic-ai/claude-code@2.1.345
+      - name: Install bubblewrap; fails here, before any API call, when it cannot isolate a process
+        run: |
+          # run_evals.py sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1, and on Linux Claude Code then refuses to
+          # start without bwrap. ubuntu-24.04 denies the unprivileged user namespace that bwrap needs.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / --unshare-pid --proc /proc true
       - name: Run each fixture with and without the skill
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -61,4 +69,5 @@ jobs:
             ${{ runner.temp }}/llm-evals/results.json
             ${{ runner.temp }}/llm-evals/*/*/*/final.txt
             ${{ runner.temp }}/llm-evals/*/*/*/meta.json
+            ${{ runner.temp }}/llm-evals/*/*/*/stderr.txt
           retention-days: 14
