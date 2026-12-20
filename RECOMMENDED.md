@@ -17,11 +17,8 @@ All four come from Anthropic's official Claude Code marketplace. In Claude Code:
 | `mattpocock-skills` | `writing-for-agents` | writing a `SKILL.md`, `AGENTS.md` or `CLAUDE.md` that an agent follows the same way every run |
 | `claude-code-setup` | `claude-automation-recommender` | finding which hooks, subagents, skills or MCP servers a repository would benefit from |
 
-## Needed by skills in this repo
+## Used by skills in this repo when installed
 
-- `research-economy` routes overview work to a subagent named `research-free`: a context-saving, read-only research
-  agent with web search and fetch. This repo does not ship it; define one under that name in your agent
-  runtime, or edit the skill to name the subagent you have.
 - `writing-mr-descriptions` and `jira-ticket-writer` run their draft through a skill named `humanizer` as a
   last pass, when one is installed. This repo does not ship it. Without it both skills skip that pass and
   work as written.
