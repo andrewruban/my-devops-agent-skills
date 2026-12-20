@@ -10,9 +10,10 @@ from a spec, or **add** one drafted elsewhere. Repo prose is English.
    for Codex. For any other runtime, use the folder its documentation names; ask the user when you cannot find
    one. A user of both clients runs step 2 once per folder.
 2. From the repo root, run `scripts/install.sh <skills-folder>`. It links each skill folder into the skills
-   folder and moves anything already there under the same name to `<skills-folder>/.trash/<name>-<date>`.
+   folder and moves anything already there under the same name to `<skills-folder>.trash/<name>-<date>`,
+   next to the skills folder, not inside it.
    Done when it exits 0 and every line reads `ok`, `linked` or `moved`.
-3. Tell the user which folders moved to `.trash`, and which of these local settings the skills they plan to
+3. Tell the user which folders moved to `<skills-folder>.trash`, and which of these local settings the skills they plan to
    use still need:
    - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (task-status);
    - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.

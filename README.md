@@ -35,7 +35,8 @@ scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.ag
 
 Each skill becomes a symlink to this clone, so `git pull` updates it; edit skills here, not in the
 skills folder. A skill folder or symlink that already has the same name is moved to
-`<skills-dir>/.trash/<name>-<date>` first, never deleted. An agent asked to install these skills should run
+`<skills-dir>.trash/<name>-<date>` first, next to the skills folder rather than inside it, so no client
+loads the backup; nothing is deleted. An agent asked to install these skills should run
 this script rather than copy files: copies drift from the repo.
 
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
@@ -160,7 +161,7 @@ appears in them.
    - internal structure: module layout, file lists, shared variables, initiative names;
    - "real example" stories and lines such as "from the repo this was written in".
 5. **Check:** `scripts/check-anon.sh`, then `scripts/validate.sh` and the spec validator above.
-6. **List it** in the table above and run `scripts/install.sh`: the draft moves to `.trash` and a symlink to
+6. **List it** in the table above and run `scripts/install.sh`: the draft moves to `<skills-dir>.trash` and a symlink to
    this repo takes its place. From then on, edit only here. `skill-creator` run against the symlink writes its workspace under
    `skills/`; `.gitignore` excludes it.
 
