@@ -1,4 +1,4 @@
-# Model evals of terraform-review in Claude Code, with and without the skill. Manual only: every run spends
+# Model evals of terraform-plan-review in Claude Code, with and without the skill. Manual only: every run spends
 # API credit. The API key is a secret of the llm-evals environment, which admits only the main branch.
 # README.md, "Model evals in CI", lists the repository settings this needs.
 name: llm-evals
@@ -53,13 +53,13 @@ jobs:
           REPEAT: ${{ inputs.repeat }}
         run: |
           for variant in skill baseline; do
-            python3 -I skills/skill-forge/scripts/run_evals.py run skills/terraform-review --client claude \
+            python3 -I skills/skill-forge/scripts/run_evals.py run skills/terraform-plan-review --client claude \
               --variant "$variant" --repeat "${REPEAT:-1}" --out "$RUNNER_TEMP/llm-evals" \
               ${CASES:+--cases "$CASES"} ${MODEL:+--model "$MODEL"}
           done
       - name: Grade; fails when a skill run misses VERDICT or DESTRUCTIVE
         run: |
-          python3 -I skills/skill-forge/scripts/run_evals.py grade skills/terraform-review \
+          python3 -I skills/skill-forge/scripts/run_evals.py grade skills/terraform-plan-review \
             --out "$RUNNER_TEMP/llm-evals" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()

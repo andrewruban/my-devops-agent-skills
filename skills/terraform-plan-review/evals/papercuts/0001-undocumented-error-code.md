@@ -5,7 +5,7 @@ eval run or from a production incident.
 
 ## Version
 
-- Skill: `terraform-review` at commit `453eae9`
+- Skill: `terraform-review` (now `terraform-plan-review`) at commit `453eae9`
 - Client: none. The defect sits in the files a client reads; the converter ran under Python 3.9.6.
 
 ## Input
@@ -15,7 +15,7 @@ not exist.
 
 ## Expected
 
-Every error code the converter writes appears in the list in `specs/terraform-review.md` ("The codes
+Every error code the converter writes appears in the list in `specs/terraform-plan-review.md` ("The codes
 are ...") and in step 4 of `SKILL.md`, which lets the agent repeat a code only when it is on that list.
 
 ## Actual
@@ -37,5 +37,5 @@ report cannot name the cause, though, and the engineer has to find it on stderr.
 ## Reproduce
 
 ```bash
-python3 skills/terraform-review/evals/check_regressions.py   # R1 fails before the fix, passes after
+python3 skills/terraform-plan-review/evals/check_regressions.py   # R1 fails before the fix, passes after
 ```

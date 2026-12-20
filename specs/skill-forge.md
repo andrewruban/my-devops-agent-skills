@@ -2,7 +2,7 @@
 
 The skill turns a short task ("create a skill that ...") into a new skill in an Agent Skills catalog: a
 spec, a `SKILL.md`, one minimal invented example and an eval whose result a script can check. It writes the
-same files, in the same order, that `terraform-review` needed by hand: spec first, then the fixture and the
+same files, in the same order, that `terraform-plan-review` needed by hand: spec first, then the fixture and the
 eval, then the skill, then validation. It runs in Claude Code and Codex.
 
 ## Input

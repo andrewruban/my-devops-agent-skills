@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression cases for terraform-review, one per confirmed papercut in evals/papercuts/.
+"""Regression cases for terraform-plan-review, one per confirmed papercut in evals/papercuts/.
 
 Usage: python3 evals/check_regressions.py      (from the skill directory or anywhere in the catalog)
 Exit 0 when every case passes, 1 otherwise. Needs only python3 and runs offline.
@@ -14,7 +14,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 SKILL_DIR = HERE.parent
 CONVERTER = SKILL_DIR / "scripts" / "plan_to_changes.py"
-SPEC = SKILL_DIR.parent.parent / "specs" / "terraform-review.md"
+SPEC = SKILL_DIR.parent.parent / "specs" / "terraform-plan-review.md"
 failures = []
 
 

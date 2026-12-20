@@ -118,7 +118,7 @@ cause is a failed upgrade (the report points at the read-only checks for it).
 ## Assumptions
 
 - Flux v2 APIs: `helm.toolkit.fluxcd.io/v2` and `source.toolkit.fluxcd.io/v1`.
-- De-identification is done by hand. A converter on the trusted side, as in terraform-review, comes later.
+- De-identification is done by hand. A converter on the trusted side, as in terraform-plan-review, comes later.
 - The request names the new chart version. When `spec.chart.spec.version` is a range, the new version
   comes from the request or from the HelmChart's `spec.version`.
 - The fixtures use a HelmRepository source. OCIRepository via `chartRef` follows the same rules, without a

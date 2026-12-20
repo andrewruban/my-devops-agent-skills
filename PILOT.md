@@ -1,21 +1,21 @@
 # Team pilot
 
-Two skills are in the team pilot: `terraform-review` and `flux-debugging`. For each one, this page gives
+Two skills are in the team pilot: `terraform-plan-review` and `flux-debugging`. For each one, this page gives
 the owner, the input it supports, the current version, how to install, check and roll it back, and what
 the pilot measures. A colleague trying a skill for the first time starts with [ONBOARDING.md](ONBOARDING.md).
 
 ## Skills
 
-| | terraform-review | flux-debugging |
+| | terraform-plan-review | flux-debugging |
 |---|---|---|
 | Owner | @andrewruban | @andrewruban |
 | Supported input | `changes.json`, schema `"1"`, made by `scripts/plan_to_changes.py` from `terraform show -json` or `terragrunt show -json`; stateful and access-control lists cover the AWS provider | one Flux HelmRelease after a chart version update: de-identified `kubectl get helmrelease -o yaml`, optionally the HelmChart, HelmRepository and OCIRepository status, or `flux get helmreleases` output; APIs `helm.toolkit.fluxcd.io/v2` and `source.toolkit.fluxcd.io/v1` |
 | Not supported | raw plans, state, `.tfvars`, review of HCL, of a diff or of a merge request, attribute-level rules | Kustomizations, drift, image automation, commands against a cluster, the workload's own failure after a failed upgrade |
-| Current version | 1.0.2 | 0.1.1 |
-| Install | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> terraform-review` | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> flux-debugging` |
-| Offline check | `python3 -I skills/terraform-review/evals/check_plan_to_changes.py`, `python3 -I skills/terraform-review/evals/check_regressions.py` | `scripts/validate.sh skills/flux-debugging` |
-| Model check | `python3 skills/skill-forge/scripts/run_evals.py run skills/terraform-review --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/terraform-review --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
-| Measured | [evals/results.md](skills/terraform-review/evals/results.md) | [evals/results.md](skills/flux-debugging/evals/results.md) |
+| Current version | 1.1.0 | 0.1.1 |
+| Install | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> terraform-plan-review` | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> flux-debugging` |
+| Offline check | `python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py`, `python3 -I skills/terraform-plan-review/evals/check_regressions.py` | `scripts/validate.sh skills/flux-debugging` |
+| Model check | `python3 skills/skill-forge/scripts/run_evals.py run skills/terraform-plan-review --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/terraform-plan-review --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
+| Measured | [evals/results.md](skills/terraform-plan-review/evals/results.md) | [evals/results.md](skills/flux-debugging/evals/results.md) |
 
 ### Owner
 
@@ -37,6 +37,10 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
 
   Tags stay local until the maintainer decides to push them. Without a tag, `--ref` takes a commit id or
   a branch.
+- `terraform-plan-review` was named `terraform-review` up to 1.0.2. Those versions keep the old name: their
+  tags are `terraform-review/v1.0.0` and `terraform-review/v1.0.1`, and a project installs them with
+  `--ref terraform-review/v1.0.1 terraform-review`, into a folder of that name. From 1.1.0 the tags are
+  `terraform-plan-review/v<version>`.
 - The installer names a version by `metadata.version` and the commit that last changed the skill, such as
   `0.1.0 (1a2b3c4)`, so one version has one commit id.
 - Before a release, compare the new version with the last tag on the same evals:
@@ -49,9 +53,9 @@ Project scope copies one skill into `<project>/.claude/skills/` (Claude Code) or
 (Codex), so the project can commit it:
 
 ```bash
-scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review
-scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.1.0 terraform-review   # upgrade
-scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review   # roll back
+scripts/install-project.py --client claude --project ~/src/service-a --ref flux-debugging/v0.1.0 flux-debugging
+scripts/install-project.py --client claude --project ~/src/service-a --ref flux-debugging/v0.1.1 flux-debugging   # upgrade
+scripts/install-project.py --client claude --project ~/src/service-a --ref flux-debugging/v0.1.0 flux-debugging   # roll back
 ```
 
 | Output | Meaning |

@@ -126,8 +126,8 @@ check("G3 marker_items keeps text values apart from ids",
       run_evals.same("none", "none", ids) and not run_evals.same("none", "r1", ids)
       and not run_evals.same("r1", "none", ids) and not run_evals.same("none", "unknown", ids))
 
-name, evals, items = run_evals.load(CATALOG / "skills" / "terraform-review")
-check("G4 every terraform-review eval expects DESTRUCTIVE and VERDICT, with ids as a set",
+name, evals, items = run_evals.load(CATALOG / "skills" / "terraform-plan-review")
+check("G4 every terraform-plan-review eval expects DESTRUCTIVE and VERDICT, with ids as a set",
       len(evals) == 10 and all(set(e["expected_markers"]) == {"DESTRUCTIVE", "VERDICT"} for e in evals)
       and "destructive" in items)
 
