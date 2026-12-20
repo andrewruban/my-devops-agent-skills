@@ -316,12 +316,12 @@ path, that `evals/evals.json` parses and lists existing files, and that `evals/t
 ## CI
 
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator, the install, upgrade and rollback check of `install-project.py`, the check of `doctor.py` against
-a throwaway home folder and stand-in commands, the check of the eval runner
-against stand-ins for both clients, the check of `git-evidence.sh` of task-status against throwaway repos and
-stand-ins for GNU and BSD `stat`, the converter checks and the regression cases of terraform-review. It
-needs only python3, git and bash and no secrets, and a step that exits non-zero fails the run. The same commands,
-locally:
+validator, the install, upgrade and rollback check of `install-project.py`, the check of `doctor.py` against a
+throwaway home folder and stand-in commands, the check of the eval runner against stand-ins for both clients,
+the check of `git-evidence.sh` of task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
+check of `check_description.py` of writing-mr-descriptions against answers written by hand, the converter
+checks and the regression cases of terraform-review. It needs only python3, git and bash and no secrets, and a
+step that exits non-zero fails the run. The same commands, locally:
 
 ```bash
 scripts/validate.sh
@@ -329,6 +329,7 @@ python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
 python3 -I skills/task-status/evals/check_git_evidence.py
+python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
 python3 -I skills/terraform-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-review/evals/check_regressions.py
 ```

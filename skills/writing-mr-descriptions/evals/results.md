@@ -255,3 +255,17 @@ $0.65 for the five after, $0.13 to $0.14 each, $1.33 together, on the subscripti
 - Not checked: that the skill answers the person in their language around the description, which the
   sentence also asks for. The eval asks for the description alone. The opposite case, a request in
   English about a repo in another language, has no fixture.
+
+## The recorded answers under the untied checks
+
+Counted on 2026-12-20; no model was run. `check_description.py` found parts 3 to 5 by counting from a
+heading named "What changes", so an answer without that heading failed F5 to F8 and F10 along with F3.
+Each check now reads the answer on its own, and only F3 asks for the literal heading. The 52 answers of
+the runs above were graded by the script before and after that change.
+
+- 50 answers get the same failed checks, and no answer moves between pass and fail.
+- The Russian answer of the first run (03, second skill attempt) fails F1, F3 and F12 instead of eight
+  checks: the three that are about its language.
+- One baseline answer for 03 no longer fails F6: it has a heading that names the noncurrent rule. The
+  script used to count such a heading only between "What changes" and a warning heading, and that answer
+  has neither.

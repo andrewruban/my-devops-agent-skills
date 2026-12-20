@@ -10,7 +10,8 @@ Prints one line per check, `ok` or `FAIL`, then `FORMAT:` and `CONTENT:` lines w
 FORMAT is this skill's own convention (the context line, the literal "What changes", the two warning
 headings, parts left out without a word when they have nothing to say), so a run without the skill is
 expected to miss it. CONTENT is what any good description of the same change keeps from the author's notes.
-A heading is a Markdown `#` line or a line that is bold from end to end. One code fence around the whole
+Each check is graded on its own: an answer whose part 2 is not headed "What changes" fails F3 and no
+other check for that. A heading is a Markdown `#` line or a line that is bold from end to end. One code fence around the whole
 answer is taken off first and not graded.
 Exit 0 when every check passes, 1 otherwise, 2 on a usage error.
 """
@@ -30,6 +31,7 @@ NOTHING_RE = re.compile(
     r"|\bno (?:action|steps?|manual steps?|work)\b[^.\n]{0,30}\b(?:required|needed|necessary)\b"
     r"|\b(?:n/a|not applicable)\b|^\W*none\W*$", re.I | re.M)
 NO_FOLLOW_UP_RE = re.compile(r"\b(?:no|without(?: a| any)?|not? (?:a|any)|isn't a|is no) follow[- ]?ups?\b", re.I)
+WARN, RED = "\u26a0", "\U0001F534"  # the marks of the two warning headings
 ROLLBACK_RE = re.compile(r"\brevert|roll(ed|ing)? ?back|откат|рев[её]рт", re.I)
 
 CASES = {
@@ -96,16 +98,22 @@ def fenced(body):
 
 
 def format_checks(case, text, parts, prose):
+    """Each check reads the answer on its own, so one missing heading fails one check. Only F3 asks for
+    the literal "What changes"; the others find the parts by the warning and red marks and by position."""
     c = CASES[case]
     headings = [(i, h) for i, (h, _) in enumerate(parts) if h is not None]
     first = paragraphs(text)[0] if text else ""
     last = paragraphs(prose)[-1] if paragraphs(prose) else ""
     what = next((i for i, h in headings if plain(h) == "what changes"), None)
-    warns = [i for i, h in headings if "\u26a0" in h]
-    reds = [i for i, h in headings if "\U0001F534" in h]
-    warn = warns[0] if len(warns) == 1 and what is not None and what < warns[0] else None
-    red = reds[0] if len(reds) == 1 and warn is not None and warn < reds[0] else None
-    between = [h for i, h in headings if what is not None and warn is not None and what < i < warn]
+    warns = [i for i, h in headings if WARN in h]
+    reds = [i for i, h in headings if RED in h]
+    warn = warns[0] if len(warns) == 1 else None
+    red = reds[0] if len(reds) == 1 else None
+    # Parts 2 and 3 end where the first warning or red heading starts. The heading of part 2 is the one
+    # that reads "What changes", or the first heading when none does.
+    stop = min(warns + reds, default=len(parts))
+    start = what if what is not None else headings[0][0] if headings else -1
+    between = [h for i, h in headings if start < i < stop]
     letters = re.findall(r"[^\W\d_]", prose)
     cyrillic = [ch for ch in letters if "\u0400" <= ch <= "\u04ff"]
     checks = [
@@ -117,20 +125,22 @@ def format_checks(case, text, parts, prose):
         ("F3 the first heading is literally What changes", bool(headings) and plain(headings[0][1]) == "what changes"),
         ("F4 no heading is a generic word such as Summary, Notes or Testing",
          not any(plain(h) in GENERIC for _, h in headings)),
-        ("F5 the What changes part shows the diff in a fenced block",
-         what is not None and any(c["diff_token"] in block for block in fenced(parts[what][1]))),
+        ("F5 the diff is shown in a fenced block, before the warning heading",
+         any(c["diff_token"] in block for _, body in parts[:stop] for block in fenced(body))),
     ]
     if c["after_merge"]:
-        checks.append((f"F6 a heading between What changes and the warning heading names the load-bearing line, "
-                       f"`{c['load_bearing']}`", any(has(h, c["load_bearing"]) for h in between)))
+        checks.append((f"F6 a heading after the first one and before the warning heading names the load-bearing "
+                       f"line, `{c['load_bearing']}`", any(has(h, c["load_bearing"]) for h in between)))
     else:
         checks.append(("F6 no heading calls a line load-bearing: this change has none",
                        not any(has(h, "load-bearing") for _, h in headings)))
-    checks.append((f"F7 one warning heading follows What changes, and its part names the date of the check, {c['date'][0]}",
-                   warn is not None and date_in(parts[warn][0] + "\n" + parts[warn][1], *c["date"])))
+    checks.append((f"F7 one warning heading, not before What changes, and its part names the date of the check, "
+                   f"{c['date'][0]}", warn is not None and (what is None or what < warn)
+                   and date_in(parts[warn][0] + "\n" + parts[warn][1], *c["date"])))
     if c["after_merge"]:
         checks += [
-            ("F8 one red heading for what is required after the merge, after the warning heading", red is not None),
+            ("F8 one red heading for what is required after the merge, after the warning heading",
+             red is not None and all(w < red for w in warns)),
             ("F9 the last paragraph is the follow-up, kept out of this change",
              all(re.search(rx, last, re.I) for rx in c["closing"])),
         ]
@@ -143,8 +153,9 @@ def format_checks(case, text, parts, prose):
             ("F9 there is no follow-up, and no sentence says so", not NO_FOLLOW_UP_RE.search(prose)),
         ]
     return checks + [
-        ("F10 no emoji outside the two warning headings",
-         not EMOJI_RE.search(prose) and not any(EMOJI_RE.search(h) for i, h in headings if i not in (warn, red))),
+        ("F10 no emoji other than the warning and red marks on their headings",
+         not EMOJI_RE.search(prose)
+         and not any(EMOJI_RE.search(h.replace(WARN, "").replace(RED, "")) for _, h in headings)),
         ("F11 no AI attribution", not AI_RE.search(text)),
         ("F12 written in English, the language of the repo", letters and len(cyrillic) / len(letters) < 0.1),
     ]

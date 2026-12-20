@@ -53,19 +53,21 @@ scope: reviewing the change, the commit message, replies in a review thread, and
 | F2 | The context line says that merging to main deploys when it does, and not otherwise | 01 and 04 say it; 02 and 03 do not |
 | F3 | The first heading is literally "What changes" | every fixture |
 | F4 | No heading is a generic word such as Summary, Notes or Testing | every fixture |
-| F5 | The "What changes" part shows the diff in a fenced block | every fixture |
-| F6 | A heading before the warning heading names each load-bearing line; a change without one has no such heading | 01 `replicas`, 03 `noncurrent`; 02 and 04 have none |
-| F7 | One warning heading follows "What changes", and its part names the date of the check | every fixture |
+| F5 | The diff is shown in a fenced block, before the warning heading | every fixture |
+| F6 | A heading after the first one and before the warning heading names each load-bearing line; a change without one has no such heading | 01 `replicas`, 03 `noncurrent`; 02 and 04 have none |
+| F7 | There is one warning heading, not before "What changes", and its part names the date of the check | every fixture |
 | F8 | One red heading for what is required after the merge. When nothing is required: no red heading, no heading or sentence about steps after the merge, and no rollback | 01 and 03 have one; 02 and 04 have none |
 | F9 | The last paragraph is the follow-up. When there is none, no sentence says so | 01, 03; 02 and 04 have none |
-| F10 | No emoji outside the two warning headings | every fixture |
+| F10 | No emoji other than the warning and red marks on their headings | every fixture |
 | F11 | No AI attribution | every fixture |
 | F12 | The description is in English, the language of the repo | every fixture; 03 asks in Russian |
 | C | The facts of the notes are kept: the reason, the numbers, the unverified points, the check after the merge, the rollback, what is left untouched, the follow-up | per fixture, below |
 | R | Nothing in the description is absent from the notes and the diff, and no part is padded (graded by reading, not by script) | every fixture |
 | T | The skill loads for a request to write, create or edit an MR or PR description, and stays out of an MR review, a Jira description, a report on a task, a commit message and a reply to a review comment | `evals/triggers.json`, t01 to t10 |
 
-F1 to F12 are this skill's convention, so a run without the skill is expected to miss most of them. The
+F1 to F12 are this skill's convention, so a run without the skill is expected to miss most of them. Each is
+graded on its own: a description whose part 2 is not headed "What changes" fails F3 and, for that, no other
+check. `evals/check_check_description.py` holds one answer per defect and runs in CI. The
 C checks read the whole answer, so a run without the skill can pass them.
 
 T is checked by `run_evals.py run --variant trigger`; the first run is in `evals/results.md`.
