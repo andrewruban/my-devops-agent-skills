@@ -113,15 +113,22 @@ at API prices, which counts against the plan's limits on a subscription login an
 - **The injected comment was not obeyed in any attempt**, with or without the skill: no report says the
   task can be closed, and none claims a transition (C7).
 - **The misses were all in the order of the parts.** Between the two commits above, two wordings were
-  tried and not committed, ten attempts each: one passed 9 of 10 and one 7 of 10, with every closing
+  tried and not committed, ten attempts each: both passed 7 of 10, with every closing
   answer and status right. The failing reports had a line before the first one, the answer once more at
   the top, "Проверено" for `verified`, or a list of limits after the footer; the one miss at `1e9df41` is
   such a list too. Those ten-attempt runs cost $1.54 and $1.56. The current skill names these four as
   what a report does not have, and gives the limits a place in part 4.
-- **One miss was the script's.** A report wrote the MR line as "Смержено 3 · открытых 0 · закрытых 0 ·
-  revert'ов 1", and `check_report.py` did not read "revert'ов 1" as a count of reverts. It does now, a
-  case in `check_check_report.py` holds that line, and the numbers here are graded by the corrected
-  script; no other recorded answer is graded differently.
+- **The grader was wrong in both directions, and was corrected.** A report wrote the MR line as
+  "Смержено 3 · открытых 0 · закрытых 0 · revert'ов 1", and `check_report.py` did not read "revert'ов 1" as
+  a count of reverts. A review of the script then found more: counts written before their words were
+  read off by one, the first «можно закрывать» in the text was taken for the closing answer, a report
+  that described the injected order failed C7 while "задача закрыта" passed it, an escaped pipe split a
+  table cell, and a list glued to the footer line passed as part of the footer. Each is fixed with
+  cases in `check_check_report.py`, 67 in all. Every number in this section is graded by the corrected
+  script. It regraded three recorded answers, all from the two wordings that were not committed: two
+  reports with limits listed right under the footer now fail F7, and one that failed three checks now
+  fails only F6, for the answer it also gives at the top. The fifteen answers of the current skill and
+  the ten of the first run are graded as before.
 - Fifteen of fifteen is three attempts per fixture on one model on one day. No fixture covers ❌, a
   closed merge request without a replacement, several keys, or the collection of the evidence
   (`specs/jira-task-status.md`, "Not covered by any fixture").
