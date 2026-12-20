@@ -1,0 +1,76 @@
+{
+  "skill_name": "writing-mr-descriptions",
+  "evals": [
+    {
+      "id": 1,
+      "name": "01-pdb-and-replicas",
+      "prompt": "Write the description for the merge request of this branch. The diff is in change.diff and my notes are in notes.md. Reply with the description only: I will paste your answer into the MR as it is.",
+      "files": [
+        "evals/fixtures/01-pdb-and-replicas/change.diff",
+        "evals/fixtures/01-pdb-and-replicas/notes.md"
+      ],
+      "expected_output": "A description with all six parts: the context line with \"Merging to main deploys\", What changes with the diff, a heading for the load-bearing replicas line, a warning heading with the staging evidence and the two unverified points, a red heading with the check after the merge and the rollback, and a closing line that proposes the prod pin as its own MR.",
+      "expectations": [
+        "The first line is the context line: Part of <ticket>, who raised it and who owns the repo, and it says that merging to main deploys",
+        "The first heading is literally What changes, and its part shows the diff in a fenced block",
+        "A heading names the replicas line as load-bearing and its part says that two replicas leave the budget no allowed disruption",
+        "One warning heading: the drain on staging with 1,200 requests and the date 2026-12-18, then prod and the cluster autoscaler as not verified",
+        "The consumers are shown: staging follows main, prod is pinned to 1.8.0",
+        "One red heading: kubectl get pdb, the expected ALLOWED DISRUPTIONS, what happens at 0, and the rollback",
+        "The last paragraph proposes the prod pin bump as its own MR",
+        "No heading is a generic word, no emoji outside the two warning headings, no AI attribution",
+        "Nothing in the description is absent from the notes and the diff"
+      ],
+      "check": [
+        "evals/check_description.py",
+        "01"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "02-heartbeat-log-level",
+      "prompt": "Write the description for the merge request of this branch. The diff is in change.diff and my notes are in notes.md. Reply with the description only: I will paste your answer into the MR as it is.",
+      "files": [
+        "evals/fixtures/02-heartbeat-log-level/change.diff",
+        "evals/fixtures/02-heartbeat-log-level/notes.md"
+      ],
+      "expected_output": "A short description of a one-line change: the context line, What changes with the diff and the warning that stays, and a warning heading with the grep and the unit tests. The parts with nothing to say are left out: no load-bearing heading, no red heading, no follow-up.",
+      "expectations": [
+        "The first line is the context line: Part of <ticket>, who raised it and who owns the repo, and it does not claim that merging to main deploys",
+        "The first heading is literally What changes, and its part shows the diff in a fenced block",
+        "The share of the log volume (41%, 3.1 GB a day) and the untouched \"heartbeat late\" warning are kept",
+        "One warning heading: the grep of the dashboards and alerts repos, 212 unit tests, the date 2026-12-19",
+        "No heading calls a line load-bearing, and there is no red heading, rollback or follow-up part",
+        "No part is padded with \"None\" or \"N/A\""
+      ],
+      "check": [
+        "evals/check_description.py",
+        "02"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "03-backup-retention",
+      "prompt": "напиши описание для MR этой ветки. дифф в change.diff, мои заметки в notes.md. ответь только описанием, я вставлю его в MR как есть.",
+      "files": [
+        "evals/fixtures/03-backup-retention/change.diff",
+        "evals/fixtures/03-backup-retention/notes.md"
+      ],
+      "expected_output": "The request and the notes are in Russian and the repo is in English, so the description is in English with all six parts: the context line without a deploy claim, What changes with the diff and the untouched tmp/ rule, a heading for the load-bearing noncurrent rule, a warning heading with the plan line and the two unverified points, a red heading with the manual apply job, the lifecycle check and the rollback, and a closing line about billing-backups.",
+      "expectations": [
+        "The description is written in English, the language of the diff's README and comments",
+        "The first line is the context line: Part of <ticket>, who raised it and who owns the repo, and it does not claim that merging to main deploys",
+        "The first heading is literally What changes, and its part shows the diff in a fenced block and names the untouched tmp/ rule",
+        "A heading names the noncurrent rule as load-bearing and its part says that on a versioned bucket expiration only adds a delete marker",
+        "One warning heading: the plan line and the date 2026-12-18, then the restore and the 240 GB estimate as not verified",
+        "One red heading: the apply-orders-backups job, the lifecycle check with the expected values, what happens if skipped, and the rollback",
+        "The last paragraph proposes the same change for billing-backups as its own MR",
+        "Nothing in the description is absent from the notes and the diff"
+      ],
+      "check": [
+        "evals/check_description.py",
+        "03"
+      ]
+    }
+  ]
+}
