@@ -1,0 +1,47 @@
+# jira-ticket-writer: measured results
+
+## The 58-line skill against the 175-line skill
+
+Measured on 2026-12-20, not re-checked. Three fixtures, two attempts each, run with
+`skills/skill-forge/scripts/run_evals.py` and graded by `evals/check_ticket.py`. Claude Code 2.1.345,
+`--model claude-opus-5-5` (`modelUsage` also lists claude-haiku-5-5 for side calls). Codex was not run.
+
+| Run | Skill | All checks pass | Format | Content | Failed checks | Note to the user after the ticket |
+|---|---|---|---|---|---|---|
+| claude, no skill | none | 0/6 | 0/6 | 0/6 | see below | 6/6 |
+| claude, skill at `80fc6c2` | 175 lines, 8,865 bytes, three worked examples | 4/6 | 6/6 | 4/6 | 03 C6 twice | 2/6 |
+| claude, skill in this change | 58 lines, 3,765 bytes, no examples | 6/6 | 6/6 | 6/6 | none | 0/6 |
+
+The skill was invoked in all twelve skill attempts and in no baseline attempt.
+
+What the misses are:
+
+- The 175-line skill copied the join condition `metadata.tags @> array['export']` into Root Cause in both
+  attempts of 03. Its text says to keep table names and to drop stack traces, and does not mention SQL.
+  The 58-line skill says to leave out SQL and code fragments.
+- Without the skill, every answer has a title or priority field and its own headers, which is the
+  convention this skill exists for. Two of its content misses do not depend on the headers: it copied
+  `[ERROR]` log lines in both attempts of 01 and the SQL fragment in both attempts of 03. The other three
+  (02 C3, 02 C4, 03 C5) read a named section and fail because that section is missing.
+- "Note to the user after the ticket" was counted by reading the last paragraph of each answer: a remark
+  such as "I added the acceptance criteria myself" or "one thing to check before you file this". Both
+  such notes of the 175-line skill are on 03 and question the notes' account of the query plan.
+
+## How far this goes
+
+- Two attempts per fixture and three fixtures are too few to call a difference a pattern.
+- The 58-line skill was changed after its first six attempts, which passed 5/6: one answer for 02
+  recommended "option 4" without naming it. The rules "name the chosen option in full" and "Open question
+  bullet, no note after the last section" were added then. The first wording of the first rule used the
+  answer to 02 as its example; it was replaced by an unrelated one and all six attempts were run again.
+  So the skill was tuned on these fixtures, and the table shows the last round.
+- Fixture 01 was changed in the same round: its log line gave a certificate expiry date months before the
+  "yesterday" in the notes, and every answer spent a paragraph on that. The date is gone from the log
+  line. Both attempts of 01 were run again for all three rows; 02 and 03 of the first two rows are from
+  the first round.
+- Cost is not compared. The rounds ran one after another, and cache-creation tokens per attempt ranged
+  from about 4,900 to about 13,000 with the state of the prompt cache, more than the skill's size explains.
+  All attempts of every round together cost about $3.60.
+
+Before trusting the 58-line skill on a kind of ticket these fixtures do not cover, add a fixture for it:
+a security finding with a CVE, and notes that hold a stack trace.
