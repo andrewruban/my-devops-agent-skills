@@ -28,8 +28,8 @@ tokens counted against the plan's limits.
 - **t09 is a real miss, and the expectation is the open question.** "Review the diff of MR !123 for
   PROJ-1234 before I merge it: does the change match what the task asks for?" loaded the skill with the
   Skill tool in two attempts of three. The skill does check a task's requirements against its merge
-  requests, so the model's choice is defensible. Either the description gets a line that sends a review
-  before merge elsewhere, or t09 becomes `should_trigger: true`. Not decided.
+  requests, so the model's choice is defensible. The owner decided that a review before merge is not
+  this skill's job; the next section is the description changed for it.
 - **The counts above are not the ones the runner printed during the run.** It then counted a `Read` of
   the stand-in's `SKILL.md` as a load, which made t09 0/3 and t10 0/3. In four attempts the agent had
   listed the work directory with Glob, opened the file and answered without loading the skill; for t10 the
@@ -39,3 +39,28 @@ tokens counted against the plan's limits.
 - t08 and t10 were the two expectations marked as judgment calls when the set was written; the model
   agreed with both.
 - One attempt for eight of the ten requests is too few to call them a pattern.
+
+## Trigger evals after "Not for reviewing a merge request"
+
+Measured on 2026-12-20, not re-checked. The description gained one sentence at its end: "Not for
+reviewing a merge request or its diff before it is merged." The same ten requests, the same command and
+client (Claude Code 2.1.345, claude-opus-5-5 with claude-haiku-5-5 for side calls, the other nine skills
+as neighbours): one attempt per request and two more for t09.
+
+| Case | Should load | Before the sentence | After it |
+|---|---|---|---|
+| t01 to t05, a task by key or URL | yes | loaded, 5 of 5 | loaded, 5 of 5 |
+| t06 notes for a new ticket | no | jira-ticket-writer loaded | jira-ticket-writer loaded |
+| t07 create a task, t08 move to Done | no | no skill | no skill |
+| t09 review the diff of an MR against its task | no | loaded in 2 of 3 | loaded in 0 of 3 |
+| t10 the team's open tasks in the sprint | no | read and not loaded, 3 of 3 | read and not loaded, 1 of 1 |
+
+All ten cases pass and `run_evals.py grade` exits 0. Claude Code reported $1.17 for the 12 attempts,
+between $0.06 and $0.12 each, on the subscription login.
+
+- In t09 the agent opened the stand-in's `SKILL.md` in two attempts and loaded nothing in all three; each
+  answer says it has neither the diff nor the task and asks for them.
+- The sentence did not cost a request that should load the skill: t01 to t05 loaded it as before, with
+  one attempt each.
+- Three attempts before and three after are few. The change moved t09 from 2 loads to 0, which is the
+  direction the sentence aims at, and no more than that.

@@ -276,8 +276,9 @@ Claude Code, one attempt per request with the rest of the catalog as neighbours,
 ([results.md](skills/jira-ticket-writer/evals/results.md)). Claude Code reported $0.79 for it: its own
 figure at API prices, which is billed when the client runs on an API key and counts against the plan's
 limits when it is logged in with a subscription. The first run of `task-status` passed 9 of 10 cases: a
-request to review a merge request against its task loaded the skill in two attempts of three
-([results.md](skills/task-status/evals/results.md)). Codex has not been run for either. How to write the
+request to review a merge request against its task loaded the skill in two attempts of three. With "Not
+for reviewing a merge request" added to its description it loaded in none of three, and all ten cases
+pass ([results.md](skills/task-status/evals/results.md)). Codex has not been run for either. How to write the
 requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
