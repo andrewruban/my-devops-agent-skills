@@ -1,0 +1,11 @@
+== /home/user/work/orders-worker
+   origin: git@gitlab.example.com:platform/orders-worker.git | default: origin/main | last fetch: 1h ago
+   on origin/main: 3 commit(s)
+     fe74d41 2026-12-12 Revert "Merge branch 'PROJ-1240-pdb' into 'main'"
+     3e7d4d5 2026-12-10 PROJ-1240 values-prod: replicas 2 -> 3
+     c21e04a 2026-12-09 PROJ-1240 add a PodDisruptionBudget with minAvailable 2
+   REVERTS on origin/main:
+     fe74d41 2026-12-12 Revert "Merge branch 'PROJ-1240-pdb' into 'main'"
+   branches:
+     origin/PROJ-1240-pdb: merged (28c9558 2026-12-10), REVERTED (fe74d41 2026-12-12)
+     origin/PROJ-1240-replicas: merged (a279c26 2026-12-11)

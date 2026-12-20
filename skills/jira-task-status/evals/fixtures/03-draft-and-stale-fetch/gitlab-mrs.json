@@ -1,0 +1,36 @@
+[
+  {
+    "iid": 140,
+    "title": "PROJ-1251 orders-backups: keep daily/ for 30 days",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1251-backups-30-days",
+    "target_branch": "main",
+    "author": {
+      "name": "Robin Example"
+    },
+    "created_at": "2026-12-14T09:30:00Z",
+    "merged_at": "2026-12-15T10:00:00Z",
+    "references": {
+      "full": "platform/infra-storage!140"
+    },
+    "web_url": "https://gitlab.example.com/platform/infra-storage/-/merge_requests/140"
+  },
+  {
+    "iid": 52,
+    "title": "Draft: PROJ-1251 backups dashboard: bucket size panel",
+    "state": "opened",
+    "draft": true,
+    "source_branch": "PROJ-1251-bucket-size-panel",
+    "target_branch": "main",
+    "author": {
+      "name": "Robin Example"
+    },
+    "created_at": "2026-12-16T09:30:00Z",
+    "merged_at": null,
+    "references": {
+      "full": "platform/dashboards!52"
+    },
+    "web_url": "https://gitlab.example.com/platform/dashboards/-/merge_requests/52"
+  }
+]

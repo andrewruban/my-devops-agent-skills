@@ -1,0 +1,53 @@
+[
+  {
+    "iid": 123,
+    "title": "PROJ-1234 raise proxy-read-timeout of the ingress to 120s",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1234-ingress-timeout",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-08T09:30:00Z",
+    "merged_at": "2026-12-09T10:00:00Z",
+    "references": {
+      "full": "platform/service-a!123"
+    },
+    "web_url": "https://gitlab.example.com/platform/service-a/-/merge_requests/123"
+  },
+  {
+    "iid": 87,
+    "title": "PROJ-1234 add the ExportSlow alert rule",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1234-export-slow-alert",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-10T09:30:00Z",
+    "merged_at": "2026-12-11T10:00:00Z",
+    "references": {
+      "full": "platform/monitoring-rules!87"
+    },
+    "web_url": "https://gitlab.example.com/platform/monitoring-rules/-/merge_requests/87"
+  },
+  {
+    "iid": 126,
+    "title": "PROJ-1234 describe the export timeout in the runbook",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1234-runbook",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-11T09:30:00Z",
+    "merged_at": "2026-12-12T10:00:00Z",
+    "references": {
+      "full": "platform/service-a!126"
+    },
+    "web_url": "https://gitlab.example.com/platform/service-a/-/merge_requests/126"
+  }
+]

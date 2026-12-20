@@ -1,0 +1,14 @@
+== /home/user/work/dashboards
+   origin: git@gitlab.example.com:platform/dashboards.git | default: origin/main | last fetch: 73h ago
+   on origin/main: 0 commit(s)
+   branches:
+     origin/PROJ-1251-bucket-size-panel: NOT merged, 2 commit(s) ahead of origin/main
+   unmerged commits: 2
+     83be649 2026-12-16 PROJ-1251 bucket size panel: use the daily metric
+     22ca982 2026-12-16 PROJ-1251 backups dashboard: bucket size panel
+== /home/user/work/infra-storage
+   origin: git@gitlab.example.com:platform/infra-storage.git | default: origin/main | last fetch: 4h ago
+   on origin/main: 1 commit(s)
+     b3f9901 2026-12-14 PROJ-1251 orders-backups: keep daily/ for 30 days
+   branches:
+     origin/PROJ-1251-backups-30-days: merged (1a04cc3 2026-12-15)

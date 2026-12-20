@@ -57,5 +57,7 @@ find "$root" -maxdepth 6 -type d -name .git -prune 2>/dev/null | sed 's|/\.git$|
   # (same subject as a commit on the default branch). Subjects go in via a file: BSD awk -v rejects newlines.
   off=$(git -C "$r" log --all --since="$since" -i --grep="$key" --format='%h %ad %s' --date=short --not "$def" ${merged[@]+"${merged[@]}"} 2>/dev/null |
     awk 'NR==FNR{seen[$0]=1; next} {s=$0; sub(/^[^ ]+ [^ ]+ /,"",s); if(!(s in seen)) print}' <(printf '%s\n' "$on" | cut -d' ' -f3-) -)
-  [ -n "$off" ] && { echo "   unmerged commits: $(printf '%s\n' "$off" | grep -c .)"; printf '%s\n' "$off" | head -10 | sed 's/^/     /'; }
+  if [ -n "$off" ]; then
+    echo "   unmerged commits: $(printf '%s\n' "$off" | grep -c .)"; printf '%s\n' "$off" | head -10 | sed 's/^/     /'
+  fi
 done

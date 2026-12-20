@@ -1,0 +1,13 @@
+== /home/user/work/monitoring-rules
+   origin: git@gitlab.example.com:platform/monitoring-rules.git | default: origin/main | last fetch: 1h ago
+   on origin/main: 1 commit(s)
+     de9be99 2026-12-15 PROJ-1273 QueueDepthHigh: for 10m instead of 2m
+   branches:
+     origin/PROJ-1273-queue-depth-for-10m: merged (07db15a 2026-12-16)
+== /home/user/work/runbooks
+   origin: git@gitlab.example.com:platform/runbooks.git | default: origin/main | last fetch: 2h ago
+   on origin/main: 0 commit(s)
+   branches:
+     origin/PROJ-1273-queue-depth-runbook: NOT merged, 1 commit(s) ahead of origin/main
+   unmerged commits: 1
+     96ba882 2026-12-17 PROJ-1273 runbook: what to do when QueueDepthHigh fires

@@ -1,0 +1,53 @@
+[
+  {
+    "iid": 131,
+    "title": "PROJ-1240 add a PodDisruptionBudget with minAvailable 2",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1240-pdb",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-09T09:30:00Z",
+    "merged_at": "2026-12-10T10:00:00Z",
+    "references": {
+      "full": "platform/orders-worker!131"
+    },
+    "web_url": "https://gitlab.example.com/platform/orders-worker/-/merge_requests/131"
+  },
+  {
+    "iid": 132,
+    "title": "PROJ-1240 values-prod: replicas 2 -> 3",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1240-replicas",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-10T09:30:00Z",
+    "merged_at": "2026-12-11T10:00:00Z",
+    "references": {
+      "full": "platform/orders-worker!132"
+    },
+    "web_url": "https://gitlab.example.com/platform/orders-worker/-/merge_requests/132"
+  },
+  {
+    "iid": 134,
+    "title": "Revert \"Merge branch 'PROJ-1240-pdb' into 'main'\"",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "revert-28c9558",
+    "target_branch": "main",
+    "author": {
+      "name": "Dana Example"
+    },
+    "created_at": "2026-12-12T09:30:00Z",
+    "merged_at": "2026-12-12T10:00:00Z",
+    "references": {
+      "full": "platform/orders-worker!134"
+    },
+    "web_url": "https://gitlab.example.com/platform/orders-worker/-/merge_requests/134"
+  }
+]

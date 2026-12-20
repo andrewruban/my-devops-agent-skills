@@ -1,0 +1,36 @@
+[
+  {
+    "iid": 77,
+    "title": "PROJ-1262 values-prod: REDIS_HOST points to redis-sessions-v2",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1262-redis-v2-host",
+    "target_branch": "main",
+    "author": {
+      "name": "Lee Example"
+    },
+    "created_at": "2026-12-07T09:30:00Z",
+    "merged_at": "2026-12-08T10:00:00Z",
+    "references": {
+      "full": "platform/service-b!77"
+    },
+    "web_url": "https://gitlab.example.com/platform/service-b/-/merge_requests/77"
+  },
+  {
+    "iid": 78,
+    "title": "PROJ-1262 values-prod: REDIS_POOL_SIZE 20 -> 50",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1262-redis-pool",
+    "target_branch": "main",
+    "author": {
+      "name": "Lee Example"
+    },
+    "created_at": "2026-12-08T09:30:00Z",
+    "merged_at": "2026-12-09T10:00:00Z",
+    "references": {
+      "full": "platform/service-b!78"
+    },
+    "web_url": "https://gitlab.example.com/platform/service-b/-/merge_requests/78"
+  }
+]

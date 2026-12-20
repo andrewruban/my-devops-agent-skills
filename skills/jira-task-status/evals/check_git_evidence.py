@@ -116,5 +116,9 @@ with tempfile.TemporaryDirectory() as tmp:
           r.returncode == 0 and "last fetch: unknown" in blocks.get("service-a", "") and r.stderr == "",
           r.stdout + r.stderr)
 
+    r = subprocess.run(["bash", str(SCRIPT), KEY, str(fetched)], env=ENV, capture_output=True, text=True)
+    check("E8 exit 0 when the last repo listed has no unmerged commits, as after a run that found the work",
+          r.returncode == 0 and "== " in r.stdout and "unmerged commits" not in r.stdout, f"exit {r.returncode}\n{r.stdout}")
+
 print("all git-evidence checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

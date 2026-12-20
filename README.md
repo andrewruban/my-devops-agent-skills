@@ -386,6 +386,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check_verify_claims.py` (evidence-research) | the gate `verify_claims.py`, against invented pages and verdicts |
 | `check_export_dialogs.py` (export-dialogs) | the export and analysis scripts, against invented sessions in a throwaway home folder |
 | `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
+| `check_check_report.py` (jira-task-status) | the grader `check_report.py`, against reports written by hand |
 | `check_check_description.py` (writing-mr-descriptions) | the grader `check_description.py`, against answers written by hand |
 | `check_plan_to_changes.py`, `check_regressions.py` (terraform-plan-review) | the plan converter and the regression cases |
 
@@ -401,6 +402,7 @@ python3 -I skills/ai-second-opinion/evals/check_scripts.py
 python3 -I skills/evidence-research/evals/check_verify_claims.py
 python3 -I skills/export-dialogs/evals/check_export_dialogs.py
 python3 -I skills/jira-task-status/evals/check_git_evidence.py
+python3 -I skills/jira-task-status/evals/check_check_report.py
 python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
 python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-plan-review/evals/check_regressions.py

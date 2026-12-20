@@ -27,6 +27,7 @@ jobs:
       - run: python3 -I skills/evidence-research/evals/check_verify_claims.py
       - run: python3 -I skills/export-dialogs/evals/check_export_dialogs.py
       - run: python3 -I skills/jira-task-status/evals/check_git_evidence.py
+      - run: python3 -I skills/jira-task-status/evals/check_check_report.py
       - run: python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
       - run: python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
       - run: python3 -I skills/terraform-plan-review/evals/check_regressions.py
