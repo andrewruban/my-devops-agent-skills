@@ -21,9 +21,9 @@ from a spec, or **add** one drafted elsewhere. Repo prose is English.
 4. Tell the user which folders moved to `<skills-folder>.trash`, every `FAIL` and `warn` line of the doctor,
    and which of these local settings the skills they plan to use still need:
    - `TASK_STATUS_ROOT`: the folder that holds the user's local clones (jira-task-status);
-   - in Codex: `codex features disable omit_skill_descriptions`, run once by the user. Without it Codex
-     lists skills by name, without their descriptions (`README.md`, "Codex: list skills with their
-     descriptions"). It changes the user's Codex config, so name it and leave the choice to them;
+   - in Codex: `codex features disable omit_skill_descriptions`, run once by the user, when the doctor
+     warns that Codex lists skills by name, without their descriptions (`README.md`, "Codex: list skills
+     with their descriptions"). It changes the user's Codex config, so name it and leave the choice to them;
    - for commits to this repo: the denylist `~/.config/skills-denylist` and `git config core.hooksPath .githooks`.
 
 Installed skills are symlinks into this clone: `git pull` updates them, and every edit happens here.

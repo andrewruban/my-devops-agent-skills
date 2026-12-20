@@ -127,7 +127,8 @@ codex features disable omit_skill_descriptions
 
 The command writes `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml`. It holds
 for every skill Codex lists, not only the ones from this catalog, and it makes the list in each session
-longer: about 3,500 characters for the nine skills here.
+longer: about 3,500 characters for the nine skills here. Until it is run, `scripts/doctor.py` ends with a
+warning that names it.
 
 What it changes was measured on `terraform-plan-review` with Codex CLI 0.178.0, three attempts per request.
 With names only, a request to review a merge request opened the skill in three attempts of three, although
@@ -153,6 +154,10 @@ scripts/doctor.py --skills-dir <dir>   # another skills folder
 - **Commands.** The commands each skill names in `compatibility` are on `PATH`, and at least the minimum
   version where the field gives one. A missing required command is a problem, a missing optional one a
   warning. `python3 scripts/doctor.py --help` says how the field is read.
+- **Codex.** When the skills are linked in `~/.agents/skills` and `codex` is on `PATH`: whether Codex gives the
+  model each skill's description or only its name, read from `codex features list`. Names only is a warning
+  with the command that changes it
+  ([Codex: list skills with their descriptions](#codex-list-skills-with-their-descriptions)).
 
 Lines start with `ok`, `skip`, `warn` or `FAIL`. It exits 1 when any line is `FAIL`.
 

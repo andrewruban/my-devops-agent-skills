@@ -7,7 +7,7 @@ Usage: scripts/doctor.py [--skills-dir DIR ...] [SKILL ...]
   --skills-dir  a user-level skills folder to check; repeat it for several
                 (default: ~/.claude/skills for Claude Code and ~/.agents/skills for Codex)
 
-Three groups of checks:
+Four groups of checks:
   links     each skills folder holds, for every skill, a link that resolves to this clone, as
             scripts/install.sh makes them. A folder with none of the skills is skipped: that client is
             not in use. No folder with the skills at all is a problem.
@@ -23,6 +23,11 @@ Three groups of checks:
               - a number with a plus after a command, as in `codex` 0.172+, is its minimum version,
                 compared with the first number that `<command> --version` prints.
             Whatever else the field names (MCP tools, web access, other skills) is not checked.
+  codex     when the skills are linked in a folder Codex reads (one that ends in .agents/skills) and
+            `codex` is on PATH: whether Codex gives the model each skill's description or only its name.
+            Codex CLI from 0.176.0 leaves descriptions out by default (the feature
+            `omit_skill_descriptions` in `codex features list`), and then picks a skill by its name
+            alone. That is the user's choice, so it is a warning, with the command that changes it.
 
 Every line starts with ok, skip, warn or FAIL; the last line counts the problems and the warnings.
 Exit 0 when no line is FAIL, 1 otherwise, 2 on a usage error.
@@ -41,6 +46,9 @@ TOKEN_RE = re.compile(r"`([^`]*)`")
 COMMAND_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 MINIMUM_RE = re.compile(r"(\d+(?:\.\d+)+)\+")
 VERSION_RE = re.compile(r"\d+(?:\.\d+)+")
+CODEX_DIR_SUFFIX = (".agents", "skills")
+OMIT_FEATURE = "omit_skill_descriptions"
+OMIT_RE = re.compile(rf"^{OMIT_FEATURE}\s.*\b(true|false)\s*$", re.M)
 
 
 def needs(text):
@@ -122,8 +130,8 @@ class Report:
 
 
 def check_links(report, dirs, skills):
-    """One line per folder, plus one per skill that is not linked to this clone."""
-    used = 0
+    """One line per folder, plus one per skill that is not linked to this clone. Returns the folders in use."""
+    used = []
     for d in dirs:
         shown = tilde(d)
         state = {}
@@ -146,7 +154,7 @@ def check_links(report, dirs, skills):
         if all(s == "missing" for s in state.values()):
             report.line("skip", f"{shown}: none of these skills here; to install: scripts/install.sh {shown}")
             continue
-        used += 1
+        used.append(d)
         wrong = {n: s for n, s in state.items() if s != "linked"}
         for name, s in wrong.items():
             report.line("FAIL", f"{shown}/{name} " + ("is missing" if s == "missing" else s)
@@ -156,6 +164,37 @@ def check_links(report, dirs, skills):
     if not used:
         report.line("FAIL", "the skills are linked in no skills folder; run scripts/install.sh "
                             "(README.md, \"Set up from scratch\")")
+    return used
+
+
+def check_codex(report, used):
+    """One line: does Codex list skills to the model with their descriptions?"""
+    folders = [d for d in used if d.parts[-2:] == CODEX_DIR_SUFFIX]
+    if not folders:
+        report.line("skip", "the skills are linked in no .agents/skills folder: nothing to check for Codex")
+        return
+    codex = shutil.which("codex")
+    if not codex:
+        report.line("skip", f"codex not found: {tilde(folders[0])} is not read by a Codex on this machine")
+        return
+    try:
+        r = subprocess.run([codex, "features", "list"], capture_output=True, text=True, timeout=30,
+                           stdin=subprocess.DEVNULL)
+        out, failed = r.stdout, r.returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        out, failed = "", True
+    m = OMIT_RE.search(out)
+    if failed and not m:
+        report.line("warn", "`codex features list` did not run, so whether Codex lists skills with their "
+                            "descriptions was not read")
+    elif not m:
+        report.line("skip", f"this Codex has no feature {OMIT_FEATURE}: nothing to check")
+    elif m.group(1) == "false":
+        report.line("ok", "Codex lists skills with their descriptions")
+    else:
+        report.line("warn", "Codex lists skills by name, without their descriptions, so it picks a skill by "
+                            f"its name alone; to change: codex features disable {OMIT_FEATURE} "
+                            "(README.md, \"Codex: list skills with their descriptions\")")
 
 
 def check_commits(report):
@@ -268,11 +307,13 @@ def main(argv):
 
     report = Report()
     print("Links in the skills folders")
-    check_links(report, dirs, skills)
+    used = check_links(report, dirs, skills)
     print("Commits to this clone")
     check_commits(report)
     print("Commands the skills name in `compatibility` (MCP tools, web access and other skills are not checked)")
     check_commands(report, skills, module.frontmatter)
+    print("Codex's list of skills")
+    check_codex(report, used)
 
     def count(n, word):
         return f"{n or 'no'} {word}{'' if n == 1 else 's'}"
