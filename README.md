@@ -284,12 +284,13 @@ its own figure at API prices, which is billed when the client runs on an API key
 limits when it is logged in with a subscription. The first run of `task-status` passed 9 of 10 cases: a request
 to review a merge request against its task loaded the skill in two attempts of three. With "Not for reviewing a
 merge request" added to its description it loaded in none of three, and all ten cases pass
-([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt
-per request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). Codex has
-not been run through for any of the three. Three requests of `writing-mr-descriptions` were tried there, and
-they are why an opened `SKILL.md` counts as a load in Codex
-([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals"). How to write the
-requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
+([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt per
+request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). In Codex the
+same ten requests, one attempt each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills without their
+descriptions, so that run shows what the skill's name loads
+([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests"). The
+sets of `jira-ticket-writer` and `task-status` have not been run in Codex. How to write the requests is in
+`skills/skill-forge/references/evals.md`, "Trigger evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
