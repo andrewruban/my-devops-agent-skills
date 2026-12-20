@@ -22,7 +22,7 @@ catalog were installed as stand-ins next to this one. Codex was not run.
 | t10 list the team's open tasks in the sprint | no | task-status was read and not loaded in all 3 | 3/3 |
 
 Nine of ten cases pass and `run_evals.py grade` exits 1 on t09. Claude Code reported $1.32 for the 14
-attempts, between $0.09 and $0.11 each: its own figure at API prices, on a subscription login, so the
+attempts, between $0.07 and $0.12 each: its own figure at API prices, on a subscription login, so the
 tokens counted against the plan's limits.
 
 - **t09 is a real miss, and the expectation is the open question.** "Review the diff of MR !123 for
