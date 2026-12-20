@@ -7,7 +7,7 @@ compatibility: "Optional: `gh` or `glab` to send the description, and the humani
 # Writing MR descriptions
 
 ## Overview
-A description answers, in order, the questions a reviewer would otherwise ask: why, what, what is easy to break, how sure are you, what happens next. Write it in the repo's language, in plain words, with facts and numbers. Part 2 is headed literally **What changes**; every other heading states a fact ("The pod will not start without X"), never "Summary" or "Notes". Emoji only on the two warning headings.
+A description answers, in order, the questions a reviewer would otherwise ask: why, what, what is easy to break, how sure are you, what happens next. Write it in plain words, with facts and numbers, in the language the repo itself is written in: its README, its comments, its earlier merge requests. That holds when the request and the notes are in another language: the description is for the repo's reviewers, so translate the notes into it and answer the person in their own language around it. Part 2 is headed literally **What changes**; every other heading states a fact ("The pod will not start without X"), never "Summary" or "Notes". Emoji only on the two warning headings.
 
 ## The shape
 The description is these parts, in this order. Leave out a part that has nothing to say; never pad one.
