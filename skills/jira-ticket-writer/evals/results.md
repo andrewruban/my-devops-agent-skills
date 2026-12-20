@@ -65,8 +65,12 @@ not run.
 | t07 "Help me find out why" the endpoint is slow | no | none | yes |
 | t08 "Summarise the comments on PROJ-1234" | no | task-status | yes |
 
-8 of 8 right; `run_evals.py grade` exits 0. The run cost $0.79, between $0.09 and $0.12 per attempt, and
-an attempt took 3.5 to 12.9 s.
+8 of 8 right; `run_evals.py grade` exits 0. Claude Code reported $0.79 for the run, between $0.09 and
+$0.12 per attempt, and an attempt took 3.5 to 12.9 s. That figure is `total_cost_usd` of each attempt: the
+tokens at API prices. The client was logged in with a subscription, so nothing was billed per run; the
+tokens counted against the plan's limits. Nearly all of it is Claude Code's own system prompt and tool
+definitions: 90,153 cache-creation and 112,879 cache-read input tokens over the eight attempts, against
+2,118 output tokens.
 
 - It was the first run of the trigger variant on a model. In all seven attempts where a skill loaded,
   Claude Code called the Skill tool and then answered with the stand-in's `LOADED:` line and nothing
