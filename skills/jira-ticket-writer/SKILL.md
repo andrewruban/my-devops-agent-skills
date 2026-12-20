@@ -1,6 +1,7 @@
 ---
 name: jira-ticket-writer
 description: Use when the user has debug findings, investigation notes, incident logs, performance data or research results and wants them written up as a Jira ticket description ("write this up for Jira", "make a Jira ticket", "write a Jira description", "turn my notes into a ticket"). Returns a four-section description body for a technical manager. Not for reporting on an existing Jira task or deciding whether it can be closed.
+compatibility: "Optional: the humanizer skill for a last pass over the prose."
 ---
 
 # Jira Ticket Writer

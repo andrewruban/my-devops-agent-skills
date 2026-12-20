@@ -67,10 +67,11 @@ criterion for each.
    scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.agents/skills
    ```
 
-3. **Check.** `scripts/validate.sh` ends with `no errors`, and `ls -l ~/.claude/skills` shows one link per
-   skill into this clone. A client session that was already open may need a restart to list the skills.
-4. **Add what your skills need.** The table in [AGENTS.md](AGENTS.md), "Running these skills outside Claude
-   Code", lists the tools each skill calls. `task-status` reads `TASK_STATUS_ROOT`.
+3. **Check.** `scripts/validate.sh` ends with `no errors`, and `scripts/doctor.py` ends with `no problems`
+   ([doctor.py](#doctorpy)). A client session that was already open may need a restart to list the skills.
+4. **Add what your skills need.** Each `FAIL` or `warn` line of the doctor names a command a skill calls and
+   this machine lacks. The full list is the `compatibility` field at the top of each `SKILL.md`; it also
+   names what the doctor cannot check, such as MCP tools. `task-status` reads `TASK_STATUS_ROOT`.
 5. **Optional: recommended plugins** from [RECOMMENDED.md](RECOMMENDED.md).
 6. **Only if you will commit here:** write the private denylist and enable the pre-commit hook
    ([check-anon.sh](#check-anonsh)). Once the hook is on, a commit without a denylist is refused.
@@ -111,6 +112,27 @@ this script rather than copy files: copies drift from the repo.
 Skills refer to their own scripts relative to the skill's base directory, which Claude Code states when it
 loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (default `~/work`).
 
+### doctor.py
+
+`scripts/doctor.py` checks a setup without changing it and prints one line per finding:
+
+```bash
+scripts/doctor.py                      # every skill, ~/.claude/skills and ~/.agents/skills
+scripts/doctor.py terraform-review     # only the skills you name
+scripts/doctor.py --skills-dir <dir>   # another skills folder
+```
+
+- **Links.** Each skills folder holds a link to this clone for every skill. A folder with none of the skills
+  is skipped, because that client is not in use; a missing link, a copy or a link to another place is a
+  problem.
+- **Commits.** `core.hooksPath` is `.githooks` and the denylist has terms. A clone without them is not set
+  up for commits, which is a warning; the hook on without a denylist is a problem.
+- **Commands.** The commands each skill names in `compatibility` are on `PATH`, and at least the minimum
+  version where the field gives one. A missing required command is a problem, a missing optional one a
+  warning. `python3 scripts/doctor.py --help` says how the field is read.
+
+Lines start with `ok`, `skip`, `warn` or `FAIL`. It exits 1 when any line is `FAIL`.
+
 ### Install one skill into a project
 
 To give one project a skill, for everyone who works in it, copy the skill into the project's skills folder.
@@ -148,7 +170,7 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 | `skills/<name>/evals/evals.json` | eval prompts and expected results, in the `skill-creator` format plus `expected_markers` |
 | `skills/<name>/evals/fixtures/` | invented, de-identified inputs the evals refer to |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
-| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `validate.sh`, `check-anon.sh`, `check-install-project.py` |
+| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, and the checks of the scripts themselves, `check-install-project.py` and `check-doctor.py` |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
 
 ### One skill, two clients
@@ -231,7 +253,9 @@ neither client lists two skills under one name.
 ## Claude Code fields
 
 The spec allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` in the
-frontmatter. Four skills also set Claude Code fields at the top level, as Anthropic's own skills do:
+frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
+([AGENTS.md](AGENTS.md), "Add a skill", step 4). Four skills also set Claude Code fields at the top level,
+as Anthropic's own skills do:
 `argument-hint` (ai-consilium, task-status) and `disable-model-invocation` (export-dialogs, code-architect).
 The spec validator reports these fields as unexpected; that is expected.
 
@@ -243,7 +267,8 @@ scripts/validate.sh skills/<name>       # one skill
 uvx --from skills-ref agentskills validate skills/<name>
 ```
 
-`scripts/validate.sh` checks that `name` and `description` are present and valid, that `name` equals the folder
+`scripts/validate.sh` checks that `name` and `description` are present and valid, that `compatibility`, when
+present, is 1 to 500 characters, that `name` equals the folder
 and is unique in the catalog, that every local file a skill names (Markdown links, `<skill base directory>/...`,
 `scripts/...`, `references/...`, `assets/...`) exists, that no file outside `evals/` hardcodes a user skills
 path, and that `evals/evals.json` parses and lists existing files. It exits 1 on any error. The checks live in
@@ -254,7 +279,8 @@ path, and that `evals/evals.json` parses and lists existing files. It exits 1 on
 ## CI
 
 `.github/workflows/offline-checks.yml` runs on every pull request and on every push to `main`: the catalog
-validator, the install, upgrade and rollback check of `install-project.py`, the check of the eval runner
+validator, the install, upgrade and rollback check of `install-project.py`, the check of `doctor.py` against
+a throwaway home folder and stand-in commands, the check of the eval runner
 against stand-ins for both clients, the converter checks and the regression cases of terraform-review. It
 needs only python3 and git and no secrets, and a step that exits non-zero fails the run. The same commands,
 locally:
@@ -262,6 +288,7 @@ locally:
 ```bash
 scripts/validate.sh
 python3 -I scripts/check-install-project.py
+python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
 python3 -I skills/terraform-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-review/evals/check_regressions.py

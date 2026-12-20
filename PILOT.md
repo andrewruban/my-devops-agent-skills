@@ -11,7 +11,7 @@ the pilot measures. A colleague trying a skill for the first time starts with [O
 | Owner | @andrewruban | @andrewruban |
 | Supported input | `changes.json`, schema `"1"`, made by `scripts/plan_to_changes.py` from `terraform show -json` or `terragrunt show -json`; stateful and access-control lists cover the AWS provider | one Flux HelmRelease after a chart version update: de-identified `kubectl get helmrelease -o yaml`, optionally the HelmChart, HelmRepository and OCIRepository status, or `flux get helmreleases` output; APIs `helm.toolkit.fluxcd.io/v2` and `source.toolkit.fluxcd.io/v1` |
 | Not supported | raw plans, state, `.tfvars`, HCL review, attribute-level rules | Kustomizations, drift, image automation, commands against a cluster, the workload's own failure after a failed upgrade |
-| Current version | 1.0.0 | 0.1.0 |
+| Current version | 1.0.1 | 0.1.1 |
 | Install | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> terraform-review` | `scripts/install-project.py --client claude\|codex --project <dir> --ref <ref> flux-debugging` |
 | Offline check | `python3 -I skills/terraform-review/evals/check_plan_to_changes.py`, `python3 -I skills/terraform-review/evals/check_regressions.py` | `scripts/validate.sh skills/flux-debugging` |
 | Model check | `python3 skills/skill-forge/scripts/run_evals.py run skills/terraform-review --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/terraform-review --out <dir>` | `python3 skills/skill-forge/scripts/run_evals.py run skills/flux-debugging --client claude --variant skill --out <dir>`, then `run_evals.py grade skills/flux-debugging --out <dir>` |
