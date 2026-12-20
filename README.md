@@ -4,8 +4,8 @@ Portable DevOps agent skills for Claude Code and Codex, kept in Git. They use th
 [Agent Skills](https://agentskills.io/specification) format: one directory per skill under `skills/`, each
 with a `SKILL.md` (YAML frontmatter + Markdown instructions) and optional scripts, references and assets.
 
-`terraform-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
-behaviour is in [specs/terraform-review.md](specs/terraform-review.md). `terraform-review` and `flux-debugging`
+`terraform-plan-review` reviews a de-identified Terraform plan from a Terragrunt and Atlantis workflow. Its expected
+behaviour is in [specs/terraform-plan-review.md](specs/terraform-plan-review.md). `terraform-plan-review` and `flux-debugging`
 are in a team pilot: owners, versions, install and rollback are in [PILOT.md](PILOT.md), and
 [ONBOARDING.md](ONBOARDING.md) walks a colleague through a first run.
 
@@ -19,7 +19,7 @@ path `skills/<name>`.
 
 | Skill | What it does |
 |---|---|
-| [terraform-review](skills/terraform-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
+| [terraform-plan-review](skills/terraform-plan-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
 | [flux-debugging](skills/flux-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 
 ### Tasks and descriptions
@@ -117,7 +117,7 @@ loads a skill. `task-status` looks for local clones under `$TASK_STATUS_ROOT` (d
 
 ```bash
 scripts/doctor.py                      # every skill, ~/.claude/skills and ~/.agents/skills
-scripts/doctor.py terraform-review     # only the skills you name
+scripts/doctor.py terraform-plan-review     # only the skills you name
 scripts/doctor.py --skills-dir <dir>   # another skills folder
 ```
 
@@ -138,9 +138,9 @@ To give one project a skill, for everyone who works in it, copy the skill into t
 Name the client every time; the project folder must already exist:
 
 ```bash
-scripts/install-project.py --client claude --project ~/src/service-a terraform-review   # -> .claude/skills/terraform-review
-scripts/install-project.py --client codex  --project ~/src/service-a terraform-review   # -> .agents/skills/terraform-review
-scripts/install-project.py --client claude --project ~/src/service-a --ref terraform-review/v1.0.0 terraform-review
+scripts/install-project.py --client claude --project ~/src/service-a terraform-plan-review   # -> .claude/skills/terraform-plan-review
+scripts/install-project.py --client codex  --project ~/src/service-a terraform-plan-review   # -> .agents/skills/terraform-plan-review
+scripts/install-project.py --client claude --project ~/src/service-a --ref flux-debugging/v0.1.0 flux-debugging
 ```
 
 | Client | Project skills folder | Docs |
@@ -149,7 +149,7 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref terra
 | Codex | `<project>/.agents/skills/<name>/`, and the same folder in every directory from the working directory up to the repo root | [skills](https://developers.openai.com/codex/skills) |
 
 The script validates the skill, then copies it without `evals/`, so the project can commit it. `--ref` takes
-the skill as it is at a Git ref of this clone (a tag such as `terraform-review/v1.0.0`, a branch or a
+the skill as it is at a Git ref of this clone (a tag such as `flux-debugging/v0.1.0`, a branch or a
 commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
 `unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
@@ -278,23 +278,25 @@ python3 $R grade $S --out $O
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 
-`jira-ticket-writer`, `task-status`, `writing-mr-descriptions` and `terraform-review` have a `triggers.json`.
-The first run of `jira-ticket-writer` in Claude Code, one attempt per request with the rest of the catalog as
-neighbours, was right in 8 of 8 ([results.md](skills/jira-ticket-writer/evals/results.md)). Claude Code reported
-$0.79 for it: its own figure at API prices, which is billed when the client runs on an API key and counts
-against the plan's limits when it is logged in with a subscription. The first run of `task-status` passed 9 of
-10 cases: a request to review a merge request against its task loaded the skill in two attempts of three. With
-"Not for reviewing a merge request" added to its description it loaded in none of three, and all ten cases pass
-([results.md](skills/task-status/evals/results.md)). The first run of `writing-mr-descriptions`, one attempt per
-request, was right in 10 of 10 ([results.md](skills/writing-mr-descriptions/evals/results.md)). In Codex the
-same ten requests, one attempt each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills without their
-descriptions, so that run shows what the skill's name loads
-([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger evals: all ten requests"). The
-first run of `terraform-review` was right in 10 of 10 in Claude Code and in 8 of 10 in Codex: there a request to
-review a merge request or Terraform code opened the skill in three attempts of three, because Codex picks it by
-its name ([results.md](skills/terraform-review/evals/results.md), "Trigger evals, first run"). The sets of
-`jira-ticket-writer` and `task-status` have not been run in Codex. How to write the requests is in
-`skills/skill-forge/references/evals.md`, "Trigger evals".
+`jira-ticket-writer`, `task-status`, `writing-mr-descriptions` and `terraform-plan-review` have a
+`triggers.json`. The first run of `jira-ticket-writer` in Claude Code, one attempt per request with the rest of
+the catalog as neighbours, was right in 8 of 8 ([results.md](skills/jira-ticket-writer/evals/results.md)).
+Claude Code reported $0.79 for it: its own figure at API prices, which is billed when the client runs on an API
+key and counts against the plan's limits when it is logged in with a subscription. The first run of
+`task-status` passed 9 of 10 cases: a request to review a merge request against its task loaded the skill in two
+attempts of three. With "Not for reviewing a merge request" added to its description it loaded in none of three,
+and all ten cases pass ([results.md](skills/task-status/evals/results.md)). The first run of
+`writing-mr-descriptions`, one attempt per request, was right in 10 of 10
+([results.md](skills/writing-mr-descriptions/evals/results.md)). In Codex the same ten requests, one attempt
+each, were also right in 10 of 10. Codex CLI 0.178.0 lists skills without their descriptions, so that run shows
+what the skill's name loads ([results.md](skills/writing-mr-descriptions/evals/results.md), "Codex, trigger
+evals: all ten requests"). The first run of `terraform-plan-review`, made while it was named `terraform-review`,
+was right in 10 of 10 in Claude Code and in 8 of 10 in Codex: there a request to review a merge request or
+Terraform code opened the skill in three attempts of three, because Codex picks a skill by its name
+([results.md](skills/terraform-plan-review/evals/results.md), "Trigger evals, first run"). The skill was renamed
+for that, and its set has not been run under the new name. The sets of `jira-ticket-writer` and `task-status`
+have not been run in Codex. How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger
+evals".
 
 Codex bundles a `skill-creator` and Anthropic ships one as a plugin; this skill has its own name so that
 neither client lists two skills under one name.
@@ -333,7 +335,7 @@ validator, the install, upgrade and rollback check of `install-project.py`, the 
 throwaway home folder and stand-in commands, the check of the eval runner against stand-ins for both clients,
 the check of `git-evidence.sh` of task-status against throwaway repos and stand-ins for GNU and BSD `stat`, the
 check of `check_description.py` of writing-mr-descriptions against answers written by hand, the converter
-checks and the regression cases of terraform-review. It needs only python3, git and bash and no secrets, and a
+checks and the regression cases of terraform-plan-review. It needs only python3, git and bash and no secrets, and a
 step that exits non-zero fails the run. The same commands, locally:
 
 ```bash
@@ -343,15 +345,15 @@ python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
 python3 -I skills/task-status/evals/check_git_evidence.py
 python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
-python3 -I skills/terraform-review/evals/check_plan_to_changes.py
-python3 -I skills/terraform-review/evals/check_regressions.py
+python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
+python3 -I skills/terraform-plan-review/evals/check_regressions.py
 ```
 
 `scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
 
 ### Model evals in CI
 
-`.github/workflows/llm-evals.yml` runs the terraform-review evals in Claude Code, with and without the skill,
+`.github/workflows/llm-evals.yml` runs the terraform-plan-review evals in Claude Code, with and without the skill,
 and only when someone with write access starts it from the Actions tab. Each run gets a work directory
 holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade
 step fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are
@@ -374,7 +376,7 @@ cache-creation tokens, a CI run with about 4,900. Codex runs only locally, becau
 The same evals, locally:
 
 ```bash
-E=skills/skill-forge/scripts/run_evals.py; S=skills/terraform-review
+E=skills/skill-forge/scripts/run_evals.py; S=skills/terraform-plan-review
 python3 $E run $S --client claude --variant skill    --out /tmp/llm-evals
 python3 $E run $S --client claude --variant baseline --out /tmp/llm-evals
 python3 $E run $S --client codex  --variant skill    --out /tmp/llm-evals
@@ -382,7 +384,7 @@ python3 $E run $S --client codex  --variant baseline --out /tmp/llm-evals
 python3 $E grade $S --out /tmp/llm-evals      # exit 1 when a skill run misses
 ```
 
-The numbers above were measured with the runner terraform-review had before it moved to `run_evals.py`.
+The numbers above were measured with the runner terraform-plan-review had before it moved to `run_evals.py`.
 The first run through `run_evals.py` in CI has not happened yet.
 
 ## Adding a skill

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn `terraform show -json <planfile>` output into the changes.json that terraform-review reads.
+"""Turn `terraform show -json <planfile>` output into the changes.json that terraform-plan-review reads.
 
 Usage: plan_to_changes.py PLAN_JSON [--map MAP_JSON] > changes.json
        PLAN_JSON may be '-' to read stdin.

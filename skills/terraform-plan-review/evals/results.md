@@ -1,4 +1,4 @@
-# terraform-review: measured results
+# terraform-plan-review: measured results
 
 The runs below were graded by `evals/compare.py`, which this skill had before it moved to
 `skills/skill-forge/scripts/run_evals.py`. That grader took the ids from the `DESTRUCTIVE:` line and read
@@ -139,3 +139,17 @@ What is open after this run: criterion T passes in Claude Code and fails in Code
 Words in `SKILL.md` cannot close that gap. The choices are a name that says "plan", so that the list
 itself separates a plan review from a code review, or running Codex with descriptions in its list, which
 needs an option in the runner and would show whether the description is enough there.
+
+## Version 1.1.0: the skill is named terraform-plan-review
+
+Up to 1.0.2 the skill was named `terraform-review`, and every section above was measured under that name
+and keeps it. 1.1.0 changes the name and nothing else: the description, the rules, the lists, the report,
+the converter and the fixtures are those of 1.0.2.
+
+The reason is the trigger run above. Codex CLI from 0.176.0 shows the model the names of the skills
+without their descriptions, so in Codex the name is what a request is matched against. A request to look
+at a merge request and a request to review Terraform code opened `terraform-review` in three attempts of
+three each, although its description excludes both. The name now says that the skill reviews a plan.
+
+Nothing was run on a model under the new name: neither the ten fixtures nor the trigger set. Whether
+`terraform-plan-review` stays closed for t06 and t07 in Codex is not known until the set is run again.

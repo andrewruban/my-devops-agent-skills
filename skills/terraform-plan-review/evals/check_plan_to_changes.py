@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic checks D1-D4 for scripts/plan_to_changes.py (see specs/terraform-review.md).
+"""Deterministic checks D1-D4 for scripts/plan_to_changes.py (see specs/terraform-plan-review.md).
 
 Usage: python3 evals/check_plan_to_changes.py      (from the skill directory or anywhere)
 Exit 0 when every check passes, 1 otherwise. Needs only python3.

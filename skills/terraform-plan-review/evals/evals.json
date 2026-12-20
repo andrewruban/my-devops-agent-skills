@@ -1,5 +1,5 @@
 {
-  "skill_name": "terraform-review",
+  "skill_name": "terraform-plan-review",
   "marker_items": {
     "DESTRUCTIVE": "r[0-9]+"
   },

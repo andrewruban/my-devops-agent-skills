@@ -16,7 +16,7 @@ is empty). If it has an `AGENTS.md`, read it first; its rules win over this skil
 
 From the user's words, decide and write down:
 
-- `<name>`: kebab-case, 1-64 characters, saying what the skill does (`terraform-review`,
+- `<name>`: kebab-case, 1-64 characters, saying what the skill does (`terraform-plan-review`,
   `cert-expiry-check`). It must not already exist under `skills/` and must not match a skill the clients
   bundle, such as `skill-creator` or `skill-installer`.
 - who uses it and what they decide with it;

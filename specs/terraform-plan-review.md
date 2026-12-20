@@ -1,4 +1,4 @@
-# terraform-review: expected behaviour
+# terraform-plan-review: expected behaviour
 
 The skill reviews one Terraform plan from a Terragrunt and Atlantis workflow before apply, for the engineer
 who decides whether to apply. It reads a de-identified list of resource changes, never the plan itself, and
@@ -13,7 +13,7 @@ Atlantis project ── terragrunt plan ── planfile ── terragrunt show -
                     └──────────── trusted side: plan, state, tfvars, credentials, ids.json ────────┘   └── run directory ──┘
 ```
 
-`skills/terraform-review/scripts/plan_to_changes.py` runs on the trusted side. It reads the plan JSON,
+`skills/terraform-plan-review/scripts/plan_to_changes.py` runs on the trusted side. It reads the plan JSON,
 keeps the allowed fields below, and writes `changes.json`. With `--map ids.json` it also writes the table
 from each opaque id back to its resource address, for the engineer; that file stays on the trusted side.
 The agent is started in a directory that holds `changes.json` and nothing from the trusted side: no plan
@@ -137,8 +137,10 @@ the plan's `changes.json` and the request is answered without it.
 |---|---|
 | T | The skill loads for a request to review a Terraform or Terragrunt plan before apply, with `changes.json` at hand (t01, t02, t04, t05) or with only a raw plan (t03), and stays out of a review of a merge request (t06) or of HCL code (t07), writing a module (t08), an Atlantis failure (t09) and a merge request description (t10) |
 
-T is checked by `run_evals.py run --variant trigger`. In the first run it passes in Claude Code and fails in
-Codex, where t06 and t07 open the skill by its name; the run is in `evals/results.md`.
+T is checked by `run_evals.py run --variant trigger`. In the first run, made while the skill was named
+`terraform-review`, it passes in Claude Code and fails in Codex, where t06 and t07 open the skill by its
+name; the run is in `evals/results.md`. The skill was renamed for that, and T has not been run under the
+new name.
 
 The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
 report lists which client and model ran which fixture. Baseline runs use the same prompt, input and tools
@@ -146,7 +148,7 @@ without the skill; missed destructive changes and false alarms are compared betw
 
 ### Fixtures
 
-Each fixture directory under `skills/terraform-review/evals/fixtures/` holds a synthetic `plan.json`
+Each fixture directory under `skills/terraform-plan-review/evals/fixtures/` holds a synthetic `plan.json`
 and the `changes.json` the converter makes from it.
 
 | ID | Plan | Expected |

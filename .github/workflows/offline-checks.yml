@@ -24,5 +24,5 @@ jobs:
       - run: python3 -I skills/skill-forge/evals/check_run_evals.py
       - run: python3 -I skills/task-status/evals/check_git_evidence.py
       - run: python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
-      - run: python3 -I skills/terraform-review/evals/check_plan_to_changes.py
-      - run: python3 -I skills/terraform-review/evals/check_regressions.py
+      - run: python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
+      - run: python3 -I skills/terraform-plan-review/evals/check_regressions.py
