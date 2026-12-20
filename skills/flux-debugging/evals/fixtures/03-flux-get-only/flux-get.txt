@@ -1,0 +1,3 @@
+$ flux get helmreleases -n apps
+NAME     	REVISION	SUSPENDED	READY	MESSAGE
+service-a	1.4.0   	False    	False	<message removed during de-identification>

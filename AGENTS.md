@@ -38,6 +38,7 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 | jira-ticket-writer | `humanizer` skill (optional) |
 | terraform-review | `python3` on the trusted side for `scripts/plan_to_changes.py`; `claude` and/or `codex` CLI for `evals/compare.py` |
 | skill-forge | `python3`; `claude` and/or `codex` CLI for `scripts/run_evals.py` |
+| flux-debugging | nothing; reads de-identified files the user collected |
 | code-architect, research-economy | nothing |
 
 ## Develop a skill

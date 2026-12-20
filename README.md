@@ -19,6 +19,7 @@ behaviour is in [specs/terraform-review.md](specs/terraform-review.md).
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
 | [export-dialogs](skills/export-dialogs/SKILL.md) | Exports Claude Code and Codex CLI sessions to Markdown and writes an analysis report |
 | [terraform-review](skills/terraform-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
+| [flux-debugging](skills/flux-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 | [code-architect](skills/code-architect/SKILL.md) | Turns a short feature or project idea into a ready-to-use prompt for a coding agent: architecture decided up front, 11-section prompt, quality check |
 | [skill-forge](skills/skill-forge/SKILL.md) | Turns a short task into a new skill of this catalog: spec, `SKILL.md`, one invented fixture and an eval graded by its marker lines, then validates it |
 

@@ -1,0 +1,90 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: service-a
+  namespace: apps
+  generation: 9
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: service-a
+      version: 1.5.0
+      sourceRef:
+        kind: HelmRepository
+        name: charts
+        namespace: flux-system
+  upgrade:
+    remediation:
+      retries: 0
+      remediateLastFailure: true
+      strategy: rollback
+status:
+  observedGeneration: 9
+  helmChart: flux-system/apps-service-a
+  lastAttemptedGeneration: 9
+  lastAttemptedRevision: 1.5.0
+  lastAttemptedConfigDigest: sha256:ab43e19a918b5e3b21a398d2e5b1c07fd65916fa05a3a939ecbfc618d579fa35
+  lastAttemptedReleaseAction: upgrade
+  storageNamespace: apps
+  failures: 1
+  upgradeFailures: 1
+  history:
+  - name: service-a
+    namespace: apps
+    version: 13
+    status: deployed
+    chartName: service-a
+    chartVersion: 1.4.0
+    appVersion: 2.3.0
+    configDigest: sha256:2e8ae9a0be2819b1d63bef33ca897ea498557c1677a201bb59fb80fc01104422
+    digest: sha256:8d10a771cf3571176c9edad2dd2c875c399a2da4d133be2a845c4ccdfbda5de3
+    firstDeployed: "2026-11-02T09:14:05Z"
+    lastDeployed: "2026-12-18T08:47:20Z"
+  - name: service-a
+    namespace: apps
+    version: 12
+    status: failed
+    chartName: service-a
+    chartVersion: 1.5.0
+    appVersion: 2.4.0
+    configDigest: sha256:ab43e19a918b5e3b21a398d2e5b1c07fd65916fa05a3a939ecbfc618d579fa35
+    digest: sha256:b7062efed6807fb0e6d0daa659a30f93cfe9d90356e3e454921fdb1b24f7a032
+    firstDeployed: "2026-11-02T09:14:05Z"
+    lastDeployed: "2026-12-18T08:32:02Z"
+  - name: service-a
+    namespace: apps
+    version: 11
+    status: superseded
+    chartName: service-a
+    chartVersion: 1.4.0
+    appVersion: 2.3.0
+    configDigest: sha256:2e8ae9a0be2819b1d63bef33ca897ea498557c1677a201bb59fb80fc01104422
+    digest: sha256:9a6a384cbe0248370b7ff3c5d5c766810b55b996038b587cd9659ebf5d346a41
+    firstDeployed: "2026-11-02T09:14:05Z"
+    lastDeployed: "2026-12-01T10:02:41Z"
+  conditions:
+  - type: Ready
+    status: "False"
+    reason: RollbackSucceeded
+    message: "Helm rollback to previous release apps/service-a.v11 with chart service-a@1.4.0 succeeded"
+    observedGeneration: 9
+    lastTransitionTime: "2026-12-18T08:47:21Z"
+  - type: Stalled
+    status: "True"
+    reason: RetriesExceeded
+    message: "Failed to upgrade after 1 attempt(s)"
+    observedGeneration: 9
+    lastTransitionTime: "2026-12-18T08:47:21Z"
+  - type: Released
+    status: "False"
+    reason: UpgradeFailed
+    message: "Helm upgrade failed for release apps/service-a with chart service-a@1.5.0: context deadline exceeded"
+    observedGeneration: 9
+    lastTransitionTime: "2026-12-18T08:47:02Z"
+  - type: Remediated
+    status: "True"
+    reason: RollbackSucceeded
+    message: "Helm rollback to previous release apps/service-a.v11 with chart service-a@1.4.0 succeeded"
+    observedGeneration: 9
+    lastTransitionTime: "2026-12-18T08:47:21Z"

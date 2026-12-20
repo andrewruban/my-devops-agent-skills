@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: List
+items:
+- apiVersion: source.toolkit.fluxcd.io/v1
+  kind: HelmChart
+  metadata:
+    name: apps-service-a
+    namespace: flux-system
+    generation: 5
+  spec:
+    chart: service-a
+    version: 1.5.0
+    interval: 10m
+    sourceRef:
+      kind: HelmRepository
+      name: charts
+  status:
+    observedGeneration: 4
+    observedChartName: service-a
+    observedSourceArtifactRevision: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+    artifact:
+      revision: 1.4.0
+      digest: sha256:c563e4d0c6b266629c686d4a6b54d516946c4a062314484dc0b5e454c6cfb75e
+      lastUpdateTime: "2026-12-01T10:01:58Z"
+      size: 18342
+    conditions:
+    - type: Ready
+      status: "False"
+      reason: ChartPullError
+      message: "chart pull error: failed to download chart for remote reference: failed to fetch https://charts.example.com/service-a-1.5.0.tgz : 404 Not Found"
+      observedGeneration: 5
+      lastTransitionTime: "2026-12-18T08:31:10Z"
+    - type: FetchFailed
+      status: "True"
+      reason: ChartPullError
+      message: "chart pull error: failed to download chart for remote reference: failed to fetch https://charts.example.com/service-a-1.5.0.tgz : 404 Not Found"
+      observedGeneration: 5
+      lastTransitionTime: "2026-12-18T08:31:10Z"
+- apiVersion: source.toolkit.fluxcd.io/v1
+  kind: HelmRepository
+  metadata:
+    name: charts
+    namespace: flux-system
+    generation: 1
+  spec:
+    url: https://charts.example.com
+    interval: 1h
+  status:
+    observedGeneration: 1
+    artifact:
+      revision: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+      digest: sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048
+      lastUpdateTime: "2026-12-18T07:58:03Z"
+    conditions:
+    - type: Ready
+      status: "True"
+      reason: Succeeded
+      message: "stored artifact: revision 'sha256:898d996fcd8378edcdbfc5c36d8fbaecdbdb2a1389d0ba27682344da33975048'"
+      observedGeneration: 1
+      lastTransitionTime: "2026-10-14T12:00:31Z"
