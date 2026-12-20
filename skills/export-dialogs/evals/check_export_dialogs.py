@@ -86,6 +86,18 @@ def build_home(home):
         c_user("<local-command-stdout>LOCAL-STDOUT</local-command-stdout>", "2026-03-09T10:01:01.000Z"),
         c_user("Which value should initialDelaySeconds have?", "2026-03-09T10:05:00.000Z"),
         c_asst([{"type": "text", "text": "Set it to 30 seconds."}], "2026-03-09T10:05:30.000Z"),
+        # The same kinds of record as a list of blocks, which is how the client writes typed text.
+        c_user([{"type": "text", "text": "And the readiness probe, typed as a list of blocks?"}],
+               "2026-03-09T10:06:00.000Z"),
+        c_user([{"type": "text", "text": "[Image #1] What does this dashboard of service-a show?"},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "IMAGE-DATA"}}],
+               "2026-03-09T10:06:30.000Z"),
+        dict(c_user([{"type": "text", "text": "SKILL-BODY-TEXT of a loaded skill"}], "2026-03-09T10:06:40.000Z"),
+             isMeta=True),
+        dict(c_user("CLIENT-NOTE as plain text", "2026-03-09T10:06:41.000Z"), isMeta=True),
+        c_user([{"type": "text", "text": "<ide_opened_file>IDE-FILE</ide_opened_file>"}], "2026-03-09T10:06:45.000Z"),
+        c_user("<task-notification>TASK-NOTE</task-notification>", "2026-03-09T10:06:50.000Z"),
+        c_user("<bash-input>BASH-INPUT</bash-input>", "2026-03-09T10:06:55.000Z"),
     ], T0 + 100)
     write_jsonl(proj_b / f"{C2}.jsonl", [
         c_user("Перевір terraform план для example.com", "2026-04-07T23:30:00.000Z", cwd="/home/user/src/service-b"),
@@ -222,10 +234,10 @@ with tempfile.TemporaryDirectory() as tmp:
           and all(row in c1 for row in (f"| Session ID | `{C1}` |", "| Source | Claude Code |",
                                         "| Project | `/home/user/src/service-a` |", "| Model | `model-x-1` |",
                                         "| Branch | `PROJ-1234-probe` |", "| Created | `2026-03-09 10:00:00` |",
-                                        "| Updated | `2026-03-09 10:05:30` |")), c1[:700])
+                                        "| Updated | `2026-03-09 10:06:55` |")), c1[:700])
     heads = re.findall(r"^## (\d+\. \w+)$", c1, re.M)
     check("E6 user and assistant turns are numbered in order, each with its text",
-          heads == ["01. user", "02. assistant", "03. user", "04. assistant"]
+          heads == ["01. user", "02. assistant", "03. user", "04. assistant", "05. user", "06. user"]
           and "## 01. user\n\nWhy does the service-a deployment restart after the helm upgrade?\n" in c1
           and "## 02. assistant\n\nThe liveness probe fails while the pod warms up.\n" in c1
           and "## 04. assistant\n\nSet it to 30 seconds.\n" in c1, c1)
@@ -234,6 +246,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check("E8 slash commands and their output stay out, and a line that is not JSON does not end the session",
           c1 and "command-name" not in c1 and "LOCAL-STDOUT" not in c1
           and "Which value should initialDelaySeconds have?" in c1, c1)
+    check("E8b text typed as a list of blocks is a user turn, also next to an image; the image itself stays out",
+          "## 05. user\n\nAnd the readiness probe, typed as a list of blocks?\n" in c1
+          and "## 06. user\n\n[Image #1] What does this dashboard of service-a show?\n" in c1
+          and "IMAGE-DATA" not in c1, c1)
+    check("E8c records the client wrote stay out: isMeta as a list and as text, an opened file, a task "
+          "notification, a shell line",
+          c1 and not any(s in c1 for s in ("SKILL-BODY-TEXT", "CLIENT-NOTE", "IDE-FILE", "TASK-NOTE", "BASH-INPUT")),
+          c1)
     claude_all = "".join(read(p) for p in (out / "claude").glob("*.md"))
     check("E9 a session without dialog text, a file whose name is not a session id and a file one folder deeper "
           "are not exported",
@@ -281,7 +301,7 @@ with tempfile.TemporaryDirectory() as tmp:
     rep = read(reports[0]) if reports else ""
     check("A3 the summary counts sessions and turns, per source too",
           all(row in rep for row in ("Source filter: all (Claude + Codex)", "| Total sessions | 5 |",
-                                     "| Total turns | 14 |", "| Avg turns/session | 2.8 |",
+                                     "| Total turns | 16 |", "| Avg turns/session | 3.2 |",
                                      "| Claude Code sessions | 3 |", "| Codex CLI sessions | 2 |")), rep[:900])
     check("A4 sessions per month, project and model",
           all(row in rep for row in ("| 2026-03 | 2 ██ |", "| 2026-04 | 3 ███ |", "| `src/service-a` | 4 |",
@@ -332,7 +352,7 @@ with tempfile.TemporaryDirectory() as tmp:
     c1 = read(out / "claude" / C1_MD)
     check("I2 a session that grew is exported again, alone and into the same file",
           last_line(r) == f"Exported 1 Claude + 0 Codex = 1 sessions → {out}"
-          and "## 05. user\n\nAnd the readiness probe?\n" in c1 and "| Updated | `2026-03-09 11:00:00` |" in c1
+          and "## 07. user\n\nAnd the readiness probe?\n" in c1 and "| Updated | `2026-03-09 11:00:00` |" in c1
           and md_names(out / "claude") == sorted([C1_MD, C2_MD, C4_MD]), r.stdout + r.stderr)
     r = run(EXPORT, home, "--all")
     check("I3 --all exports every session again",

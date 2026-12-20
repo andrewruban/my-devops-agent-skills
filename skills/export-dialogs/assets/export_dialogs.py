@@ -174,6 +174,9 @@ _SKIP_PREFIXES = (
     "<system",
     "<local-command-caveat>",
     "<local-command-stdout>",
+    "<local-command-stderr>",
+    "<task-notification>",
+    "<bash-",
     "<command-name>",
     "<command-message>",
     "<command-args>",
@@ -239,8 +242,16 @@ def parse_claude_session(jsonl_path: pathlib.Path) -> dict | None:
 
                 # User turn
                 if obj.get("type") == "user" and role == "user":
+                    if obj.get("isMeta"):
+                        continue  # written by the client, such as the body of a loaded skill
+                    if isinstance(content, list):
+                        # Typed text arrives as a list of text blocks, with an image block next to a
+                        # pasted image. A list of tool results has no text block and is skipped.
+                        content = "\n\n".join(
+                            b["text"] for b in content
+                            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
                     if not isinstance(content, str):
-                        continue  # tool_result list — skip
+                        continue
                     text = content.strip() if content else ""
                     if not text:
                         continue
