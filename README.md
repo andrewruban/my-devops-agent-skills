@@ -327,14 +327,14 @@ python3 $R grade $S --out $O
   keeping it awake is up to you.
 
 Nine skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
-set of `humanizer` has not been run yet. The last run of each of the other eight, as cases that pass out
-of the requests in the set:
+last run of each, as cases that pass out of the requests in the set:
 
 | Skill | Claude Code | Codex, names only | Codex, with descriptions |
 |---|---|---|---|
 | [ai-second-opinion](skills/ai-second-opinion/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
 | [evidence-research](skills/evidence-research/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
 | [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/evals/results.md) | 10 of 10 | 8 of 10 | 10 of 10 |
+| [humanizer](skills/humanizer/evals/results.md) | 10 of 10 | 9 of 10 | 10 of 10 |
 | [jira-task-status](skills/jira-task-status/evals/results.md) | 10 of 10 | 7 of 10 | 10 of 10 |
 | [jira-ticket-writer](skills/jira-ticket-writer/evals/results.md) | 8 of 8 | 8 of 8 | 8 of 8 |
 | [skill-forge](skills/skill-forge/evals/results.md) | 10 of 10 | 9 of 10 | 10 of 10 |
@@ -346,14 +346,16 @@ of the requests in the set:
   request that missed. The Codex columns of `terraform-plan-review` are from an earlier round of the same
   two days, with three attempts for every request. `jira-task-status` was run again in Claude Code and
   in Codex with descriptions on 2026-12-21, after its description gained a sentence; its column with
-  names only is from before, since that list does not show the description. Each `results.md` has the
-  table per request and what the misses were.
+  names only is from before, since that list does not show the description. The set of `humanizer` was
+  run on 2026-12-21, after the skill joined the catalog. Each `results.md` has the table per request and
+  what the misses were.
 - **In Claude Code every case passes.** One attempt in the whole round was wrong: a how-to question
   about `kubectl` loaded `evidence-research` once in three.
 - **Codex as it installs shows the model the names of the skills, and the misses are requests that share
   a word with a name**: a stuck Kustomization opens `flux-helmrelease-debugging`, a review of a merge
   request opens `terraform-plan-review` and `jira-task-status`, a request to install the skills opens
-  `skill-forge`.
+  `skill-forge`. One miss shares no word with the name: a request to write a LinkedIn post opens
+  `humanizer`, three attempts of three.
 - **With descriptions in Codex's list every case passes.** One failed before, of `jira-task-status`:
   asked to list a sprint, Codex looked for a way to reach Jira and printed the first lines of the skill's
   file in two attempts of three, which the runner counts as a load. With "Not for ... changing an issue
@@ -366,7 +368,8 @@ of the requests in the set:
   subscription. Codex reports tokens, not cost: about 5.6 million input tokens for the thirteen runs of
   this round, nine tenths of them cached. On a ChatGPT login three sets run at the same time used up the
   plan's usage limit in one evening, so run Codex sets one after another. The second run of
-  `jira-task-status` added $0.89 and about 0.64 million input tokens.
+  `jira-task-status` added $0.89 and about 0.64 million input tokens, the set of `humanizer` $0.90 and
+  about 0.54 million.
 
 How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 
