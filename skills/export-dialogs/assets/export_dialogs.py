@@ -16,8 +16,10 @@ exported again, or removed when the new export has another name (a Codex thread 
 Anything else found under the name of a new export is kept as <name>.edited.md: a file changed since its
 export, a symbolic link, a file no entry accounts for. A changed file under an earlier name stays where
 it is. An entry written before digests were recorded takes the digest of its file as it stands, unless
-the file is newer than `_meta_sessions.json`; such a file under an earlier name is kept as well. A change
-made to a file before that, and before a later export run, cannot be told from the export.
+the file is newer than `_meta_sessions.json`: that file was changed after the last export run, its entry
+is marked `changed`, and it is kept when its session is exported again, however many runs later. A file
+of such an entry under an earlier name is kept as well. A change made before a later export run of the
+version without digests cannot be told from the export.
 Each file is written under a temporary name and renamed, so a failed write leaves the earlier one whole.
 """
 
@@ -106,17 +108,22 @@ def _plain_name(name) -> bool:
 def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None:
     """Entries written before digests were recorded take the digest of their file as it stands, marked
     `adopted`, so that a later change to the file is seen. A file newer than the metadata was changed
-    after the last export run and is not adopted."""
+    after the last export run: its entry is marked `changed` and never takes a digest this way, in this
+    run or a later one, so the file is kept when its session is exported again."""
     try:
         last_run = meta_path.stat().st_mtime
     except OSError:
         return
     for entry in meta.values():
-        if not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or not _plain_name(entry.get("filename")):
+        if (not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or entry.get("changed")
+                or not _plain_name(entry.get("filename"))):
             continue
         path = output_dir / entry["filename"]
         try:
-            if path.is_symlink() or not path.is_file() or path.stat().st_mtime > last_run + 2:
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.stat().st_mtime > last_run:
+                entry["changed"] = True
                 continue
             entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
             entry["adopted"] = True
@@ -153,7 +160,8 @@ def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, s
 
 def _move_aside(path: pathlib.Path) -> pathlib.Path:
     """Give what stands at `path` a second name next to it, <stem>.edited.md or <stem>.edited-N.md, one that
-    nothing has, and return it. A plain file keeps its first name too until the caller replaces it."""
+    nothing has. Returns (that name, whether the first name is gone): a plain file keeps its first name
+    too, as a second link, until the caller replaces it; where links cannot be made it is renamed."""
     n = 0
     while True:
         n += 1
@@ -163,7 +171,7 @@ def _move_aside(path: pathlib.Path) -> pathlib.Path:
         if not path.is_symlink():
             try:
                 os.link(path, aside)  # refuses a name that was taken in the meantime
-                return aside
+                return aside, False
             except FileExistsError:
                 continue
             except OSError:
@@ -171,7 +179,7 @@ def _move_aside(path: pathlib.Path) -> pathlib.Path:
         if os.path.lexists(aside):
             continue
         os.rename(path, aside)
-        return aside
+        return aside, True
 
 
 def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str,
@@ -181,24 +189,29 @@ def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, se
     out_path = output_dir / filename
     data = text.encode("utf-8")
     own = (entry or {}).get("filename") == filename and _as_exported(out_path, entry)
-    if os.path.lexists(out_path) and not own:
-        if out_path.is_dir() and not out_path.is_symlink():
-            raise IsADirectoryError(f"{out_path} is a folder")
-        notes.append(f"kept what was at {filename} as {_move_aside(out_path).name}")
+    if os.path.lexists(out_path) and not own and out_path.is_dir() and not out_path.is_symlink():
+        raise IsADirectoryError(f"{out_path} is a folder")
     fd, tmp = tempfile.mkstemp(dir=output_dir, prefix=".export-", suffix=".tmp")
+    aside, gone = None, False
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         mask = os.umask(0)
         os.umask(mask)
         os.chmod(tmp, 0o666 & ~mask)
+        if os.path.lexists(out_path) and not own:  # only now, with the new export whole on disk
+            aside, gone = _move_aside(out_path)
         os.replace(tmp, out_path)  # in one step, and in place of a link, not through it
     except BaseException:
         try:
             os.unlink(tmp)
         except OSError:
             pass
+        if gone and not os.path.lexists(out_path):
+            os.rename(aside, out_path)  # the kept file goes back under its own name
         raise
+    if aside is not None:
+        notes.append(f"kept what was at {filename} as {aside.name}")
     note = drop_previous(output_dir, entry, filename, session_id)
     if note:
         notes.append(note)

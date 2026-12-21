@@ -436,6 +436,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I5g a write that fails leaves the earlier file whole and no temporary file behind",
           raised and read(box / "there.md") == mine and not [f.name for f in box.iterdir() if f.name.endswith(".tmp")],
           sorted(f.name for f in box.iterdir()))
+    real_link = mod.os.link
+
+    def no_links(*_, **__):
+        raise OSError(1, "Operation not permitted")
+
+    (box / "plain.md").write_text("Mine, where links cannot be made.\n", encoding="utf-8")
+    mod.os.link, mod.os.replace = no_links, no_space
+    try:
+        mod.write_export(box, None, "plain.md", C1, mine)
+        raised = False
+    except OSError:
+        raised = True
+    finally:
+        mod.os.link, mod.os.replace = real_link, real_replace
+    check("I5h and the same where links cannot be made: the file is back under its own name",
+          raised and read(box / "plain.md") == "Mine, where links cannot be made.\n"
+          and not (box / "plain.edited.md").exists()
+          and not [f.name for f in box.iterdir() if f.name.endswith(".tmp")], sorted(f.name for f in box.iterdir()))
+    mod.os.link = no_links
+    try:
+        _, notes = mod.write_export(box, None, "plain.md", C1, mine)
+    finally:
+        mod.os.link = real_link
+    check("I5i where links cannot be made, a kept file is renamed and the export takes its name",
+          read(box / "plain.edited.md") == "Mine, where links cannot be made.\n" and read(box / "plain.md") == mine
+          and any("plain.edited.md" in n for n in notes), notes)
     note = mod.drop_previous(box, {"filename": "mine.md", "sha256": sha}, "new.md", C1)
     check("I5d an earlier file that is still what the export wrote is removed",
           note is None and not (box / "mine.md").exists(), note)
@@ -547,13 +573,19 @@ with tempfile.TemporaryDirectory() as tmp:
     os.utime(c4_path, (last_run - 100, last_run - 100))
     with c2_path.open("a", encoding="utf-8") as fh:
         fh.write("\nA note written after the last export.\n")
-    os.utime(c2_path, (last_run + 100, last_run + 100))
+    os.utime(c2_path, (last_run + 1, last_run + 1))  # one second after the last run is after it
+    between = run(EXPORT, home)  # exports nothing, and writes the metadata anew
+    marked = read_json(out / "claude" / "_meta_sessions.json")[C2]
+    check("I9a a run that does not export the session marks such an entry and gives it no digest",
+          last_line(between) == f"Exported 0 Claude + 0 Codex = 0 sessions → {out}"
+          and marked.get("changed") is True and "sha256" not in marked, marked)
     grow(proj_b / f"{C2}.jsonl", "And the state lock?", T0 + 700)
     grow(proj_a / f"{C4}.jsonl", "And one more review?", T0 + 701)
     r = run(EXPORT, home)
     c2_aside = C2_MD[:-len(".md")] + ".edited.md"
     meta_c = read_json(out / "claude" / "_meta_sessions.json")
-    check("I9 without a digest, a file newer than the last export run is kept when its session is exported again",
+    check("I9 without a digest, a file newer than the last export run is kept when its session is exported "
+          "again, also after a run in between",
           last_line(r) == f"Exported 2 Claude + 0 Codex = 2 sessions → {out}"
           and "A note written after the last export." in read(out / "claude" / c2_aside)
           and "And the state lock?" in read(c2_path) and "A note written" not in read(c2_path),
