@@ -313,11 +313,15 @@ with tempfile.TemporaryDirectory() as tmp:
         made = False
     if made:
         (four / "SKILL.md").write_text(SKILL.format(version="0.3.0", body="With an odd file.").replace("demo-skill", "demo-four"))
-        p = install_four()
-        line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+        # What it prints may hold the name, so the output is read as bytes.
+        p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                            "claude", "--project", str(project), "demo-four"], env=dict(ENV, HOME=str(home)),
+                           capture_output=True)
+        said = (p.stdout + p.stderr).decode("utf-8", "replace")
+        line = next((l for l in said.splitlines() if l.startswith("replaced")), "")
         check("I17 a skill with such a file installs, and the line is printed as for any uncommitted copy",
               p.returncode == 0 and "-> 0.3.0" in line and "is moved aside" in line
-              and os.path.exists(os.fsencode(target / "assets") + b"/a\xff.txt"), p.stdout + p.stderr)
+              and os.path.exists(os.fsencode(target / "assets") + b"/a\xff.txt"), said)
     else:
         print("skip  I17 a skill with a file whose name is no UTF-8: this filesystem takes no such name")
 
