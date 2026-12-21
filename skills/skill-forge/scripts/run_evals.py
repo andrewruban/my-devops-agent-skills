@@ -42,6 +42,11 @@ client loads a skill:
           which SKILL.md is opened. --codex-descriptions puts the descriptions back in the list.
 meta.json also lists `skills_answered`: the skills whose stand-in line is in the answer. A skill with
 `disable-model-invocation: true` never loads by description, so the run refuses it.
+`grade` counts, for a Codex run, the attempts where the skill was opened and not followed: its SKILL.md
+was opened, which is a load, and the answer does not carry the stand-in's line. Codex may have opened the
+file to look for something else, or done the task without the skill. The count changes no verdict: it is
+printed next to the case, in the list of misses and in a NOTE, and stands in results.json as
+`opened_not_followed`. Attempts recorded before `skills_answered` existed are not counted.
   --with DIR        also install, as stand-ins, the skill in DIR or every skill in the catalog folder DIR,
                     so the query can go to a neighbour instead; repeat for several folders
   --codex-descriptions
@@ -472,7 +477,7 @@ def trigger_attempt(args, case, attempt_dir, src, installed_name, others, about)
     meta.update(about, query=case["query"], should_trigger=case["should_trigger"], neighbours=sorted(others),
                 skill_digest=hashlib.sha256(frontmatter_text(src).encode()).hexdigest()[:12],
                 stand_in_code=code_word, skills_loaded=loaded, skills_read=read, skills_answered=answered,
-                triggered=installed_name in loaded,
+                skill_name=installed_name, triggered=installed_name in loaded,
                 skill_listed=None if listed is None else installed_name in listed)
     (attempt_dir / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     return code
@@ -614,21 +619,41 @@ def graded_attempts(run_dir, evals, items, triggers, skipped):
             yield case["name"], att, meta, [("TRIGGER", want, got, got == want)]
 
 
+def opened_not_followed(meta, name):
+    """Whether a Codex trigger attempt loaded the skill only by opening its SKILL.md: the answer does not
+    carry the stand-in's line. False for Claude Code, where an opened file is no load, and for an attempt
+    recorded before `skills_answered` existed, which cannot tell."""
+    return (meta.get("client") == "codex" and meta.get("variant") == "trigger" and meta.get("exit") == 0
+            and bool(meta.get("triggered")) and isinstance(meta.get("skills_answered"), list)
+            and (meta.get("skill_name") or name) not in meta["skills_answered"])
+
+
 def grade(args, skill_dir):
     triggers = load_triggers(skill_dir, required=False)
+    skill_md = skill_dir / "SKILL.md"
+    own_name = (frontmatter_name(skill_dir) if skill_md.is_file() else None) or skill_dir.name
     has_evals = (skill_dir / "evals" / "evals.json").exists()
     _, evals, items = load(skill_dir) if has_evals or not triggers else (None, [], {})
     out = pathlib.Path(args.out).resolve()
     if not out.is_dir():
         fail(f"{out} is not a folder")
     rows, runs, cells, skipped = [], {}, {}, dict(ungraded=0, stale=0)
+    unfollowed = {}  # (case, run) -> attempts where Codex opened the skill and did not follow it
     for run_dir in sorted(p for p in out.iterdir() if p.is_dir()):
         for case_name, att, meta, pairs in graded_attempts(run_dir, evals, items, triggers, skipped):
             variant = meta.get("variant") or ("skill" if run_dir.name.endswith("-skill") else "baseline")
             source = meta.get("skill_source") or (ON_DISK if variant == "skill" else None)
             r = runs.setdefault(run_dir.name, dict(gated=variant != "baseline" and source == ON_DISK, skill=set(),
                                                    attempts=0, right=0, unparsed=0, invoked=0, markers={},
-                                                   costs=[], walls=[]))
+                                                   costs=[], walls=[], codex_trigger=False, loads=0,
+                                                   unfollowed=0))
+            is_trigger = any(marker == "TRIGGER" for marker, *_ in pairs)
+            onf = is_trigger and opened_not_followed(meta, own_name)
+            if is_trigger and meta.get("client") == "codex":
+                r["codex_trigger"] = True
+                r["loads"] += bool(meta.get("triggered")) and meta.get("exit") == 0
+                r["unfollowed"] += onf
+                unfollowed[(case_name, run_dir.name)] = unfollowed.get((case_name, run_dir.name), 0) + onf
             if source:
                 r["skill"].add(f"{source} {meta.get('skill_digest') or ''}".strip())
             r["attempts"] += 1
@@ -651,13 +676,16 @@ def grade(args, skill_dir):
                                  status="unparsed" if got is None else ("ok" if ok else "FAIL"),
                                  gated=r["gated"], invoked=meta.get("skill_invoked"), exit=meta.get("exit"),
                                  wall_s=meta.get("wall_s"), cost_usd=meta.get("cost_usd"),
-                             loaded=meta.get("skills_loaded")))
+                                 loaded=meta.get("skills_loaded"), opened_not_followed=onf))
     summary = {name: dict(gated=r["gated"], skill=sorted(r["skill"]), attempts=r["attempts"], right=r["right"],
                           unparsed=r["unparsed"], skill_invoked=r["invoked"],
                           markers={m: {"right": a, "of": b} for m, (a, b) in r["markers"].items()},
                           mean_cost_usd=round(statistics.mean(r["costs"]), 4) if r["costs"] else None,
                           median_wall_s=statistics.median(r["walls"]) if r["walls"] else None)
                for name, r in runs.items()}
+    for name, r in runs.items():
+        if r["codex_trigger"]:
+            summary[name]["opened_not_followed"] = r["unfollowed"]
     # A trigger case passes by its share of right attempts: at least half when the query should trigger,
     # more than half when it should not.
     trigger_cases = []
@@ -669,6 +697,8 @@ def grade(args, skill_dir):
                 trigger_cases.append(dict(run=run_name, case=case["name"], query=case["query"],
                                           should_trigger=case["should_trigger"], right=right, attempts=of,
                                           passed=passed, gated=summary[run_name]["gated"]))
+                if (case["name"], run_name) in unfollowed:
+                    trigger_cases[-1]["opened_not_followed"] = unfollowed[(case["name"], run_name)]
     (out / "results.json").write_text(json.dumps({"runs": summary, "rows": rows, "trigger_cases": trigger_cases},
                                                  indent=2) + "\n")
 
@@ -703,6 +733,8 @@ def grade(args, skill_dir):
             query = re.sub(r"\s+", " ", case["query"]).replace("|", "/")
             want = f"TRIGGER: {'yes' if case['should_trigger'] else 'no'}, \"{query[:70]}{'...' if len(query) > 70 else ''}\""
             got = ["{}/{}".format(*cells[(case["name"], n)]) if (case["name"], n) in cells else "-" for n in names]
+            got = [g + (f", opened and not followed in {unfollowed[(case['name'], n)]}"
+                        if unfollowed.get((case["name"], n)) else "") for g, n in zip(got, names)]
             print(f"| {case['name']} | {want} | " + " | ".join(got) + " |")
 
     misses = [r for r in rows if r["status"] != "ok"]
@@ -712,11 +744,18 @@ def grade(args, skill_dir):
             got = "(no line)" if r["got"] is None else r["got"]
             if r["got"] == "no" and r["loaded"]:
                 got += f", loaded {', '.join(r['loaded'])}"
+            if r["got"] == "yes" and r["opened_not_followed"]:
+                got += ", opened and not followed"
             print(f"| {r['run']} | {r['case']} | {r['attempt']} | {r['marker']} | {r['expected']} | {got} |")
 
     for name, s in summary.items():
         if len(s["skill"]) > 1:
             print(f"\nWARN: {name} mixes attempts of different skill contents: {'; '.join(s['skill'])}")
+    for name, r in runs.items():
+        if r["unfollowed"]:
+            print(f"\nNOTE: {name}: in {r['unfollowed']} of the {r['loads']} attempt(s) that count as a load, "
+                  "Codex opened the skill's SKILL.md and the answer does not carry the stand-in's line. Read "
+                  "the log of such an attempt before taking it for a use of the skill")
     if skipped["ungraded"]:
         print(f"\nNOTE: {skipped['ungraded']} attempt(s) of evals without expected_markers or check were not graded")
     if skipped["stale"]:
