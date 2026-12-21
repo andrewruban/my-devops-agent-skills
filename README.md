@@ -320,8 +320,10 @@ python3 $R grade $S --out $O
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
 - A trigger attempt without an answer is ended after 300 seconds and counts as a miss; an eval attempt
-  gets 900, and `--timeout` sets either. The clock does not run while the machine sleeps, so keep it
-  awake for a run: on macOS, `caffeinate -i python3 $R run ...`.
+  gets 900, and `--timeout` sets either. The clock does not run while the machine sleeps, so on macOS
+  `run` holds off idle sleep while it lasts (`caffeinate -i`, ended with the run) and says so in one
+  line; `--allow-sleep` turns that off. A closed lid still puts the machine to sleep, and on Linux
+  keeping it awake is up to you.
 
 Eight skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
 last run of each set, as cases that pass out of the requests in the set:

@@ -142,6 +142,13 @@ with tempfile.TemporaryDirectory() as tmp:
     for client, folder in (("claude", ".claude"), ("codex", ".agents")):
         (bin_dir / client).write_text(FAKE.format(client=client, folder=folder))
         (bin_dir / client).chmod(0o755)
+    # A stand-in for macOS's caffeinate too, so that the checks hold off nobody's sleep; it notes how it
+    # was called when asked to.
+    (bin_dir / "caffeinate").write_text(
+        "#!/usr/bin/env python3\nimport json, os, sys\n"
+        "if os.environ.get('STANDIN_AWAKE_FILE'):\n"
+        "    open(os.environ['STANDIN_AWAKE_FILE'], 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n")
+    (bin_dir / "caffeinate").chmod(0o755)
     env = dict(os.environ, **GIT_ENV, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
                CODEX_HOME=str(tmp / "codex-home"))
 
@@ -494,6 +501,23 @@ with tempfile.TemporaryDirectory() as tmp:
           and "| claude-trigger | t01 | 1 | TRIGGER | yes | (no line) |" in text2 and code2 == 1, text + text2)
     code, text = trigger("--cases", "01", "--timeout", "0", to=slow)
     check("T17 --timeout 0 is a setup error", code == 2 and "--timeout" in text, text)
+
+    # On macOS a run holds off idle sleep through caffeinate, for as long as the runner's process lives.
+    if sys.platform == "darwin":
+        noted = tmp / "awake.jsonl"
+        code, text = trigger("--cases", "01", to=slow, extra={"STANDIN_AWAKE_FILE": str(noted), "STANDIN_SLEEP": "1"})
+        calls = [json.loads(line) for line in noted.read_text().splitlines()] if noted.exists() else []
+        check("T18 a run starts caffeinate -i -w with its own process id, and says so",
+              code == 0 and len(calls) == 1 and calls[0][:2] == ["-i", "-w"] and calls[0][2].isdigit()
+              and "holding off idle sleep" in text, (calls, text))
+        code, text = trigger("--cases", "01", "--allow-sleep", to=slow,
+                             extra={"STANDIN_AWAKE_FILE": str(noted), "STANDIN_SLEEP": "1"})
+        code2, text2, results = tgrade(to=slow)
+        calls = [json.loads(line) for line in noted.read_text().splitlines()] if noted.exists() else []
+        check("T18 --allow-sleep starts none, and neither does grade",
+              code == 0 and len(calls) == 1 and "holding off idle sleep" not in text + text2, (calls, text + text2))
+    else:
+        print("skip  T18 a run holds off idle sleep: caffeinate is a macOS command")
 
     code, text = trigger("--cases", "02", extra={"STANDIN_FAIL": "no sandbox"})
     code2, text2, results = tgrade()

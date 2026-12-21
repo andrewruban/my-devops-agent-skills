@@ -7,6 +7,7 @@ Usage:
   run_evals.py run   SKILL_DIR --client claude|codex --variant baseline|skill|trigger --out DIR
                      [--cases 01,02] [--repeat N] [--append] [--ref REF | --skill-from DIR] [--label NAME]
                      [--with DIR ...] [--codex-descriptions] [--model M] [--write] [--timeout SECONDS]
+                     [--allow-sleep]
   run_evals.py grade SKILL_DIR --out DIR
 
 SKILL_DIR/evals/evals.json lists the evals. Each has a `name`, a `prompt`, `files` (paths under
@@ -87,7 +88,10 @@ miss, like any attempt whose client failed. The default is 900 for an eval and 3
 which is one short model call (the longest of some 260 recorded ones took 103 seconds); meta.json
 records the limit as `timeout_s`. The clock is the one the machine runs by: on macOS it stands still
 while the machine sleeps, so an attempt caught by sleep neither ends nor times out until the machine
-has been awake that long. Keep the machine awake for a run, on macOS with `caffeinate -i`.
+has been awake that long. On macOS `run` therefore holds off idle sleep while it lasts: it starts
+`caffeinate -i -w <its own pid>`, which ends when the run does, however it ends, and says so in one
+line on stderr. The display may still sleep, and closing the lid still puts the machine to sleep.
+--allow-sleep leaves the machine's sleep alone. Elsewhere, keeping the machine awake is up to you.
 
 These limits are defence in depth, not a security boundary: run evals on fixtures you wrote. For fixtures
 from elsewhere, run this in a container or VM.
@@ -140,6 +144,20 @@ LOADED: {name} {code}
 
 EVAL_TIMEOUT = 900  # seconds an eval attempt may take
 TRIGGER_TIMEOUT = 300  # a trigger attempt is one short model call
+
+
+def stay_awake():
+    """On macOS, hold off idle sleep for as long as this process lives. `caffeinate -i -w PID` ends by
+    itself when the process PID does, also when that one is killed. Returns the caffeinate process, or
+    None where there is no such command or it does not start."""
+    exe = shutil.which("caffeinate") if sys.platform == "darwin" else None
+    if not exe:
+        return None
+    try:
+        return subprocess.Popen([exe, "-i", "-w", str(os.getpid())], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
 
 
 def fail(message):
@@ -805,6 +823,8 @@ def main():
                    help="codex: list skills to the model with their descriptions, not by name alone")
     r.add_argument("--model")
     r.add_argument("--write", action="store_true", help="let the agent write files in its work directory")
+    r.add_argument("--allow-sleep", action="store_true",
+                   help="macOS: do not hold off idle sleep while the run lasts")
     r.add_argument("--timeout", type=int, metavar="SECONDS",
                    help=f"end an attempt without an answer after this long; default {EVAL_TIMEOUT}, "
                         f"and {TRIGGER_TIMEOUT} for --variant trigger")
@@ -835,7 +855,16 @@ def main():
         fail("--codex-descriptions goes with --variant skill or trigger: a baseline run installs no skill")
     if args.skill_from and not args.label:
         fail("--skill-from needs --label, which names the run")
-    sys.exit(run(args, skill_dir))
+    keeper = None if args.allow_sleep else stay_awake()
+    if keeper:
+        print("run_evals: holding off idle sleep while this run lasts (caffeinate -i); --allow-sleep leaves it alone",
+              file=sys.stderr, flush=True)
+    try:
+        code = run(args, skill_dir)
+    finally:
+        if keeper:
+            keeper.terminate()
+    sys.exit(code)
 
 
 if __name__ == "__main__":
