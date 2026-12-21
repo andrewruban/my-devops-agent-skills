@@ -337,7 +337,8 @@ with tempfile.TemporaryDirectory() as tmp:
             os.unlink(copied)
         buf = io.BytesIO()
         keep = sys.stdout, sys.argv, os.environ.get("HOME")
-        sys.stdout = io.TextIOWrapper(buf, encoding="utf-8", errors="strict")
+        strict = sys.stdout = io.TextIOWrapper(buf, encoding="utf-8", errors="strict")
+        printed = b""
         sys.argv = ["install-project.py", "--client", "claude", "--project", str(project), "demo-four"]
         os.environ["HOME"] = str(home)
         try:
@@ -345,7 +346,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 code = mod.main()
             except Exception as e:
                 code = e
-            sys.stdout.flush()
+            strict.flush()
+            printed = buf.getvalue()
         finally:
             sys.stdout, sys.argv = keep[0], keep[1]
             if keep[2] is None:
@@ -353,8 +355,8 @@ with tempfile.TemporaryDirectory() as tmp:
             else:
                 os.environ["HOME"] = keep[2]
         check("I18 a conflict that lists such a file prints its name as the bytes it is",
-              code == 1 and b"CONFLICT" in buf.getvalue() and b"a\xff.txt" in buf.getvalue(),
-              (repr(code), buf.getvalue().decode("utf-8", "replace")))
+              code == 1 and b"CONFLICT" in printed and b"a\xff.txt" in printed,
+              (repr(code), printed.decode("utf-8", "replace")))
     else:
         print("skip  I17, I18 a skill with a file whose name is no UTF-8: this filesystem takes no such name")
 
