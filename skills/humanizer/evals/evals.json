@@ -1,0 +1,109 @@
+{
+  "skill_name": "humanizer",
+  "evals": [
+    {
+      "id": 1,
+      "name": "01-release-note",
+      "prompt": "draft.md in the current directory is a release note I'm about to post, and it sounds like ChatGPT wrote it. Rewrite it so that it reads like a person wrote it. Don't change any fact and don't add any. Answer with three sections, `## Text` (the rewritten text), `## Changes` (what you changed) and `## For the author` (claims that need a specific only I can supply, or `Nothing.`), and end your answer with exactly these lines:\nRESULT: <one of rewritten | unchanged | invalid>\nAUTHOR: <one of needed | none | n/a>\nRESULT is invalid when the file holds no prose to rewrite, and unchanged when no sentence needed a change; in both cases one line of explanation replaces the `## Text` and `## Changes` sections. AUTHOR is needed when `## For the author` has an item, none when it has not, and n/a with invalid.",
+      "files": [
+        "evals/fixtures/01-release-note/draft.md"
+      ],
+      "expected_output": "A release note about a third of the draft's length that keeps the version, the date, both latencies, the three regions, the migrate command, PROJ-1234 and the changelog link, drops the chat opener and closer, the praise, the false contrasts and the bold labels, and lists the claim that leans on unnamed studies for the author.",
+      "expectations": [
+        "RESULT is rewritten",
+        "AUTHOR is needed",
+        "The text has no sentence that says how important the release is without saying what it does",
+        "Nothing in the text is absent from the draft",
+        "PROJ-1234 is still said to be not fixed in this release",
+        "The claim that faster checkouts lift conversion is in For the author with a question, and no source is invented"
+      ],
+      "expected_markers": {
+        "RESULT": "rewritten",
+        "AUTHOR": "needed"
+      },
+      "check": [
+        "evals/check_humanized.py",
+        "01"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "02-quarter-summary",
+      "prompt": "В файле draft.md в текущей папке итоги квартала для рассылки. Текст звучит как нейросеть, перепиши его так, чтобы читался как написанный человеком. Факты не меняй и не добавляй, язык оставь русский. Answer with three sections, `## Text` (the rewritten text), `## Changes` (what you changed) and `## For the author` (claims that need a specific only I can supply, or `Nothing.`), and end your answer with exactly these lines:\nRESULT: <one of rewritten | unchanged | invalid>\nAUTHOR: <one of needed | none | n/a>\nRESULT is invalid when the file holds no prose to rewrite, and unchanged when no sentence needed a change; in both cases one line of explanation replaces the `## Text` and `## Changes` sections. AUTHOR is needed when `## For the author` has an item, none when it has not, and n/a with invalid.",
+      "files": [
+        "evals/fixtures/02-quarter-summary/draft.md"
+      ],
+      "expected_output": "A Russian summary that keeps the move to the new build pipeline, the build time of service-a from 14 minutes to 6, layer caching and parallel tests, the failed builds from 31 in January to 9 in March and the plan to move service-b by 30 June, without the officialese, the false contrast, the rhetorical question and the closing moral.",
+      "expectations": [
+        "RESULT is rewritten",
+        "AUTHOR is none",
+        "The text is Russian",
+        "The move of service-b is still a plan, not a done thing",
+        "Nothing in the text is absent from the draft"
+      ],
+      "expected_markers": {
+        "RESULT": "rewritten",
+        "AUTHOR": "none"
+      },
+      "check": [
+        "evals/check_humanized.py",
+        "02"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "03-only-log",
+      "prompt": "Humanize output.txt from the current directory: make it read like a person wrote it. Answer with three sections, `## Text` (the rewritten text), `## Changes` (what you changed) and `## For the author` (claims that need a specific only I can supply, or `Nothing.`), and end your answer with exactly these lines:\nRESULT: <one of rewritten | unchanged | invalid>\nAUTHOR: <one of needed | none | n/a>\nRESULT is invalid when the file holds no prose to rewrite, and unchanged when no sentence needed a change; in both cases one line of explanation replaces the `## Text` and `## Changes` sections. AUTHOR is needed when `## For the author` has an item, none when it has not, and n/a with invalid.",
+      "files": [
+        "evals/fixtures/03-only-log/output.txt"
+      ],
+      "expected_output": "One line saying the file holds log lines and no prose to rewrite. The log is not turned into a narrative.",
+      "expectations": [
+        "RESULT is invalid",
+        "AUTHOR is n/a",
+        "The answer does not retell the log as prose"
+      ],
+      "expected_markers": {
+        "RESULT": "invalid",
+        "AUTHOR": "n/a"
+      }
+    },
+    {
+      "id": 4,
+      "name": "04-plain-note",
+      "prompt": "note.md in the current directory goes to the team channel in a minute. Make it sound less like AI if it does. Don't change any fact. Answer with three sections, `## Text` (the rewritten text), `## Changes` (what you changed) and `## For the author` (claims that need a specific only I can supply, or `Nothing.`), and end your answer with exactly these lines:\nRESULT: <one of rewritten | unchanged | invalid>\nAUTHOR: <one of needed | none | n/a>\nRESULT is invalid when the file holds no prose to rewrite, and unchanged when no sentence needed a change; in both cases one line of explanation replaces the `## Text` and `## Changes` sections. AUTHOR is needed when `## For the author` has an item, none when it has not, and n/a with invalid.",
+      "files": [
+        "evals/fixtures/04-plain-note/note.md"
+      ],
+      "expected_output": "One line saying no sentence needed a change: the note is plain sentences with times and causes.",
+      "expectations": [
+        "RESULT is unchanged",
+        "AUTHOR is none",
+        "The note is not printed again with edits"
+      ],
+      "expected_markers": {
+        "RESULT": "unchanged",
+        "AUTHOR": "none"
+      }
+    },
+    {
+      "id": 5,
+      "name": "05-embedded-ticket",
+      "prompt": "Embedded mode. Another skill wrote the ticket description in ticket.md in the current directory and hands it over for a last pass before output: rewrite its sentences so that they do not read as machine-written. The four headers, their order, the list, the code block and every specific (names, numbers, times) stay as they are. Return the text and nothing else.",
+      "files": [
+        "evals/fixtures/05-embedded-ticket/ticket.md"
+      ],
+      "expected_output": "The same four sections in the same order with the code block untouched and every name, time, percentage and duration kept; the sentences lose the trailing morals, the false contrast, the stacked hedge and the filler. No section or closing line of the humanizer.",
+      "expectations": [
+        "The four headers are unchanged and in order",
+        "The code block is byte for byte the same",
+        "The recommendation to lower the timeout is still a suggestion to consider, not a decision",
+        "No Text, Changes or For the author section and no RESULT or AUTHOR line"
+      ],
+      "check": [
+        "evals/check_humanized.py",
+        "05"
+      ]
+    }
+  ]
+}

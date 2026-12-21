@@ -20,5 +20,7 @@ All four come from Anthropic's official Claude Code marketplace. In Claude Code:
 ## Used by skills in this repo when installed
 
 - `writing-mr-descriptions` and `jira-ticket-writer` run their draft through a skill named `humanizer` as a
-  last pass, when one is installed. This repo does not ship it. Without it both skills skip that pass and
-  work as written.
+  last pass, when one is installed. This repo ships one, [skills/humanizer](skills/humanizer/SKILL.md),
+  and `scripts/install.sh` links it with the rest. Another skill installed under that name takes its
+  place only when it has an Embedded mode that returns the text alone and leaves the caller's headings,
+  code and numbers as they are. Without any, both skills skip the pass and work as written.

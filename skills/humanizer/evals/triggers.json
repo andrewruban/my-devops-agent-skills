@@ -1,0 +1,42 @@
+[
+  {
+    "query": "убери из текста ИИ-шность, чтобы читался как написанный человеком, факты не трогай: «В современном мире мониторинг играет ключевую роль. Наше решение — это не просто дашборд, а полноценная платформа наблюдаемости, которая обеспечивает надёжность, прозрачность и скорость.»",
+    "should_trigger": true
+  },
+  {
+    "query": "humanize this paragraph before I post it: \"In today's fast-paced world, our new caching layer stands as a testament to the team's commitment to performance. It's not just faster — it's smarter.\"",
+    "should_trigger": true
+  },
+  {
+    "query": "the intro of our README sounds like ChatGPT wrote it. Can you fix the tone without changing what it says? \"Welcome to service-a, a robust and seamless solution that empowers teams to unlock their full potential.\"",
+    "should_trigger": true
+  },
+  {
+    "query": "перепиши пост для блога команды, слишком много «не просто X, а Y» и тире, звучит как нейросеть: «Миграция — это не просто перенос данных, а новый этап — этап зрелости нашей платформы.»",
+    "should_trigger": true
+  },
+  {
+    "query": "Remove the AI tells from draft.md. Keep every number exactly as it is, I only want the phrasing fixed.",
+    "should_trigger": true
+  },
+  {
+    "query": "write a LinkedIn post about our migration of service-a to Kubernetes, three paragraphs, upbeat",
+    "should_trigger": false
+  },
+  {
+    "query": "переведи этот абзац на английский: «Время сборки сократилось с 14 минут до 6 благодаря кэшированию слоёв.»",
+    "should_trigger": false
+  },
+  {
+    "query": "проверь факты в этой статье, особенно цифры про latency: правда ли, что p95 упал с 840 до 310 ms после перехода на пул соединений?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write the description for the merge request of this branch: it moves the IAM role of service-a to the shared module.",
+    "should_trigger": false
+  },
+  {
+    "query": "Was this text written by an AI or by a person? \"Our platform leverages cutting-edge technology to deliver seamless experiences.\"",
+    "should_trigger": false
+  }
+]
