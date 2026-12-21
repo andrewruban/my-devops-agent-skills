@@ -182,9 +182,11 @@ the skill as it is at a Git ref of this clone (a tag such as `<skill>/v<version>
 commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
 `unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
-goes back. If the target differs from every commit (local edits, extra files, a file or a
-symlink in its place), it prints `CONFLICT` with the differing files and a diff, changes nothing and exits
-1. Move the target aside and run it again to replace it. If the skill is also installed for the user, in
+goes back: the newest commit with the earlier files that still passes the validator. The line says so when
+no such commit passes, and when the new copy came from uncommitted files, which a later run will not take
+for a version: then the target has to be moved aside first. If the target differs from every commit (local
+edits, extra files, a file or a symlink in its place), it prints `CONFLICT` with the differing files and a
+diff, changes nothing and exits 1. Move the target aside and run it again to replace it. If the skill is also installed for the user, in
 `~/.claude/skills/<name>` (Claude Code) or `~/.agents/skills/<name>` (Codex) as `scripts/install.sh` installs
 it, the project copy is not the one that runs. Claude Code loads the user's copy, and Codex lists both under one
 name. In that case the script prints `SHADOWED`, changes nothing and exits 1. Move the user's copy aside and run

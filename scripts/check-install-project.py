@@ -188,5 +188,24 @@ with tempfile.TemporaryDirectory() as tmp:
           bool(back) and p.returncode == 0 and f"0.2.0" in p.stdout and f"-> 0.1.0 ({named})" in p.stdout
           and snapshot(target) == before, p.stdout + p.stderr)
 
+    # An upgrade from a working tree with uncommitted changes: the new copy is in no commit, and the line says
+    # what going back takes.
+    (two / "SKILL.md").write_text(SKILL.format(version="0.3.0", body="Not committed yet.").replace("demo-skill", "demo-two"))
+    p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
+                        "--project", str(project), "demo-two"], env=dict(ENV, HOME=str(home)),
+                       capture_output=True, text=True)
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line else ""
+    check("I12 after an upgrade from uncommitted files the line says to move the target aside before going back",
+          p.returncode == 0 and "-> 0.3.0" in line and f"move {target.resolve()} aside" in line and bool(back), p.stdout + p.stderr)
+    p = install_two(back) if back else p
+    check("I12 without that, the way back is refused as a conflict and nothing changes",
+          p.returncode == 1 and "CONFLICT" in p.stdout and "0.3.0" in (target / "SKILL.md").read_text(), p.stdout + p.stderr)
+    shutil.move(str(target), str(tmp / "moved-aside"))
+    p = install_two(back) if back else p
+    check("I12 with the target moved aside it installs the earlier files, byte for byte",
+          p.returncode == 0 and f"installed demo-two 0.1.0 ({named})" in p.stdout and snapshot(target) == before,
+          p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

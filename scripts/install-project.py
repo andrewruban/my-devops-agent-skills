@@ -17,8 +17,11 @@ Running it again is safe:
               renamed, so a failed copy leaves nothing behind)
   unchanged   the target already holds exactly these files
   replaced    the target held another version, unmodified: its files equal the skill at a commit of this
-              catalog's Git history. It was swapped for the new copy; the line names both commits, so the
-              old version can be installed again with --ref
+              catalog's Git history. It was swapped for the new copy; the line names both versions and
+              the --ref that installs the old one again: the newest commit with the old files that still
+              passes the validator. When no such commit passes, the line says so and gives no --ref. When
+              the new copy came from a working tree with uncommitted changes, it matches no commit, and
+              the line says to move the target aside before going back
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
@@ -193,9 +196,27 @@ def tree_blobs(commit, name):
 
 
 def validates(src):
-    """(True, "") when the validator passes the skill folder `src`, else (False, its output)."""
+    """(whether the validator passes the skill folder `src`, what it printed)."""
     v = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(src)], capture_output=True, text=True)
     return v.returncode == 0, v.stdout + v.stderr
+
+
+def matching(dst, name):
+    """The commits of the catalog at which skills/<name> holds exactly the files of dst, newest first."""
+    if dst.is_symlink() or not dst.is_dir():
+        return
+    rels = sorted(target_files(dst))
+    if not rels or any((dst / r).is_symlink() for r in rels):
+        return
+    code, out = git("hash-object", "--no-filters", "--stdin-paths",
+                    stdin="".join(f"{dst / r}\n" for r in rels).encode())
+    if code != 0:
+        return
+    have = dict(zip(rels, out.decode().split()))
+    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    for commit in out.decode().split() if code == 0 else []:
+        if tree_blobs(commit, name) == have:
+            yield commit
 
 
 def known_commit(dst, name):
@@ -204,21 +225,8 @@ def known_commit(dst, name):
     commit to go back to: the newest one that has these files and still passes the validator as a whole
     skill, evals/ included, since any branch may have changed evals/ for better or worse. It is None when
     no commit with these files passes."""
-    if dst.is_symlink() or not dst.is_dir():
-        return None
-    rels = sorted(target_files(dst))
-    if not rels or any((dst / r).is_symlink() for r in rels):
-        return None
-    code, out = git("hash-object", "--no-filters", "--stdin-paths",
-                    stdin="".join(f"{dst / r}\n" for r in rels).encode())
-    if code != 0:
-        return None
-    have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
     named = None
-    for commit in out.decode().split() if code == 0 else []:
-        if tree_blobs(commit, name) != have:
-            continue
+    for commit in matching(dst, name):
         if named is None:
             code, out = git("log", "-1", "--format=%H", commit, "--", *installed_paths(name))
             named = (out.decode().strip() if code == 0 else "") or commit
@@ -320,7 +328,12 @@ def deploy(args, src, commit):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
     if old:
-        way = f"to go back: --ref {back[:7]}" if back else "no commit with the earlier files passes the validator now"
+        if not back:
+            way = "no commit with the earlier files passes the validator now"
+        elif args.ref or next(matching(dst, args.skill), None):
+            way = f"to go back: --ref {back[:7]}"
+        else:  # a working tree with uncommitted changes: a later run will not take the new copy for a version
+            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back[:7]}"
         print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:
         print(f"installed {args.skill} {new}")
