@@ -479,6 +479,17 @@ with tempfile.TemporaryDirectory() as tmp:
           raised is None and (box / "link.edited.md").is_symlink() and not (box / "link.md").is_symlink()
           and read(box / "link.md") == mine and read(locked / "note.md") == "Behind a folder that cannot be entered.\n",
           (repr(raised), notes))
+    (box / "meta-link.json").symlink_to(locked / "note.md")
+    os.chmod(locked, 0)
+    try:
+        try:
+            got = mod.load_meta(box / "meta-link.json")
+        except OSError as e:
+            got = e
+    finally:
+        os.chmod(locked, 0o700)
+    (box / "meta-link.json").unlink()
+    check("I5k metadata that cannot be reached reads as no entries", got == {}, repr(got))
     note = mod.drop_previous(box, {"filename": "mine.md", "sha256": sha}, "new.md", C1)
     check("I5d an earlier file that is still what the export wrote is removed",
           note is None and not (box / "mine.md").exists(), note)
@@ -724,6 +735,21 @@ with tempfile.TemporaryDirectory() as tmp:
           r.returncode == 0 and isinstance(m.get(C2), dict) and isinstance(m[C2].get("sha256"), str)
           and "not-a-session" not in m and isinstance(m[C4].get("last_exported_mtime"), (int, float))
           and len(kept) == 1, (r.stdout + r.stderr, md_names(out / "claude")))
+
+    with c2_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA note next to a digest that is none.\n")
+    m = read_json(mp)
+    m[C2]["sha256"] = None
+    m[C4]["filename"] = "bad\u0000.md"
+    mp.write_text(json.dumps(m), encoding="utf-8")  # the metadata is newer than the note
+    r = run(EXPORT, home, "--source", "claude", "--all")
+    kept = [n for n in md_names(out / "claude") if n.startswith(C2_MD[:-3] + ".edited") and
+            "A note next to a digest that is none." in read(out / "claude" / n)]
+    check("I16 a digest that is no digest does not make a changed file the export's own, and a recorded name "
+          "that is no file name does not stop the run",
+          r.returncode == 0 and "Traceback" not in r.stderr and len(kept) == 1
+          and "A note next to a digest" not in read(c2_path) and read_json(mp)[C4].get("filename") == C4_MD,
+          (r.stdout + r.stderr, md_names(out / "claude")))
 
 print("all export-dialogs checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

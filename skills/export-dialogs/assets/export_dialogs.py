@@ -80,13 +80,12 @@ def slugify(text: str, max_words: int = 4, max_len: int = 32) -> str:
 def load_meta(meta_path: pathlib.Path) -> dict:
     """The entries of the metadata file. Anything that is not an entry is left out, so its session counts
     as not exported yet and what stands at its name is kept when it is exported again."""
-    if meta_path.exists():
-        try:
-            data = json.loads(meta_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return {k: v for k, v in data.items() if isinstance(v, dict)}
-        except Exception:
-            pass
+    try:  # a file that is not there, cannot be reached or does not parse: no entries
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if isinstance(v, dict)}
+    except Exception:
+        pass
     return {}
 
 
@@ -127,7 +126,8 @@ def _as_exported(path: pathlib.Path, entry: dict | None) -> bool:
 
 
 def _plain_name(name) -> bool:
-    return isinstance(name, str) and bool(name) and pathlib.Path(name).name == name and name.endswith(".md")
+    return (isinstance(name, str) and bool(name) and "\x00" not in name and pathlib.Path(name).name == name
+            and name.endswith(".md"))
 
 
 def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None:
@@ -140,7 +140,8 @@ def settle(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> boo
     """Settle, once, each entry written before digests were recorded. Its file as it stands gives the
     digest, marked `adopted`, when it is a plain file no newer than the metadata, so that a later change is
     seen. Any other entry is marked `changed` and never takes a digest this way: its file was changed after
-    the last export run, or is not there now, or is a link. What stands at its name later is then kept.
+    the last export run, or is not there now, or is a link, or the entry has a digest that is no text.
+    What stands at its name later is then kept.
     Returns whether an entry was settled."""
     try:
         last_run = meta_path.stat().st_mtime
@@ -152,6 +153,8 @@ def settle(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> boo
             continue
         try:
             path = output_dir / entry["filename"] if _plain_name(entry.get("filename")) else None
+            if "sha256" in entry:  # a digest was recorded and is not one now: not an entry from before digests
+                raise OSError("a digest that is no digest")
             if path is None or path.is_symlink() or not path.is_file() or path.stat().st_mtime > last_run:
                 raise OSError("not a file to take a digest from")
             entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()

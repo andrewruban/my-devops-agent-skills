@@ -23,7 +23,7 @@ Running it again is safe:
               passes, the line says so and gives no --ref. When the new copy itself matches no commit
               that a branch or a tag reaches (uncommitted changes in the working tree, a commit on a
               detached HEAD or one that was amended away), a later run
-              would refuse to replace it, and the line says to move the target aside before going back
+              would refuse to replace it, and the line says to move the target aside first
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
@@ -337,11 +337,15 @@ def deploy(args, src, commit):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
     if old:
+        # Uncommitted changes, or a commit no branch or tag reaches: a later run will not know the new copy.
+        known = next(matching(dst, args.skill), None)
         if not back:
             way = "no commit with the earlier files passes the validator now"
-        elif next(matching(dst, args.skill), None):
+            if not known:
+                way += f"; the new files are in no commit, so a later run replaces them only after {dst} is moved aside"
+        elif known:
             way = f"to go back: --ref {back}"
-        else:  # uncommitted changes, or a commit no branch or tag reaches: a later run will not know the copy
+        else:
             way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back}"
         print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:

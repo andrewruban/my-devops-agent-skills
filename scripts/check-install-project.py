@@ -266,5 +266,31 @@ with tempfile.TemporaryDirectory() as tmp:
           and "-> 1.0.0" in p.stdout and snapshot(project / ".claude" / "skills" / "demo-three") == first,
           (line, p.stdout + p.stderr))
 
+    # Both at once: the only commit with the earlier files does not validate, and the new files are in none.
+    four = catalog / "skills" / "demo-four"
+    (four / "evals").mkdir(parents=True)
+    (four / "SKILL.md").write_text(SKILL.format(version="0.1.0", body="A fourth skill.").replace("demo-skill", "demo-four"))
+    (four / "evals" / "evals.json").write_text(
+        '{"skill_name": "demo-four", "evals": [{"name": "01", "prompt": "x", "files": ["evals/fixtures/a.txt"]}]}\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-four with an eval whose fixture is missing")
+    (four / "evals" / "fixtures").mkdir()
+    (four / "evals" / "fixtures" / "a.txt").write_text("input\n")
+
+    def install_four():
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "demo-four"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    p0 = install_four()
+    (four / "SKILL.md").write_text(SKILL.format(version="0.2.0", body="Not committed.").replace("demo-skill", "demo-four"))
+    p = install_four()
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    target = (project / ".claude" / "skills" / "demo-four").resolve()
+    check("I15 with no commit to go back to and the new files in no commit, the line says both",
+          p0.returncode == 0 and p.returncode == 0 and "0.1.0" in line and "-> 0.2.0" in line and "--ref" not in line
+          and "no commit with the earlier files passes the validator now" in line
+          and f"only after {target} is moved aside" in line, p0.stdout + p0.stderr + p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)
