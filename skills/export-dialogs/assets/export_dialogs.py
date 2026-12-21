@@ -8,11 +8,17 @@ Usage:
 
 Checked with Python 3.9 and 3.13. Sessions are found under the home folder: ~/.claude/projects/*/<id>.jsonl
 and the threads of ~/.codex/state_5.sqlite. A session without dialog text is skipped and does not count
-towards --limit. Each export records the SHA-256 of the file it wrote. When a session is exported again, a
-file that is still what the export wrote is replaced, or removed when the new export has another name (a
-Codex thread updated on a later day). A file changed since its export is kept: under the same name it moves
-to <name>.edited.md, under an earlier name it stays where it is. So does an earlier-named file of an export
-made before digests were recorded.
+towards --limit.
+
+A file in the output folder is replaced or removed only when it is the export's own: `_meta_sessions.json`
+records the SHA-256 of each file written, and a file that still has it is replaced when its session is
+exported again, or removed when the new export has another name (a Codex thread updated on a later day).
+Anything else found under the name of a new export is kept as <name>.edited.md: a file changed since its
+export, a symbolic link, a file no entry accounts for. A changed file under an earlier name stays where
+it is. An entry written before digests were recorded takes the digest of its file as it stands, unless
+the file is newer than `_meta_sessions.json`; such a file under an earlier name is kept as well. A change
+made to a file before that, and before a later export run, cannot be told from the export.
+Each file is written under a temporary name and renamed, so a failed write leaves the earlier one whole.
 """
 
 from __future__ import annotations
@@ -26,6 +32,7 @@ import pathlib
 import re
 import sqlite3
 import sys
+import tempfile
 import unicodedata
 
 # ---------------------------------------------------------------------------
@@ -86,9 +93,35 @@ def _as_exported(path: pathlib.Path, entry: dict | None) -> bool:
     """True when the file is byte for byte what the export recorded in `entry` wrote."""
     want = (entry or {}).get("sha256")
     try:
-        return isinstance(want, str) and hashlib.sha256(path.read_bytes()).hexdigest() == want
+        return (isinstance(want, str) and not path.is_symlink() and path.is_file()
+                and hashlib.sha256(path.read_bytes()).hexdigest() == want)
     except OSError:
         return False
+
+
+def _plain_name(name) -> bool:
+    return isinstance(name, str) and bool(name) and pathlib.Path(name).name == name and name.endswith(".md")
+
+
+def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None:
+    """Entries written before digests were recorded take the digest of their file as it stands, marked
+    `adopted`, so that a later change to the file is seen. A file newer than the metadata was changed
+    after the last export run and is not adopted."""
+    try:
+        last_run = meta_path.stat().st_mtime
+    except OSError:
+        return
+    for entry in meta.values():
+        if not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or not _plain_name(entry.get("filename")):
+            continue
+        path = output_dir / entry["filename"]
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_mtime > last_run + 2:
+                continue
+            entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            entry["adopted"] = True
+        except OSError:
+            continue
 
 
 def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> str | None:
@@ -97,23 +130,48 @@ def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, s
     since its export, or exported before digests were recorded. A file another session took over is left
     alone without a note."""
     old = (entry or {}).get("filename")
-    if (not isinstance(old, str) or not old or old == filename or pathlib.Path(old).name != old
-            or not old.endswith(".md")):
+    if not _plain_name(old) or old == filename:
         return None
     try:
         path = output_dir / old
+        if path.is_symlink():
+            return f"kept {old}: it is a symbolic link"
         with path.open(encoding="utf-8", errors="replace") as f:
             head = f.read(2000)
         if f"| Session ID | `{session_id}` |" not in head:
             return None
-        if _as_exported(path, entry):
+        recorded = isinstance((entry or {}).get("sha256"), str) and not (entry or {}).get("adopted")
+        if recorded and _as_exported(path, entry):
             path.unlink()
             return None
     except OSError:
         return None
-    if isinstance((entry or {}).get("sha256"), str):
+    if recorded:
         return f"kept {old}: it was changed after its export"
     return f"kept {old}: exported before changes were tracked"
+
+
+def _move_aside(path: pathlib.Path) -> pathlib.Path:
+    """Give what stands at `path` a second name next to it, <stem>.edited.md or <stem>.edited-N.md, one that
+    nothing has, and return it. A plain file keeps its first name too until the caller replaces it."""
+    n = 0
+    while True:
+        n += 1
+        aside = path.with_name(f"{path.stem}.edited{'' if n == 1 else f'-{n}'}.md")
+        if os.path.lexists(aside):
+            continue
+        if not path.is_symlink():
+            try:
+                os.link(path, aside)  # refuses a name that was taken in the meantime
+                return aside
+            except FileExistsError:
+                continue
+            except OSError:
+                pass  # no hard links here: rename instead
+        if os.path.lexists(aside):
+            continue
+        os.rename(path, aside)
+        return aside
 
 
 def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str,
@@ -122,15 +180,25 @@ def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, se
     notes = []
     out_path = output_dir / filename
     data = text.encode("utf-8")
-    same_name = (entry or {}).get("filename") == filename and isinstance((entry or {}).get("sha256"), str)
-    if same_name and out_path.is_file() and not _as_exported(out_path, entry):
-        n, aside = 1, out_path.with_name(out_path.stem + ".edited.md")
-        while aside.exists():
-            n += 1
-            aside = out_path.with_name(f"{out_path.stem}.edited-{n}.md")
-        out_path.replace(aside)
-        notes.append(f"kept your changes to {filename} as {aside.name}")
-    out_path.write_bytes(data)
+    own = (entry or {}).get("filename") == filename and _as_exported(out_path, entry)
+    if os.path.lexists(out_path) and not own:
+        if out_path.is_dir() and not out_path.is_symlink():
+            raise IsADirectoryError(f"{out_path} is a folder")
+        notes.append(f"kept what was at {filename} as {_move_aside(out_path).name}")
+    fd, tmp = tempfile.mkstemp(dir=output_dir, prefix=".export-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(tmp, 0o666 & ~mask)
+        os.replace(tmp, out_path)  # in one step, and in place of a link, not through it
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     note = drop_previous(output_dir, entry, filename, session_id)
     if note:
         notes.append(note)
@@ -352,6 +420,7 @@ def export_claude(
     projects_root = pathlib.Path.home() / ".claude" / "projects"
     meta_path = output_dir / "_meta_sessions.json"
     meta = load_meta(meta_path)
+    adopt(output_dir, meta_path, meta)
 
     # glob("*/*.jsonl") matches exactly one level deep — avoids tool-results/, subagents/, etc.
     file_mtimes = [(p, p.stat().st_mtime) for p in projects_root.glob("*/*.jsonl")]
@@ -373,32 +442,33 @@ def export_claude(
 
         eligible.append((jsonl_path, mtime))
 
-    for jsonl_path, mtime in eligible:
-        if limit is not None and exported >= limit:
-            break
-        session_id = jsonl_path.stem
-        print(f"  [claude] parsing {session_id[:8]}…", end=" ", flush=True)
+    try:
+        for jsonl_path, mtime in eligible:
+            if limit is not None and exported >= limit:
+                break
+            session_id = jsonl_path.stem
+            print(f"  [claude] parsing {session_id[:8]}…", end=" ", flush=True)
 
-        session = parse_claude_session(jsonl_path)
-        if session is None:
-            print("skip (no content)")
-            continue
+            session = parse_claude_session(jsonl_path)
+            if session is None:
+                print("skip (no content)")
+                continue
 
-        filename = make_filename(session["date_token"], session["title"], session_id)
-        sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
-                                     make_markdown(session, "Claude Code"))
+            filename = make_filename(session["date_token"], session["title"], session_id)
+            sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
+                                         make_markdown(session, "Claude Code"))
 
-        meta[session_id] = {
-            "last_exported_mtime": mtime,
-            "filename": filename,
-            "sha256": sha256,
-        }
-        exported += 1
-        print(f"→ {filename}")
-        for note in notes:
-            print(f"      {note}")
-
-    save_meta(meta_path, meta)
+            meta[session_id] = {
+                "last_exported_mtime": mtime,
+                "filename": filename,
+                "sha256": sha256,
+            }
+            exported += 1
+            print(f"→ {filename}")
+            for note in notes:
+                print(f"      {note}")
+    finally:
+        save_meta(meta_path, meta)  # also after a failed write: what was exported is on record
     return exported
 
 
@@ -533,6 +603,7 @@ def export_codex(
 
     meta_path = output_dir / "_meta_sessions.json"
     meta = load_meta(meta_path)
+    adopt(output_dir, meta_path, meta)
 
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
@@ -560,38 +631,39 @@ def export_codex(
 
         eligible.append(row)
 
-    for row in eligible:
-        if limit is not None and exported >= limit:
-            break
-        session_id = row["id"]
-        rollout_path = row.get("rollout_path", "")
+    try:
+        for row in eligible:
+            if limit is not None and exported >= limit:
+                break
+            session_id = row["id"]
+            rollout_path = row.get("rollout_path", "")
 
-        print(f"  [codex] parsing {session_id[:8]}…", end=" ", flush=True)
+            print(f"  [codex] parsing {session_id[:8]}…", end=" ", flush=True)
 
-        if not rollout_path or not os.path.exists(rollout_path):
-            print(f"skip (rollout_path not found: {rollout_path})")
-            continue
+            if not rollout_path or not os.path.exists(rollout_path):
+                print(f"skip (rollout_path not found: {rollout_path})")
+                continue
 
-        session = parse_codex_session(rollout_path, row)
-        if session is None:
-            print("skip (no content)")
-            continue
+            session = parse_codex_session(rollout_path, row)
+            if session is None:
+                print("skip (no content)")
+                continue
 
-        filename = make_filename(session["date_token"], session["title"], session_id)
-        sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
-                                     make_markdown(session, "Codex CLI"))
+            filename = make_filename(session["date_token"], session["title"], session_id)
+            sha256, notes = write_export(output_dir, meta.get(session_id), filename, session_id,
+                                         make_markdown(session, "Codex CLI"))
 
-        meta[session_id] = {
-            "last_updated_at": row.get("updated_at", 0),
-            "filename": filename,
-            "sha256": sha256,
-        }
-        exported += 1
-        print(f"→ {filename}")
-        for note in notes:
-            print(f"      {note}")
-
-    save_meta(meta_path, meta)
+            meta[session_id] = {
+                "last_updated_at": row.get("updated_at", 0),
+                "filename": filename,
+                "sha256": sha256,
+            }
+            exported += 1
+            print(f"→ {filename}")
+            for note in notes:
+                print(f"      {note}")
+    finally:
+        save_meta(meta_path, meta)  # also after a failed write: what was exported is on record
     return exported
 
 

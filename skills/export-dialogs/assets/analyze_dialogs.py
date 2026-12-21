@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import os
 import pathlib
 import re
@@ -398,10 +399,19 @@ def main() -> int:
             sessions.append(parsed)
 
     # One session, one row: a file changed after its export stays next to the newer export of its session.
+    # The export's own file is the one its metadata names; without that, the newest by header and by time.
+    current = set()
+    for folder in {p.parent for p in md_files}:
+        try:
+            meta = json.loads((folder / "_meta_sessions.json").read_text(encoding="utf-8"))
+            current |= {folder / e["filename"] for e in meta.values()
+                        if isinstance(e, dict) and isinstance(e.get("filename"), str)}
+        except (OSError, ValueError, AttributeError):
+            pass
     newest = {}
     for s in sessions:
         key = s["session_id"] or str(s["path"])
-        rank = (s["updated"] or "", s["path"].stat().st_mtime)
+        rank = (s["path"] in current, s["updated"] or "", s["path"].stat().st_mtime)
         if key not in newest or rank > newest[key][0]:
             newest[key] = (rank, s)
     if len(newest) < len(sessions):

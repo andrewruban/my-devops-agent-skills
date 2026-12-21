@@ -17,6 +17,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 
 ASSETS = pathlib.Path(__file__).resolve().parent.parent / "assets"
 EXPORT, ANALYZE = ASSETS / "export_dialogs.py", ASSETS / "analyze_dialogs.py"
@@ -411,6 +412,30 @@ with tempfile.TemporaryDirectory() as tmp:
     note = mod.drop_previous(box, {"filename": "untracked.md"}, "new.md", C1)
     check("I5c an earlier file of an export that recorded no digest is kept, with a note",
           (box / "untracked.md").exists() and "untracked.md" in (note or ""), note)
+    note = mod.drop_previous(box, {"filename": "untracked.md", "sha256": sha, "adopted": True}, "new.md", C1)
+    check("I5e nor is one whose digest was taken from the file as it stood, not from an export",
+          (box / "untracked.md").exists() and "untracked.md" in (note or ""), note)
+    (box / "there.md").write_text("Not an export at all.\n", encoding="utf-8")
+    _, notes = mod.write_export(box, None, "there.md", C1, mine)
+    check("I5f a file that no entry accounts for is kept when an export takes its name",
+          read(box / "there.edited.md") == "Not an export at all.\n" and read(box / "there.md") == mine
+          and any("there.edited.md" in n for n in notes), notes)
+    real_replace = mod.os.replace
+
+    def no_space(*_):
+        raise OSError(28, "No space left on device")
+
+    mod.os.replace = no_space
+    try:
+        mod.write_export(box, {"filename": "there.md", "sha256": sha}, "there.md", C1, mine + "more\n")
+        raised = False
+    except OSError:
+        raised = True
+    finally:
+        mod.os.replace = real_replace
+    check("I5g a write that fails leaves the earlier file whole and no temporary file behind",
+          raised and read(box / "there.md") == mine and not [f.name for f in box.iterdir() if f.name.endswith(".tmp")],
+          sorted(f.name for f in box.iterdir()))
     note = mod.drop_previous(box, {"filename": "mine.md", "sha256": sha}, "new.md", C1)
     check("I5d an earlier file that is still what the export wrote is removed",
           note is None and not (box / "mine.md").exists(), note)
@@ -465,7 +490,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "under the same name",
           last_line(r) == f"Exported 1 Claude + 1 Codex = 2 sessions → {out}"
           and "And the liveness probe?" in c1 and "My own note" not in c1
-          and "My own note" in read(out / "claude" / aside) and f"kept your changes to {C1_MD} as {aside}" in r.stdout,
+          and "My own note" in read(out / "claude" / aside) and f"kept what was at {C1_MD} as {aside}" in r.stdout,
           (r.stdout, md_names(out / "claude")))
     check("I7 a file changed after its export stays when its session is exported again under another name",
           md_names(out / "codex") == sorted([renamed, again, X3_MD]) and "My own note" in read(x_path)
@@ -481,14 +506,101 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I8 a second changed copy gets its own name, and the first one is not written over",
           "A second note." in read(out / "claude" / aside2) and "A second note." not in read(out / "claude" / aside)
           and "And the startup probe?" in read(c1_path), (r.stdout, md_names(out / "claude")))
+    # The kept copy is made to look newer than the export in every way a reader of the files could go by.
+    def turns(path):
+        return len(re.findall(r"(?m)^## \d+\. (?:user|assistant)$", read(path)))
+
+    own = [out / src / e["filename"] for src in ("claude", "codex")
+           for e in read_json(out / src / "_meta_sessions.json").values()]
+    kept = out / "claude" / aside
+    kept.write_text(re.sub(r"\| Updated \| `[^`]*` \|", "| Updated | `2099-01-01 00:00:00` |", read(kept))
+                    + "".join(f"\n## {n}. user\n\nMore of my notes.\n" for n in range(60, 80)), encoding="utf-8")
+    os.utime(kept, (time.time() + 500, time.time() + 500))
     rep_dir = tmp / "reports-kept"
     r = run(ANALYZE, home, "--input", out, "--output", rep_dir)
     reports = sorted(rep_dir.glob("*.md"))
     rep = read(reports[0]) if reports else ""
-    check("A10 the report counts a session once when a kept copy lies next to its newer export",
+    check("A10 the report counts a session once, by the file the export's metadata names, when a kept copy "
+          "lies next to it",
           r.returncode == 0 and "Found 8 exported dialog files." in r.stdout
-          and "Left out 3 earlier copies" in r.stdout and "| Total sessions | 5 |" in rep
-          and "And the startup probe?" not in rep, r.stdout + r.stderr)
+          and "Left out 3 earlier copies" in r.stdout and "| Total sessions | 5 |" in rep and len(own) == 5
+          and f"| Total turns | {sum(turns(f) for f in own)} |" in rep, r.stdout + r.stderr)
+
+    # --- entries written before digests were recorded -----------------------------------------------------
+    def grow(path, text, mtime):
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(c_user(text, "2026-04-07T15:00:00.000Z")) + "\n")
+        os.utime(path, (mtime, mtime))
+
+    def forget_digest(src, *ids):
+        mp = out / src / "_meta_sessions.json"
+        m = read_json(mp)
+        for i in ids:
+            m[i].pop("sha256", None)
+            m[i].pop("adopted", None)
+        mp.write_text(json.dumps(m), encoding="utf-8")
+        return mp.stat().st_mtime
+
+    proj_b = proj_a.parent / "-home-user-src-service-b"
+    c2_path, c4_path = out / "claude" / C2_MD, out / "claude" / C4_MD
+    last_run = forget_digest("claude", C2, C4)
+    os.utime(c4_path, (last_run - 100, last_run - 100))
+    with c2_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA note written after the last export.\n")
+    os.utime(c2_path, (last_run + 100, last_run + 100))
+    grow(proj_b / f"{C2}.jsonl", "And the state lock?", T0 + 700)
+    grow(proj_a / f"{C4}.jsonl", "And one more review?", T0 + 701)
+    r = run(EXPORT, home)
+    c2_aside = C2_MD[:-len(".md")] + ".edited.md"
+    meta_c = read_json(out / "claude" / "_meta_sessions.json")
+    check("I9 without a digest, a file newer than the last export run is kept when its session is exported again",
+          last_line(r) == f"Exported 2 Claude + 0 Codex = 2 sessions → {out}"
+          and "A note written after the last export." in read(out / "claude" / c2_aside)
+          and "And the state lock?" in read(c2_path) and "A note written" not in read(c2_path),
+          (r.stdout, md_names(out / "claude")))
+    check("I10 and one that is not newer is replaced as before, and has a digest from then on",
+          "And one more review?" in read(c4_path) and not (out / "claude" / (C4_MD[:-3] + ".edited.md")).exists()
+          and isinstance(meta_c[C4].get("sha256"), str) and "adopted" not in meta_c[C4], meta_c.get(C4))
+    x3_path = out / "codex" / X3_MD
+    last_run = forget_digest("codex", X3)
+    os.utime(x3_path, (last_run - 100, last_run - 100))
+    r = run(EXPORT, home)
+    meta_x = read_json(out / "codex" / "_meta_sessions.json")
+    adopted = meta_x[X3].get("adopted") is True and isinstance(meta_x[X3].get("sha256"), str)
+    with x3_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA note written after the digest was taken.\n")
+    with (sessions / "rollout-x3.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(x_msg("user", "And the eviction policy?")) + "\n")
+    conn = sqlite3.connect(str(db))
+    conn.execute("UPDATE threads SET updated_at = updated_at + 60 WHERE id = ?", (X3,))
+    conn.commit()
+    conn.close()
+    r2 = run(EXPORT, home)
+    check("I11 a run that exports nothing still takes the digest of such a file, and a change made after that "
+          "is kept",
+          last_line(r) == f"Exported 0 Claude + 0 Codex = 0 sessions → {out}" and adopted
+          and "A note written after the digest" in read(out / "codex" / (X3_MD[:-3] + ".edited.md"))
+          and "And the eviction policy?" in read(x3_path), (r.stdout, r2.stdout, meta_x.get(X3)))
+
+    # --- links ---------------------------------------------------------------------------------------------
+    elsewhere = tmp / "elsewhere.md"
+    elsewhere.write_text("OUTSIDE THE EXPORT FOLDER\n", encoding="utf-8")
+    c4_path.unlink()
+    c4_path.symlink_to(elsewhere)
+    (out / "claude" / (C2_MD[:-3] + ".edited-2.md")).symlink_to(tmp / "nowhere.md")
+    with c2_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA third note.\n")
+    grow(proj_b / f"{C2}.jsonl", "And the plan file?", T0 + 800)
+    grow(proj_a / f"{C4}.jsonl", "And the last review?", T0 + 801)
+    r = run(EXPORT, home)
+    c4_aside = out / "claude" / (C4_MD[:-3] + ".edited.md")
+    check("I12 an export is not written through a link that stands at its name: the link is kept aside",
+          read(elsewhere) == "OUTSIDE THE EXPORT FOLDER\n" and not c4_path.is_symlink()
+          and "And the last review?" in read(c4_path) and c4_aside.is_symlink(), (r.stdout, md_names(out / "claude")))
+    check("I13 a kept copy never takes a name that something has, a link that leads nowhere included",
+          (out / "claude" / (C2_MD[:-3] + ".edited-2.md")).is_symlink()
+          and "A third note." in read(out / "claude" / (C2_MD[:-3] + ".edited-3.md"))
+          and "A note written after the last export." in read(out / "claude" / c2_aside), md_names(out / "claude"))
 
 print("all export-dialogs checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)
