@@ -204,9 +204,10 @@ def validates(src):
 
 
 def matching(dst, name):
-    """The commits of the catalog at which skills/<name> holds exactly the files of dst, newest first. Only
-    commits that a branch, a remote branch or a tag reaches: HEAD alone does not count, since a commit made
-    on a detached HEAD is out of reach after the next checkout."""
+    """The commits in the history of skills/<name> at which the folder holds exactly the files of dst,
+    newest first: commits that changed the folder, not every commit that has it unchanged. Only commits
+    that a branch, a remote branch or a tag reaches: HEAD alone does not count, since a commit made on a
+    detached HEAD is out of reach after the next checkout."""
     if dst.is_symlink() or not dst.is_dir():
         return
     rels = sorted(target_files(dst))

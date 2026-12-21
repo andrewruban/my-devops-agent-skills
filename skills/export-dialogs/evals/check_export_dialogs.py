@@ -462,6 +462,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I5i where links cannot be made, a kept file is renamed and the export takes its name",
           read(box / "plain.edited.md") == "Mine, where links cannot be made.\n" and read(box / "plain.md") == mine
           and any("plain.edited.md" in n for n in notes), notes)
+    locked = tmp / "locked"
+    locked.mkdir()
+    (locked / "note.md").write_text("Behind a folder that cannot be entered.\n", encoding="utf-8")
+    (box / "link.md").symlink_to(locked / "note.md")
+    os.chmod(locked, 0)
+    try:
+        try:
+            _, notes = mod.write_export(box, None, "link.md", C1, mine)
+            raised = None
+        except OSError as e:
+            raised, notes = e, []
+    finally:
+        os.chmod(locked, 0o700)
+    check("I5j a link whose target cannot be looked at is kept aside like any other link",
+          raised is None and (box / "link.edited.md").is_symlink() and not (box / "link.md").is_symlink()
+          and read(box / "link.md") == mine and read(locked / "note.md") == "Behind a folder that cannot be entered.\n",
+          (repr(raised), notes))
     note = mod.drop_previous(box, {"filename": "mine.md", "sha256": sha}, "new.md", C1)
     check("I5d an earlier file that is still what the export wrote is removed",
           note is None and not (box / "mine.md").exists(), note)
@@ -680,6 +697,33 @@ with tempfile.TemporaryDirectory() as tmp:
           (out / "claude" / (C2_MD[:-3] + ".edited-2.md")).is_symlink()
           and "A third note." in read(out / "claude" / (C2_MD[:-3] + ".edited-3.md"))
           and "A note written after the last export." in read(out / "claude" / c2_aside), md_names(out / "claude"))
+
+    # --- what a run meets and goes on ----------------------------------------------------------------------
+    dangling = proj_a / "99999999-9999-4999-8999-999999999999.jsonl"
+    dangling.symlink_to(tmp / "moved-away.jsonl")
+    grow(proj_a / f"{C4}.jsonl", "And one more review?", T0 + 900)
+    r = run(EXPORT, home)
+    dangling.unlink()
+    check("I14 a session file that is a link to nothing is skipped with a warning and the rest is exported",
+          r.returncode == 0 and "skipped" in r.stderr and dangling.name in r.stderr
+          and "And one more review?" in read(c4_path), r.stdout + r.stderr)
+
+    mp = out / "claude" / "_meta_sessions.json"
+    m = read_json(mp)
+    m[C2] = None
+    m[C4]["last_exported_mtime"] = "yesterday"
+    m["not-a-session"] = ["a", "list"]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    before = read(c2_path)
+    r = run(EXPORT, home, "--source", "claude")
+    m = read_json(mp)
+    kept = [n for n in md_names(out / "claude") if n.startswith(C2_MD[:-3] + ".edited") and
+            read(out / "claude" / n) == before]
+    check("I15 an entry of the metadata that is no entry does not stop the run: its session is exported again "
+          "and what stood at its name is kept",
+          r.returncode == 0 and isinstance(m.get(C2), dict) and isinstance(m[C2].get("sha256"), str)
+          and "not-a-session" not in m and isinstance(m[C4].get("last_exported_mtime"), (int, float))
+          and len(kept) == 1, (r.stdout + r.stderr, md_names(out / "claude")))
 
 print("all export-dialogs checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

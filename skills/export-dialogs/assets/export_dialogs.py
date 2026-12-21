@@ -78,12 +78,22 @@ def slugify(text: str, max_words: int = 4, max_len: int = 32) -> str:
 # ---------------------------------------------------------------------------
 
 def load_meta(meta_path: pathlib.Path) -> dict:
+    """The entries of the metadata file. Anything that is not an entry is left out, so its session counts
+    as not exported yet and what stands at its name is kept when it is exported again."""
     if meta_path.exists():
         try:
-            return json.loads(meta_path.read_text(encoding="utf-8"))
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return {k: v for k, v in data.items() if isinstance(v, dict)}
         except Exception:
             pass
     return {}
+
+
+def _stored(meta: dict, session_id: str, key: str) -> float:
+    """The number an earlier export recorded under `key` for this session, 0 when there is none."""
+    value = meta.get(session_id, {}).get(key, 0)
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
 
 def save_meta(meta_path: pathlib.Path, data: dict) -> None:
@@ -211,7 +221,7 @@ def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, se
     out_path = output_dir / filename
     data = text.encode("utf-8")
     own = (entry or {}).get("filename") == filename and _as_exported(out_path, entry)
-    if os.path.lexists(out_path) and not own and out_path.is_dir() and not out_path.is_symlink():
+    if not own and not out_path.is_symlink() and out_path.is_dir():  # a link is moved aside, not followed
         raise IsADirectoryError(f"{out_path} is a folder")
     fd, tmp = tempfile.mkstemp(dir=output_dir, prefix=".export-", suffix=".tmp")
     aside, gone = None, False
@@ -458,7 +468,12 @@ def export_claude(
     adopt(output_dir, meta_path, meta)
 
     # glob("*/*.jsonl") matches exactly one level deep — avoids tool-results/, subagents/, etc.
-    file_mtimes = [(p, p.stat().st_mtime) for p in projects_root.glob("*/*.jsonl")]
+    file_mtimes = []
+    for p in projects_root.glob("*/*.jsonl"):
+        try:
+            file_mtimes.append((p, p.stat().st_mtime))
+        except OSError as e:  # a link whose target is gone, a file that went away meanwhile
+            print(f"  WARNING: skipped {p}: {e.strerror or e}", file=sys.stderr)
     file_mtimes.sort(key=lambda x: x[1], reverse=True)
 
     exported = 0
@@ -470,7 +485,7 @@ def export_claude(
         if not re.match(r"^[0-9a-f\-]{36}$", session_id):
             continue
 
-        stored_mtime = meta.get(session_id, {}).get("last_exported_mtime", 0)
+        stored_mtime = _stored(meta, session_id, "last_exported_mtime")
 
         if not force_all and mtime <= stored_mtime:
             continue
@@ -659,7 +674,7 @@ def export_codex(
         row = dict(row)
         session_id = row["id"]
         updated_at = row.get("updated_at", 0)
-        stored_updated = meta.get(session_id, {}).get("last_updated_at", 0)
+        stored_updated = _stored(meta, session_id, "last_updated_at")
 
         if not force_all and updated_at <= stored_updated:
             continue
