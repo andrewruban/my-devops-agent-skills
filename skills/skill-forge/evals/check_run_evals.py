@@ -383,6 +383,40 @@ with tempfile.TemporaryDirectory() as tmp:
               and (trig / "codex-trigger/t01/1/work/.agents/skills/demo-skill/SKILL.md").is_file(), text)
     trigger("--cases", "01", client="codex")
 
+    # grade counts the Codex attempts that loaded the skill by opening it and did not answer with its line.
+    onf = tmp / "opened"
+    trigger("--cases", "01", client="codex", to=onf, extra={"STANDIN_HOW": "both"})
+    trigger("--cases", "01", "--append", client="codex", to=onf, extra={"STANDIN_HOW": "event"})
+    trigger("--cases", "02", client="codex", to=onf, extra={"STANDIN_HOW": "peek", "STANDIN_ALWAYS_LOAD": "1"})
+    trigger("--cases", "01", to=onf, extra={"STANDIN_HOW": "peek"})
+    code, text, results = tgrade(to=onf)
+    per_case = {(c["run"], c["case"]): c for c in results["trigger_cases"]}
+    opened = tmeta("t02", run_name="codex-trigger", to=onf)
+    check("T16 grade counts a Codex attempt that opened the skill and did not follow it, per case and per run",
+          opened.get("skill_name") == "demo-skill" and opened["triggered"] is True
+          and opened["skills_answered"] == []
+          and per_case[("codex-trigger", "t01")].get("opened_not_followed") == 1
+          and per_case[("codex-trigger", "t01")]["right"] == 2
+          and per_case[("codex-trigger", "t02")].get("opened_not_followed") == 1
+          and results["runs"]["codex-trigger"].get("opened_not_followed") == 2
+          and "2/2, opened and not followed in 1" in text and "0/1, opened and not followed in 1" in text
+          and "| codex-trigger | t02 | 1 | TRIGGER | no | yes, opened and not followed |" in text
+          and "NOTE: codex-trigger: in 2 of the 3 attempt(s) that count as a load" in text, text)
+    check("T16 the count changes no verdict and says nothing of Claude Code, where an opened file is no load",
+          code == 1 and "codex-trigger t02 right in 0 of 1" in text
+          and "opened_not_followed" not in results["runs"]["claude-trigger"]
+          and "opened_not_followed" not in per_case[("claude-trigger", "t01")]
+          and "NOTE: claude-trigger" not in text, text)
+    old = onf / "codex-trigger" / "t02" / "1" / "meta.json"
+    m = json.loads(old.read_text())
+    del m["skills_answered"], m["skill_name"]
+    old.write_text(json.dumps(m) + "\n")
+    code, text, results = tgrade(to=onf)
+    check("T16 an attempt recorded before the answered skills were listed is not counted",
+          results["runs"]["codex-trigger"].get("opened_not_followed") == 1
+          and "NOTE: codex-trigger: in 1 of the 3 attempt(s)" in text
+          and "| codex-trigger | t02 | 1 | TRIGGER | no | yes |" in text, text)
+
     # --codex-descriptions turns off the Codex feature that leaves descriptions out of the skill list.
     desc, seen = tmp / "desc-out", tmp / "codex-args.json"
     code, text = trigger("--cases", "01", "--codex-descriptions", client="codex", to=desc,

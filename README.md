@@ -304,7 +304,10 @@ python3 $R grade $S --out $O
   Code a skill counts as loaded when the client called it with the Skill tool or answered with that
   line; a stand-in that was only opened and read is listed as read.
 - Codex has no Skill tool. It loads a skill by opening its `SKILL.md`, so there the opened file is the
-  load, also when Codex then does the task instead of answering with the stand-in's line. Codex CLI from
+  load, also when Codex then does the task instead of answering with the stand-in's line. `grade` counts
+  such attempts as "opened and not followed", next to the case and in the list of misses, and changes no
+  verdict by it: the log of the attempt says whether Codex used the skill or looked into the file for
+  something else. Codex CLI from
   0.176.0 shows the model only the names and locations of the skills, not their descriptions, unless the
   user's config sets `omit_skill_descriptions = false` under `[features]`
   ([docs](https://developers.openai.com/codex/skills)). The runner ignores that config, so a trigger run
