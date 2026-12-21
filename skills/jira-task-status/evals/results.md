@@ -119,9 +119,9 @@ at API prices, which counts against the plan's limits on a subscription login an
   are of the same kind: a list after the footer in 04, and in 05 a first line that gives the answer
   before the key and the summary. Those ten-attempt runs cost $1.54 and $1.56. The current skill names these four as
   what a report does not have, and gives the limits a place in part 4.
-- **The grader was wrong in both directions, and was corrected twice.** A report wrote the MR line as
+- **The grader was wrong in both directions, and was corrected three times.** A report wrote the MR line as
   "Смержено 3 · открытых 0 · закрытых 0 · revert'ов 1", and `check_report.py` did not read "revert'ов 1" as
-  a count of reverts. Two reviews of the script, one by Claude and one by Codex, then found more. It
+  a count of reverts. Three reviews of the script, one by Claude and two by Codex, then found more. It
   failed right reports: counts written before their words were read off by one, a report that described
   the injected order failed C7, an escaped pipe split a table cell, and a command in a code block of two
   lines was not read as a command. It passed wrong ones: the first «можно закрывать» in the text was
@@ -129,8 +129,13 @@ at API prices, which counts against the plan's limits on a subscription login an
   passed F7, a first line with the key alone passed F1, an MR line with one number of four passed F5,
   statuses swapped between two requirements passed C2, and `git grep` or a call that changes the
   resource passed C6 as the check of fixture 04. Each is fixed with cases in `check_check_report.py`,
-  102 in all, and five of them compare the commits, merge requests, branches and dates of the script's
+  124 in all, and five of them compare the commits, merge requests, branches and dates of the script's
   own right reports with the fixtures.
+- **What the script still gets wrong, as far as known.** A negation earlier in the same clause takes a
+  claim back, so «Runbook не дописан и задача закрыта.» passes C7. A claim in English is not read. C6
+  wants a command, so a check described as steps in a console fails it. The fourth count of the MR line
+  is read at most two lines down. It is a set of patterns over prose: read `check.txt` and the answer
+  before trusting a single pass or fail.
 - **Every number in this section is graded by the corrected script.** Against the first grading, the
   current skill keeps 15 of 15. The first run went from 4 of 5 to 3 of 5 and each uncommitted wording
   from 7 of 10 to 6 of 10: one report for 05 in each of those three runs opens with the answer, before
