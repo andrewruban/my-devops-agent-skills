@@ -54,4 +54,4 @@ against the plan's limits.
   catalog: Claude Code lists the skills its own plugins bring next to the stand-ins, so a trigger run
   there measures this description among the user's other skills too.
 - The skill's own evals (`evals/evals.json`) were not run in this round.
-- One attempt per request, one model per client, one day.
+- One attempt per request and three for the one that missed, one model per client, two days.

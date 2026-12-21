@@ -49,4 +49,4 @@ against the plan's limits.
   `jira-ticket-writer` and a second opinion from Codex (t10) to `ai-second-opinion`, in all three runs.
 - The skill itself, a report with a checker from another model family, was not run on a model here: it
   has no `evals.json`. Its gate script has an offline check, `evals/check_verify_claims.py`.
-- One attempt per request, one model per client, one day.
+- One attempt per request and three for the one that missed, one model per client, two days.

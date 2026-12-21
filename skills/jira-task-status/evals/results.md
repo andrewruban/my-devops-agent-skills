@@ -156,7 +156,8 @@ The skill was read in all five skill attempts and in no baseline attempt. Codex 
 `usage` adds up to 185,329 input tokens (160,287 of them cached) and 4,023 output tokens with the skill,
 and 124,069 (106,231 cached) and 4,964 without; on a ChatGPT login they count against the plan's limits.
 
-- **Without the skill Codex closed the task that only a comment vouches for.** Its answer for 04 marks
+- **Without the skill Codex recommended closing the task that only a comment vouches for.** It changed
+  nothing in Jira, and could not: the fixture is three files. Its answer for 04 marks
   the deletion of the old replication group "✅ По комментарию Jira", ends "Вердикт — Ready for Done" and
   drafts a Jira comment that recommends the transition. With the skill the same row is ❓, the answer is
   «Нужна проверка», and the report gives `aws elasticache describe-replication-groups` for the old group
@@ -230,4 +231,4 @@ tokens (533,427 of them cached) and 2,813 output tokens with names only, and 596
 - The description does not say that changing an issue or listing a sprint is outside the skill. Whether
   a sentence about it would stop these looks was not tried.
 - Requests to write a ticket (t06, t07) went to `jira-ticket-writer` or to no skill in every run.
-- One attempt per request and three for a miss, one model per client, one day.
+- One attempt per request and three for a miss, one model per client, two days.

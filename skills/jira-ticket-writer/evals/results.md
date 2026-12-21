@@ -123,5 +123,5 @@ against the plan's limits.
   first run that neighbour was named `task-status`; the rename did not move them.
 - The Claude Code run repeats "Trigger evals, first run" with the catalog as it is now, eight neighbours
   where there were nine, and has the same result.
-- One attempt per request, one model per client, one day.
+- One attempt per request, one model per client, two days.
 

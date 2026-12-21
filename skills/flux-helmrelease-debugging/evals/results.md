@@ -112,5 +112,5 @@ against the plan's limits.
 - This is the measurement the section above did not have. It was made under the new name only, so it
   does not show what the rename changed.
 - Image automation (t09) and a `helm upgrade` that fails on a laptop (t10) loaded nothing in any run.
-- One attempt per request and three for a miss, one model per client, one day.
+- One attempt per request and three for a miss, one model per client, two days.
 

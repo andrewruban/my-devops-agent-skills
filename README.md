@@ -329,24 +329,26 @@ last run of each set, as cases that pass out of the requests in the set:
 
 - Measured on 2026-12-20 and 2026-12-21 with Claude Code 2.1.345 and Codex CLI 0.178.0, each on its
   default model, with the rest of the catalog as neighbours. One attempt per request and two more for a
-  request that missed; `terraform-plan-review` had three attempts for every request. Each `results.md` has
-  the table per request and what the misses were.
+  request that missed. The Codex columns of `terraform-plan-review` are from an earlier round of the same
+  two days, with three attempts for every request. Each `results.md` has the table per request and what
+  the misses were.
 - **In Claude Code every case passes.** One attempt in the whole round was wrong: a how-to question
   about `kubectl` loaded `evidence-research` once in three.
 - **Codex as it installs shows the model the names of the skills, and the misses are requests that share
   a word with a name**: a stuck Kustomization opens `flux-helmrelease-debugging`, a review of a merge
   request opens `terraform-plan-review` and `jira-task-status`, a request to install the skills opens
   `skill-forge`.
-- **With descriptions in Codex's list the near misses stay closed**, but for one case of
-  `jira-task-status`: asked to list a sprint, Codex looked for a way to reach Jira and printed the first
-  lines of the skill's file in two attempts of three, which the runner counts as a load. A user gets
-  this column by running `codex features disable omit_skill_descriptions` once
+- **With descriptions in Codex's list one case fails**, of `jira-task-status`: asked to list a sprint,
+  Codex looked for a way to reach Jira and printed the first lines of the skill's file in two attempts of
+  three, which the runner counts as a load. A request to move an issue to Done did the same once in three
+  and passes. No other near miss opened its skill. A user gets this column by running
+  `codex features disable omit_skill_descriptions` once
   ([Codex: list skills with their descriptions](#codex-list-skills-with-their-descriptions)).
 - Claude Code reported $8.22 for its eight runs: its own figure at API prices, which is billed when the
   client runs on an API key and counts against the plan's limits when it is logged in with a
-  subscription. Codex reports tokens, not cost: about 5.6 million input tokens for the two columns
-  without `terraform-plan-review`, nine tenths of them cached. On a ChatGPT login three sets run at the
-  same time used up the plan's usage limit in one evening, so run Codex sets one after another.
+  subscription. Codex reports tokens, not cost: about 5.6 million input tokens for the thirteen runs of
+  this round, nine tenths of them cached. On a ChatGPT login three sets run at the same time used up the
+  plan's usage limit in one evening, so run Codex sets one after another.
 
 How to write the requests is in `skills/skill-forge/references/evals.md`, "Trigger evals".
 

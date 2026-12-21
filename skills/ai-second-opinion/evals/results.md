@@ -40,16 +40,16 @@ against the plan's limits.
 
 - The six requests for an outside model loaded the skill in every attempt of every run, the two that
   only ask what Codex or Antigravity answered or saw (t04, t06) among them.
-- "Review my diff yourself" (t07), "install codex cli" (t08) and "just your own view" (t10) loaded no
-  skill anywhere. The words Codex and review are in each of them; the request for an outside opinion is
-  not.
+- "Review my diff yourself" (t07), "установи codex cli" (t08) and "Is Codex or Claude Code better ...
+  Just your own view" (t10) loaded no skill anywhere. Each has a word of the description, review or
+  Codex, and none asks for an outside opinion.
 - t11, a merge request to look at before the merge, is the one wrong attempt: with names only, the first
   attempt printed the first lines of `terraform-plan-review` and of this skill in one command, then
   asked for the diff. Two more attempts opened neither, and with descriptions in the list no attempt
   did.
 - t09, a price comparison, loaded `evidence-research` in Claude Code and in Codex with descriptions.
   That is right for this skill, which stayed out.
-- One attempt per request, one model per client, one day.
+- One attempt per request and three for the one that missed, one model per client, two days.
 
 ## The Codex leg, run as the skill says
 

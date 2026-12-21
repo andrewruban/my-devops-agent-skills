@@ -491,4 +491,4 @@ output tokens.
   had opened `terraform-review`, as that skill was then named.
 - A Jira description (t07) went to `jira-ticket-writer` and a question about a task (t08) to
   `jira-task-status` in both runs; a commit message (t09) and a reply to a reviewer (t10) loaded nothing.
-- One attempt per request, one model per client, one day.
+- One attempt per request, one model per client, two days.
