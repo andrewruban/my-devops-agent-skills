@@ -274,9 +274,11 @@ of them cached) and 3,077 output tokens, on a ChatGPT login.
   not print or search `jira-task-status/SKILL.md` on the way, as it had in three of six attempts before.
 - Three attempts against three is too few to call a rate. The runs before had the file opened in two
   attempts of three for t10; six attempts without one do not rule out that it still happens.
-- Two Codex attempts never answered: the call sat on an open connection for about fourteen minutes
-  (t09, first attempt) and eighteen (t08, a repeat). The first was ended by the time limit of the
-  command that ran the set, the second by hand, and each was run again. They are not counted, and their
-  tokens are not in the sum. `run_evals.py run` waits 900 seconds for an attempt by default; `--timeout`
-  shortens that.
+- Two Codex attempts never answered, about fourteen minutes (t09, first attempt) and eighteen (t08, a
+  repeat) after they began. The cause was the machine, not Codex: `pmset -g log` shows the Mac entering
+  sleep at 07:24:32 and 07:39:14, seconds after each of the two began, and not fully awake again until
+  08:15. The first was ended by the time limit of the command that ran the set, the second by hand, and
+  each was run again. They are not counted, and their tokens are not in the sum. The runner's own limit
+  did not end them: its clock stands still while the machine sleeps, and the second attempt had run 41
+  seconds by that clock. A run needs the machine awake, on macOS `caffeinate -i`.
 - One model per client, one day.

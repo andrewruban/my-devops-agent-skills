@@ -82,6 +82,13 @@ as a project skill of the client. Every variant gets the same prompt and tools:
           plugins off, bundled system skills and skills in $CODEX_HOME/skills disabled, read-only sandbox
           (workspace-write with --write), ephemeral.
 
+An attempt that has no answer within --timeout seconds is ended and recorded with exit `timeout`: a
+miss, like any attempt whose client failed. The default is 900 for an eval and 300 for a trigger attempt,
+which is one short model call (the longest of some 260 recorded ones took 103 seconds); meta.json
+records the limit as `timeout_s`. The clock is the one the machine runs by: on macOS it stands still
+while the machine sleeps, so an attempt caught by sleep neither ends nor times out until the machine
+has been awake that long. Keep the machine awake for a run, on macOS with `caffeinate -i`.
+
 These limits are defence in depth, not a security boundary: run evals on fixtures you wrote. For fixtures
 from elsewhere, run this in a container or VM.
 
@@ -129,6 +136,10 @@ task. Reply with exactly this one line and stop:
 
 LOADED: {name} {code}
 """
+
+
+EVAL_TIMEOUT = 900  # seconds an eval attempt may take
+TRIGGER_TIMEOUT = 300  # a trigger attempt is one short model call
 
 
 def fail(message):
@@ -423,7 +434,7 @@ def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), wri
     else:
         meta, invoked, read = parse_codex(stdout, installed_name)
         final = final_file.read_text(errors="replace") if final_file.exists() else ""
-    meta.update(exit=code, wall_s=wall, skill_invoked=invoked)
+    meta.update(exit=code, wall_s=wall, timeout_s=args.timeout, skill_invoked=invoked)
     return code, final, meta, loaded, read, listed
 
 
@@ -519,6 +530,8 @@ def run(args, skill_dir):
 
     def report(case_dir, n, case_name, code, note):
         print(f"{run_name} {case_name} #{n}: exit {code}, {note}", flush=True)
+        if code == "timeout":
+            print(f"    no answer within {args.timeout} s; --timeout sets the limit", flush=True)
         if code != 0:
             for line in why_failed(case_dir / str(n)):
                 print(f"    {line}", flush=True)
@@ -792,7 +805,9 @@ def main():
                    help="codex: list skills to the model with their descriptions, not by name alone")
     r.add_argument("--model")
     r.add_argument("--write", action="store_true", help="let the agent write files in its work directory")
-    r.add_argument("--timeout", type=int, default=900)
+    r.add_argument("--timeout", type=int, metavar="SECONDS",
+                   help=f"end an attempt without an answer after this long; default {EVAL_TIMEOUT}, "
+                        f"and {TRIGGER_TIMEOUT} for --variant trigger")
     g = sub.add_parser("grade")
     g.add_argument("skill_dir")
     g.add_argument("--out", required=True)
@@ -802,6 +817,10 @@ def main():
         sys.exit(grade(args, skill_dir))
     if args.repeat < 1:
         fail("--repeat must be 1 or more")
+    if args.timeout is None:
+        args.timeout = TRIGGER_TIMEOUT if args.variant == "trigger" else EVAL_TIMEOUT
+    if args.timeout < 1:
+        fail("--timeout must be 1 or more")
     if (args.ref or args.skill_from) and args.variant == "baseline":
         fail("--ref and --skill-from go with --variant skill or trigger")
     if args.with_dirs and args.variant != "trigger":

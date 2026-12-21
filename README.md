@@ -319,6 +319,9 @@ python3 $R grade $S --out $O
 - `--ref` runs the description as it was at a tag, a branch or a commit, to compare with the one on disk.
 - `grade` passes a request that should load the skill when at least half of its attempts did, and one
   that should not when more than half did not.
+- A trigger attempt without an answer is ended after 300 seconds and counts as a miss; an eval attempt
+  gets 900, and `--timeout` sets either. The clock does not run while the machine sleeps, so keep it
+  awake for a run: on macOS, `caffeinate -i python3 $R run ...`.
 
 Eight skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
 last run of each set, as cases that pass out of the requests in the set:
