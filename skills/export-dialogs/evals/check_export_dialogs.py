@@ -639,6 +639,18 @@ with tempfile.TemporaryDirectory() as tmp:
           and x3_aside.exists() and "A note in a file that was away" in read(x3_aside)
           and "And the memory limit?" in read(x3_path), (r2.stdout, md_names(out / "codex")))
 
+    # The Codex database is away during the first run of this version: the older entry is settled all the same.
+    last_run = forget_digest("codex", X3)
+    os.utime(x3_path, (last_run - 100, last_run - 100))
+    db_away = tmp / "state-away.sqlite"
+    os.rename(db, db_away)
+    r = run(EXPORT, home)
+    os.rename(db_away, db)
+    meta_x = read_json(out / "codex" / "_meta_sessions.json")
+    check("I11c a run that finds no Codex database still settles an older entry",
+          "Codex DB not found" in r.stderr and meta_x[X3].get("adopted") is True
+          and isinstance(meta_x[X3].get("sha256"), str), (r.stdout, r.stderr, meta_x.get(X3)))
+
     # --- links ---------------------------------------------------------------------------------------------
     elsewhere = tmp / "elsewhere.md"
     elsewhere.write_text("OUTSIDE THE EXPORT FOLDER\n", encoding="utf-8")

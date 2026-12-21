@@ -202,12 +202,6 @@ def validates(src):
     return v.returncode == 0, v.stdout + v.stderr
 
 
-def short(commit):
-    """The shortest id of `commit`, seven characters or more, that names no other object of the catalog."""
-    code, out = git("rev-parse", "--short=7", commit)
-    return out.decode().strip() if code == 0 and out.strip() else commit
-
-
 def matching(dst, name):
     """The commits of the catalog at which skills/<name> holds exactly the files of dst, newest first. Only
     commits that a branch, a remote branch or a tag reaches: HEAD alone does not count, since a commit made
@@ -222,7 +216,10 @@ def matching(dst, name):
     if code != 0:
         return
     have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--branches", "--remotes", "--tags", "--format=%H", "--", f"skills/{name}")
+    # --full-history: without it Git follows one parent of a merge that took the skill from that side, and
+    # a commit on the other side, which a project may have installed, is left out.
+    code, out = git("log", "--branches", "--remotes", "--tags", "--full-history", "--format=%H", "--",
+                    f"skills/{name}")
     for commit in out.decode().split() if code == 0 else []:
         if tree_blobs(commit, name) == have:
             yield commit
@@ -340,9 +337,9 @@ def deploy(args, src, commit):
         if not back:
             way = "no commit with the earlier files passes the validator now"
         elif next(matching(dst, args.skill), None):
-            way = f"to go back: --ref {short(back)}"
+            way = f"to go back: --ref {back}"
         else:  # uncommitted changes, or a commit no branch or tag reaches: a later run will not know the copy
-            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {short(back)}"
+            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back}"
         print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:
         print(f"installed {args.skill} {new}")

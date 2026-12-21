@@ -232,5 +232,39 @@ with tempfile.TemporaryDirectory() as tmp:
     check("I13 the same for that commit given by its id once no branch reaches it",
           p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
 
+    # A merge that takes the skill from its other side: Git's shortened history of the folder then leaves
+    # out the commit on this side, which the project has installed.
+    three = catalog / "skills" / "demo-three"
+    three.mkdir()
+
+    def write_three(version, body):
+        (three / "SKILL.md").write_text(SKILL.format(version=version, body=body).replace("demo-skill", "demo-three"))
+        git(catalog, "add", "-A")
+        git(catalog, "commit", "-qm", f"demo-three {version}")
+
+    def install_three(ref):
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "--ref", ref, "demo-three"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    write_three("1.0.0", "The first one.")
+    install_three("main")
+    first = snapshot(project / ".claude" / "skills" / "demo-three")
+    git(catalog, "checkout", "-q", "-b", "side")
+    write_three("3.0.0", "From the side branch.")
+    git(catalog, "checkout", "-q", "main")
+    write_three("2.0.0", "On main.")
+    p = install_three("main")
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line and "aside" not in line else ""
+    git(catalog, "merge", "-q", "-X", "theirs", "-m", "merge side, with its demo-three", "side")
+    merged = "3.0.0" in (three / "SKILL.md").read_text()
+    p = install_three(back) if back else p
+    check("I14 a version on main is still known after a merge that took the skill from the other branch, and "
+          "the way back printed before the merge works",
+          bool(back) and len(back) == 40 and merged and p.returncode == 0 and "replaced  demo-three 2.0.0" in p.stdout
+          and "-> 1.0.0" in p.stdout and snapshot(project / ".claude" / "skills" / "demo-three") == first,
+          (line, p.stdout + p.stderr))
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

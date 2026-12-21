@@ -617,14 +617,14 @@ def export_codex(
     limit: int | None = None,
 ) -> int:
     """Export Codex CLI sessions. Returns count of new exports."""
+    meta_path = output_dir / "_meta_sessions.json"
+    meta = load_meta(meta_path)
+    adopt(output_dir, meta_path, meta)  # before anything that can end the run early
+
     db_path = pathlib.Path.home() / ".codex" / "state_5.sqlite"
     if not db_path.exists():
         print(f"  WARNING: Codex DB not found at {db_path}", file=sys.stderr)
         return 0
-
-    meta_path = output_dir / "_meta_sessions.json"
-    meta = load_meta(meta_path)
-    adopt(output_dir, meta_path, meta)
 
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
