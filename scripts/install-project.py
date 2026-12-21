@@ -274,6 +274,8 @@ def main():
                                   "default: the working tree")
     ap.add_argument("skill", help="folder name under skills/")
     args = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):  # a file name that is no UTF-8 is printed as the bytes it is
+        sys.stdout.reconfigure(errors="surrogateescape")
     if "/" in args.skill:
         print(f"install: '{args.skill}' is not a skill folder name", file=sys.stderr)
         return 2

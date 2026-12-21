@@ -294,36 +294,69 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # A file whose name is no UTF-8. Python holds such a name with a surrogate in it, which does not encode.
     import importlib.util
+    import io
     spec = importlib.util.spec_from_file_location("install_project", catalog / "scripts" / "install-project.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    real_target_files = mod.target_files
     mod.target_files = lambda dst: {pathlib.Path(os.fsdecode(b"a\xff.txt"))}
     try:
         got = list(mod.matching(target, "demo-four"))
     except ValueError as e:
         got = e
+    finally:
+        mod.target_files = real_target_files
     check("I16 a name that is no UTF-8 goes to Git as the bytes it is", got == [], repr(got))
-    odd = os.fsencode(four / "assets") + b"/a\xff.txt"
-    (four / "assets").mkdir()
     try:
-        with open(odd, "wb") as fh:
-            fh.write(b"bytes\n")
+        with open(os.fsencode(tmp) + b"/probe\xff", "wb"):
+            pass
+        os.unlink(os.fsencode(tmp) + b"/probe\xff")
         made = True
     except OSError:  # macOS: Illegal byte sequence
         made = False
     if made:
+        # From a copy the catalog knows, 0.1.0 as committed, to a working tree that has such a file.
+        shutil.rmtree(target)
+        (four / "SKILL.md").write_text(SKILL.format(version="0.1.0", body="A fourth skill.").replace("demo-skill", "demo-four"))
+        p0 = install_four()
+        (four / "assets").mkdir()
+        with open(os.fsencode(four / "assets") + b"/a\xff.txt", "wb") as fh:
+            fh.write(b"bytes\n")
         (four / "SKILL.md").write_text(SKILL.format(version="0.3.0", body="With an odd file.").replace("demo-skill", "demo-four"))
-        # What it prints may hold the name, so the output is read as bytes.
         p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
                             "claude", "--project", str(project), "demo-four"], env=dict(ENV, HOME=str(home)),
                            capture_output=True)
         said = (p.stdout + p.stderr).decode("utf-8", "replace")
         line = next((l for l in said.splitlines() if l.startswith("replaced")), "")
+        copied = os.fsencode(target / "assets") + b"/a\xff.txt"
         check("I17 a skill with such a file installs, and the line is printed as for any uncommitted copy",
-              p.returncode == 0 and "-> 0.3.0" in line and "is moved aside" in line
-              and os.path.exists(os.fsencode(target / "assets") + b"/a\xff.txt"), said)
+              "installed demo-four 0.1.0" in p0.stdout and p.returncode == 0 and "0.1.0" in line
+              and "-> 0.3.0" in line and "is moved aside" in line and os.path.exists(copied), p0.stdout + said)
+        # A conflict lists the file by name. The stream is one that refuses what is no UTF-8, as under en_US.UTF-8.
+        if os.path.exists(copied):
+            os.unlink(copied)
+        buf = io.BytesIO()
+        keep = sys.stdout, sys.argv, os.environ.get("HOME")
+        sys.stdout = io.TextIOWrapper(buf, encoding="utf-8", errors="strict")
+        sys.argv = ["install-project.py", "--client", "claude", "--project", str(project), "demo-four"]
+        os.environ["HOME"] = str(home)
+        try:
+            try:
+                code = mod.main()
+            except Exception as e:
+                code = e
+            sys.stdout.flush()
+        finally:
+            sys.stdout, sys.argv = keep[0], keep[1]
+            if keep[2] is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = keep[2]
+        check("I18 a conflict that lists such a file prints its name as the bytes it is",
+              code == 1 and b"CONFLICT" in buf.getvalue() and b"a\xff.txt" in buf.getvalue(),
+              (repr(code), buf.getvalue().decode("utf-8", "replace")))
     else:
-        print("skip  I17 a skill with a file whose name is no UTF-8: this filesystem takes no such name")
+        print("skip  I17, I18 a skill with a file whose name is no UTF-8: this filesystem takes no such name")
 
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)
