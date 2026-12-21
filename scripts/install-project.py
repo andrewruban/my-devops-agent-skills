@@ -192,11 +192,18 @@ def tree_blobs(commit, name):
     return blobs
 
 
+def validates(src):
+    """(True, "") when the validator passes the skill folder `src`, else (False, its output)."""
+    v = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(src)], capture_output=True, text=True)
+    return v.returncode == 0, v.stdout + v.stderr
+
+
 def known_commit(dst, name):
-    """(ref, id) for the files of dst, or None when no commit of the catalog holds exactly them. `ref` is
-    the newest commit that touched skills/<name> and has these files, so going back to it also brings the
-    evals/ as last fixed for them; `id` is the commit that last changed a file an install carries there,
-    the one a version is named by."""
+    """(ref, id) for the files of dst, or None when no commit of the catalog holds exactly them. `id` is
+    the commit that last changed a file an install carries, the one a version is named by. `ref` is a
+    commit to go back to: the newest one that has these files and still passes the validator as a whole
+    skill, evals/ included, since any branch may have changed evals/ for better or worse. It is None when
+    no commit with these files passes."""
     if dst.is_symlink() or not dst.is_dir():
         return None
     rels = sorted(target_files(dst))
@@ -208,11 +215,21 @@ def known_commit(dst, name):
         return None
     have = dict(zip(rels, out.decode().split()))
     code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    named = None
     for commit in out.decode().split() if code == 0 else []:
-        if tree_blobs(commit, name) == have:
+        if tree_blobs(commit, name) != have:
+            continue
+        if named is None:
             code, out = git("log", "-1", "--format=%H", commit, "--", *installed_paths(name))
-            return commit, (out.decode().strip() if code == 0 else "") or commit
-    return None
+            named = (out.decode().strip() if code == 0 else "") or commit
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                ok = export(commit, name, tmp) is not None and validates(pathlib.Path(tmp) / "skills" / name)[0]
+            except (ValueError, OSError, tarfile.TarError):
+                ok = False
+        if ok:
+            return commit, named
+    return (None, named) if named else None
 
 
 def shadowing(client, name, dst):
@@ -265,9 +282,9 @@ def deploy(args, src, commit):
     if not project.is_dir():
         print(f"install: project folder {project} does not exist", file=sys.stderr)
         return 2
-    v = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(src)], capture_output=True, text=True)
-    if v.returncode != 0:
-        print(v.stdout + v.stderr, end="", file=sys.stderr)
+    ok, said = validates(src)
+    if not ok:
+        print(said, end="", file=sys.stderr)
         print(f"install: {args.skill} does not validate; nothing installed", file=sys.stderr)
         return 2
     dst = project.resolve().joinpath(*CLIENT_DIRS[args.client], args.skill)
@@ -303,7 +320,8 @@ def deploy(args, src, commit):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
     if old:
-        print(f"replaced  {args.skill} {was} -> {new}; to go back: --ref {back[:7]}")
+        way = f"to go back: --ref {back[:7]}" if back else "no commit with the earlier files passes the validator now"
+        print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:
         print(f"installed {args.skill} {new}")
     return 0

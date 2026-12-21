@@ -70,7 +70,7 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref <skil
 |---|---|
 | `installed <skill> <version> (<commit>)` | the skill was not there and is now |
 | `unchanged <skill> <version> (<commit>)` | the target already holds exactly this version |
-| `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one |
+| `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one. `<commit>` is the newest one that has the earlier files and still passes the validator; when none does, the line says so and gives no `--ref` |
 | `CONFLICT ...`, exit 1 | the target matches no commit of the catalog, usually because of local edits; the differences are printed and nothing changes |
 | `SHADOWED ...`, exit 1 | the user's skills folder holds a skill of the same name, such as a link made by `scripts/install.sh`, so the project copy would not be the one that runs; nothing changes |
 

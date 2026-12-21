@@ -164,6 +164,16 @@ with tempfile.TemporaryDirectory() as tmp:
     target = project / ".claude" / "skills" / "demo-two"
     before = snapshot(target)
     named = p.stdout.split("installed demo-two 0.1.0 (")[-1].split(")")[0]
+    # A newer commit on another branch has the same installed files and an evals/ that no longer validates.
+    git(catalog, "checkout", "-q", "-b", "broken-evals")
+    (two / "evals" / "fixtures" / "a.txt").unlink()
+    git(catalog, "add", "-A")
+    subprocess.run(["git", "-C", str(catalog), "commit", "-qm", "demo-two loses its fixture again"], check=True,
+                   capture_output=True, env=dict(ENV, GIT_AUTHOR_DATE="2035-01-01T00:00:00Z",
+                                                 GIT_COMMITTER_DATE="2035-01-01T00:00:00Z"))
+    broken = subprocess.run(["git", "-C", str(catalog), "rev-parse", "--short", "HEAD"], env=ENV, check=True,
+                            capture_output=True, text=True).stdout.strip()
+    git(catalog, "checkout", "-q", "main")
     (two / "SKILL.md").write_text(SKILL.format(version="0.2.0", body="A second skill, changed.").replace("demo-skill", "demo-two"))
     git(catalog, "add", "-A")
     git(catalog, "commit", "-qm", "demo-two 0.2.0")
@@ -171,6 +181,8 @@ with tempfile.TemporaryDirectory() as tmp:
     back = p.stdout.split("to go back: --ref ")[-1].split()[0] if "to go back: --ref " in p.stdout else ""
     check("I11 an upgrade names the version it replaced by the commit that released it",
           p.returncode == 0 and f"replaced  demo-two 0.1.0 ({named}) -> 0.2.0" in p.stdout and back, p.stdout + p.stderr)
+    check("I11 the way back is not the newest commit with those files when that one does not validate",
+          bool(back) and not broken.startswith(back) and not back.startswith(broken), (back, broken))
     p = install_two(back) if back else p
     check("I11 the way back it prints installs, and brings the files back byte for byte",
           bool(back) and p.returncode == 0 and f"0.2.0" in p.stdout and f"-> 0.1.0 ({named})" in p.stdout
