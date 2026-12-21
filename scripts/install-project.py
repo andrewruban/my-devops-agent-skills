@@ -21,8 +21,8 @@ Running it again is safe:
               the --ref that installs the old one again: the newest commit with the old files that still
               passes the validator. When no such commit passes, the line says so and gives no --ref. When
               the new copy itself matches no commit that a branch or a tag reaches (uncommitted changes
-              in the working tree, a commit given by its id that was amended away), a later run would
-              refuse to replace it, and the line says to move the target aside before going back
+              in the working tree, a commit on a detached HEAD or one that was amended away), a later run
+              would refuse to replace it, and the line says to move the target aside before going back
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
@@ -202,8 +202,16 @@ def validates(src):
     return v.returncode == 0, v.stdout + v.stderr
 
 
+def short(commit):
+    """The shortest id of `commit`, seven characters or more, that names no other object of the catalog."""
+    code, out = git("rev-parse", "--short=7", commit)
+    return out.decode().strip() if code == 0 and out.strip() else commit
+
+
 def matching(dst, name):
-    """The commits of the catalog at which skills/<name> holds exactly the files of dst, newest first."""
+    """The commits of the catalog at which skills/<name> holds exactly the files of dst, newest first. Only
+    commits that a branch, a remote branch or a tag reaches: HEAD alone does not count, since a commit made
+    on a detached HEAD is out of reach after the next checkout."""
     if dst.is_symlink() or not dst.is_dir():
         return
     rels = sorted(target_files(dst))
@@ -214,7 +222,7 @@ def matching(dst, name):
     if code != 0:
         return
     have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    code, out = git("log", "--branches", "--remotes", "--tags", "--format=%H", "--", f"skills/{name}")
     for commit in out.decode().split() if code == 0 else []:
         if tree_blobs(commit, name) == have:
             yield commit
@@ -332,9 +340,9 @@ def deploy(args, src, commit):
         if not back:
             way = "no commit with the earlier files passes the validator now"
         elif next(matching(dst, args.skill), None):
-            way = f"to go back: --ref {back[:7]}"
+            way = f"to go back: --ref {short(back)}"
         else:  # uncommitted changes, or a commit no branch or tag reaches: a later run will not know the copy
-            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back[:7]}"
+            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {short(back)}"
         print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:
         print(f"installed {args.skill} {new}")

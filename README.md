@@ -184,7 +184,7 @@ commit) instead of the working tree; installing an older ref is the rollback. Ru
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
 goes back: the newest commit with the earlier files that still passes the validator. The line says so when
 no such commit passes, and when the new copy itself is in no commit that a branch or a tag reaches
-(uncommitted files, a commit that was amended away), which a later run will not take for a version: then
+(uncommitted files, a commit on a detached HEAD), which a later run will not take for a version: then
 the target has to be moved aside first. If the target differs from every commit (local
 edits, extra files, a file or a symlink in its place), it prints `CONFLICT` with the differing files and a
 diff, changes nothing and exits 1. Move the target aside and run it again to replace it. If the skill is also installed for the user, in

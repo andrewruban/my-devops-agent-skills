@@ -215,10 +215,21 @@ with tempfile.TemporaryDirectory() as tmp:
     git(catalog, "commit", "-qm", "demo-two 0.4.0, on no branch")
     lost = subprocess.run(["git", "-C", str(catalog), "rev-parse", "HEAD"], env=ENV, check=True,
                           capture_output=True, text=True).stdout.strip()
+    p = install_two("HEAD")  # still on the detached HEAD: the commit is at hand now and out of reach later
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line else ""
+    check("I13 after an upgrade to a commit on a detached HEAD the line says to move the target aside too",
+          p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
     git(catalog, "checkout", "-q", "main")
+    shutil.rmtree(tmp / "moved-aside")
+    shutil.move(str(target), str(tmp / "moved-aside"))
+    p = install_two(back) if back else p
+    check("I13 and after the next checkout the way back works as the line says",
+          bool(back) and p.returncode == 0 and f"installed demo-two 0.1.0 ({named})" in p.stdout
+          and snapshot(target) == before, p.stdout + p.stderr)
     p = install_two(lost)
     line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
-    check("I13 after an upgrade to a commit no branch reaches, the line says to move the target aside too",
+    check("I13 the same for that commit given by its id once no branch reaches it",
           p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
 
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")

@@ -107,14 +107,22 @@ def _plain_name(name) -> bool:
 
 
 def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None:
+    """settle() and write the outcome down at once, so that a run that ends early does not lose it."""
+    if settle(output_dir, meta_path, meta):
+        save_meta(meta_path, meta)
+
+
+def settle(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> bool:
     """Settle, once, each entry written before digests were recorded. Its file as it stands gives the
     digest, marked `adopted`, when it is a plain file no newer than the metadata, so that a later change is
     seen. Any other entry is marked `changed` and never takes a digest this way: its file was changed after
-    the last export run, or is not there now, or is a link. What stands at its name later is then kept."""
+    the last export run, or is not there now, or is a link. What stands at its name later is then kept.
+    Returns whether an entry was settled."""
     try:
         last_run = meta_path.stat().st_mtime
     except OSError:
-        return
+        return False
+    settled = False
     for entry in meta.values():
         if not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or entry.get("changed"):
             continue
@@ -127,6 +135,8 @@ def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None
         except OSError:
             entry.pop("sha256", None)
             entry["changed"] = True
+        settled = True
+    return settled
 
 
 def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> str | None:
