@@ -214,7 +214,7 @@ def matching(dst, name):
     if not rels or any((dst / r).is_symlink() for r in rels):
         return
     code, out = git("hash-object", "--no-filters", "--stdin-paths",
-                    stdin="".join(f"{dst / r}\n" for r in rels).encode())
+                    stdin=b"".join(os.fsencode(dst / r) + b"\n" for r in rels))  # a name may be no UTF-8
     if code != 0:
         return
     have = dict(zip(rels, out.decode().split()))

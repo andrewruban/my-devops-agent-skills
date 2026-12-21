@@ -751,5 +751,26 @@ with tempfile.TemporaryDirectory() as tmp:
           and "A note next to a digest" not in read(c2_path) and read_json(mp)[C4].get("filename") == C4_MD,
           (r.stdout + r.stderr, md_names(out / "claude")))
 
+    # --- half of a surrogate pair ------------------------------------------------------------------------
+    # json.dumps writes it as the escape \ud83d, which is how a client that cut an emoji in two leaves it.
+    cut = "77777777-7777-4777-8777-777777777777"
+    write_jsonl(proj_a / f"{cut}.jsonl",
+                [json.dumps(c_user("Why is the queue slow \ud83d", "2026-04-12T10:00:00.000Z")),
+                 json.dumps(c_asst([{"type": "text", "text": "It waits for a lock."}], "2026-04-12T10:00:05.000Z"))],
+                mtime=T0 + 950)
+    m = read_json(mp)
+    m["orphan"] = {"filename": "old.md", "sha256": "\ud800"}
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(EXPORT, home, "--source", "claude")
+    cut_md = [n for n in md_names(out / "claude") if n.endswith("_777777777777.md")]
+    check("I17 a session with half of an emoji in its text is exported, with U+FFFD in its place",
+          r.returncode == 0 and len(cut_md) == 1 and "Why is the queue slow \ufffd" in read(out / "claude" / cut_md[0])
+          and "It waits for a lock." in read(out / "claude" / cut_md[0]), r.stdout + r.stderr)
+    m = read_json(mp)
+    check("I18 and metadata with such a value is saved as it came, next to the new entry",
+          r.returncode == 0 and m.get("orphan") == {"filename": "old.md", "sha256": "\ud800"}
+          and isinstance(m.get(cut, {}).get("sha256"), str) and m[C2].get("filename") == C2_MD,
+          (r.stdout + r.stderr, sorted(m)))
+
 print("all export-dialogs checks passed" if not failures else f"FAILED: {', '.join(failures)}")
 sys.exit(1 if failures else 0)

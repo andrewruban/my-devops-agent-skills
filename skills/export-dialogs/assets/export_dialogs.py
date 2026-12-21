@@ -22,6 +22,7 @@ not there, a link) is marked `changed` for good, and what stands at its name is 
 exported again, however many runs later. A file of such an entry under an earlier name is kept as well.
 A change made before a later export run of the version without digests cannot be told from the export.
 Each file is written under a temporary name and renamed, so a failed write leaves the earlier one whole.
+Half of a surrogate pair in a session's text, an emoji cut in two, is written as U+FFFD.
 """
 
 from __future__ import annotations
@@ -98,7 +99,10 @@ def _stored(meta: dict, session_id: str, key: str) -> float:
 def save_meta(meta_path: pathlib.Path, data: dict) -> None:
     """Write the metadata under a name of its own and rename it, so nothing that stands in the folder,
     a link included, is written through."""
-    text = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+    try:
+        text = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:  # half of a surrogate pair in a value: keep it as the escape it came as
+        text = json.dumps(data, indent=2).encode("ascii")
     fd, tmp = tempfile.mkstemp(dir=meta_path.parent, prefix=".meta-", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -222,7 +226,8 @@ def write_export(output_dir: pathlib.Path, entry: dict | None, filename: str, se
     """Write one session's file. Returns (its SHA-256, notes about files that were kept)."""
     notes = []
     out_path = output_dir / filename
-    data = text.encode("utf-8")
+    # Half of a surrogate pair, as in an emoji cut in two by a length limit, is no character: U+FFFD stands in.
+    data = re.sub("[\ud800-\udfff]", "\ufffd", text).encode("utf-8")
     own = (entry or {}).get("filename") == filename and _as_exported(out_path, entry)
     if not own and not out_path.is_symlink() and out_path.is_dir():  # a link is moved aside, not followed
         raise IsADirectoryError(f"{out_path} is a folder")

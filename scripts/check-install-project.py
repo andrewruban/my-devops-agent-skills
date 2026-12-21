@@ -292,5 +292,34 @@ with tempfile.TemporaryDirectory() as tmp:
           and "no commit with the earlier files passes the validator now" in line
           and f"only after {target} is moved aside" in line, p0.stdout + p0.stderr + p.stdout + p.stderr)
 
+    # A file whose name is no UTF-8. Python holds such a name with a surrogate in it, which does not encode.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("install_project", catalog / "scripts" / "install-project.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.target_files = lambda dst: {pathlib.Path(os.fsdecode(b"a\xff.txt"))}
+    try:
+        got = list(mod.matching(target, "demo-four"))
+    except ValueError as e:
+        got = e
+    check("I16 a name that is no UTF-8 goes to Git as the bytes it is", got == [], repr(got))
+    odd = os.fsencode(four / "assets") + b"/a\xff.txt"
+    (four / "assets").mkdir()
+    try:
+        with open(odd, "wb") as fh:
+            fh.write(b"bytes\n")
+        made = True
+    except OSError:  # macOS: Illegal byte sequence
+        made = False
+    if made:
+        (four / "SKILL.md").write_text(SKILL.format(version="0.3.0", body="With an odd file.").replace("demo-skill", "demo-four"))
+        p = install_four()
+        line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+        check("I17 a skill with such a file installs, and the line is printed as for any uncommitted copy",
+              p.returncode == 0 and "-> 0.3.0" in line and "is moved aside" in line
+              and os.path.exists(os.fsencode(target / "assets") + b"/a\xff.txt"), p.stdout + p.stderr)
+    else:
+        print("skip  I17 a skill with a file whose name is no UTF-8: this filesystem takes no such name")
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)
