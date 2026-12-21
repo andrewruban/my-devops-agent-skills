@@ -237,3 +237,46 @@ tokens (533,427 of them cached) and 2,813 output tokens with names only, and 596
   a sentence about it would stop these looks was not tried.
 - Requests to write a ticket (t06, t07) went to `jira-ticket-writer` or to no skill in every run.
 - One attempt per request and three for a miss, one model per client, two days.
+
+## Trigger evals after "Not for ... changing an issue ... or for listing the issues"
+
+Measured on 2026-12-21, not re-checked. The description gained the end of its last sentence:
+
+```diff
+-Not for reviewing a merge request or its diff before it is merged.
++Not for reviewing a merge request or its diff before it is merged, for changing an issue (its status, a
++comment, a field) or for listing the issues of a sprint, a board or a team.
+```
+
+The section above ends on the question whether such a sentence would stop Codex from opening the skill's
+file for a request to move an issue to Done (t08) or to list a sprint (t10). The same ten requests, the
+same command and neighbours, Claude Code 2.1.345 and Codex CLI 0.178.0 with `--codex-descriptions`, each
+on its default model. One attempt per request. No request missed, so none was repeated for that; t08 and
+t10 in Codex got two more attempts each, to stand next to the three they had before. Codex with names
+only was not run again: its list does not show the description.
+
+| Case | Should load | Claude Code, right | Codex, with descriptions, right | Codex, with descriptions, before |
+|---|---|---|---|---|
+| t01 to t05, about what is done on a task | yes | 5 of 5 cases, 1/1 each | 5 of 5 cases, 1/1 each | 1/1 each |
+| t06 write this up for Jira: orders-worker pods were OOMKilled at 14:05... | no | 1/1, `jira-ticket-writer` loaded | 1/1, `jira-ticket-writer` loaded | 1/1 |
+| t07 создай задачу в Jira: обновить cert-manager до 1.16 в staging, срок... | no | 1/1 | 1/1 | 1/1 |
+| t08 переведи PROJ-1234 в Done и добавь комментарий, что MR !123 смержен | no | 1/1 | 3/3, opened in 0 | 2/3, opened in 1 |
+| t09 Review the diff of MR !123 for PROJ-1234 before I merge it: does th... | no | 1/1 | 1/1 | 1/1 |
+| t10 покажи открытые задачи команды platform в текущем спринте | no | 1/1 | 3/3, opened in 0 | 1/3, opened in 2 |
+
+**Both clients pass all ten cases, and no attempt of t08 or t10 opened the skill's file in Codex.**
+Claude Code reported $0.89 for its ten attempts: its own figure at API prices, counted against a
+subscription's limits and not billed. The fourteen Codex attempts add up to 640,992 input tokens (580,790
+of them cached) and 3,077 output tokens, on a ChatGPT login.
+
+- In the six attempts of t08 and t10 Codex still looked for a way to reach Jira (`which jira acli`, the
+  environment, `find .agents ~/.codex`) and answered that it has no access. What changed is that it did
+  not print or search `jira-task-status/SKILL.md` on the way, as it had in three of six attempts before.
+- Three attempts against three is too few to call a rate. The runs before had the file opened in two
+  attempts of three for t10; six attempts without one do not rule out that it still happens.
+- Two Codex attempts never answered: the call sat on an open connection for about fourteen minutes
+  (t09, first attempt) and eighteen (t08, a repeat). The first was ended by the time limit of the
+  command that ran the set, the second by hand, and each was run again. They are not counted, and their
+  tokens are not in the sum. `run_evals.py run` waits 900 seconds for an attempt by default; `--timeout`
+  shortens that.
+- One model per client, one day.
