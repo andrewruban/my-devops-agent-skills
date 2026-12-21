@@ -45,6 +45,9 @@ import sys
 
 if os.environ.get("STANDIN_FAIL"):
     sys.exit("stand-in could not start: " + os.environ["STANDIN_FAIL"])
+if os.environ.get("STANDIN_SLEEP"):
+    import time
+    time.sleep(float(os.environ["STANDIN_SLEEP"]))
 args = sys.argv[1:]
 if os.environ.get("STANDIN_ARGS_FILE"):
     pathlib.Path(os.environ["STANDIN_ARGS_FILE"]).write_text(json.dumps(args))
@@ -473,6 +476,25 @@ with tempfile.TemporaryDirectory() as tmp:
     check("T10 a skill the client did not list is a miss, whatever the query expects",
           tmeta("t02")["skill_listed"] is False and "NOT LISTED by the client" in said
           and "| claude-trigger | t02 | 1 | TRIGGER | no | not listed |" in text and code == 1, said + text)
+    # A trigger attempt is one short call and gets a shorter limit than an eval; --timeout sets either.
+    slow = tmp / "slow"
+    code, text = trigger("--cases", "01", to=slow)
+    code_e, text_e = run("--cases", "01", to=slow)
+    eval_meta = json.loads(next((slow / "claude-skill").glob("*/1/meta.json")).read_text())
+    check("T17 a trigger attempt may take 300 seconds and an eval attempt 900, and meta.json says so",
+          code == 0 and code_e == 0 and tmeta("t01", to=slow).get("timeout_s") == 300
+          and eval_meta.get("timeout_s") == 900,
+          text + text_e)
+    code, text = trigger("--cases", "01", "--timeout", "1", to=slow, extra={"STANDIN_SLEEP": "4"})
+    code2, text2, results = tgrade(to=slow)
+    a = tmeta("t01", to=slow)
+    check("T17 an attempt without an answer within --timeout is ended, recorded as a timeout and graded a miss",
+          code == 1 and a["exit"] == "timeout" and a.get("timeout_s") == 1 and a["wall_s"] < 4
+          and "claude-trigger t01 #1: exit timeout" in text and "no answer within 1 s" in text
+          and "| claude-trigger | t01 | 1 | TRIGGER | yes | (no line) |" in text2 and code2 == 1, text + text2)
+    code, text = trigger("--cases", "01", "--timeout", "0", to=slow)
+    check("T17 --timeout 0 is a setup error", code == 2 and "--timeout" in text, text)
+
     code, text = trigger("--cases", "02", extra={"STANDIN_FAIL": "no sandbox"})
     code2, text2, results = tgrade()
     check("T10 a client that failed is a miss, not a query that did not trigger",
