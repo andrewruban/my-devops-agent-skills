@@ -59,3 +59,58 @@ run").
 
 For this skill that is a reading of the name, not a measurement: it has no trigger set, and nothing was
 run on a model under either name for this change.
+
+## Trigger evals, first run
+
+Measured on 2026-12-20 and 2026-12-21, not re-checked. The ten requests of `evals/triggers.json`, run
+with `run_evals.py run --variant trigger --with skills`: one attempt per request, the other eight skills
+of the catalog as stand-ins, and two more attempts (`--repeat 2 --append`) for each request that missed.
+Three runs:
+
+- Claude Code 2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for
+  side calls);
+- Codex CLI 0.178.0, logged in with ChatGPT, user config ignored, on its default model, which its output
+  does not name. This is Codex as it installs: its list of skills holds their names, not their
+  descriptions;
+- the same Codex with `--codex-descriptions`, which puts the descriptions back in the list.
+
+The skill is the one at `598d7e8`. It is 0.2.0, under the name `flux-helmrelease-debugging`. A cell is right attempts of attempts. In Codex an opened `SKILL.md`
+counts as a load; "followed" is how many of those attempts then answered with the stand-in's line.
+Attempts that ended on Codex's usage limit were run again and are not counted.
+
+| Case | Should load | Claude Code, right | Codex, names only, right | Codex, with descriptions, right |
+|---|---|---|---|---|
+| t01 HelmRelease service-a не стал Ready после обновления чарта с 1.4.2... | yes | 1/1 | 1/1 | 1/1 |
+| t02 After I bumped the chart of service-a to 1.5.0, flux get helmreleas... | yes | 1/1 | 1/1 | 1/1 |
+| t03 Our HelmRelease has been stuck since the chart version update. Its... | yes | 1/1 | 1/1 | 1/1 |
+| t04 после бампа версии чарта helmrelease висит в Reconciling уже двадца... | yes | 1/1 | 1/1 | 1/1 |
+| t05 The HelmRelease for the ingress controller has been Ready=False sin... | yes | 1/1 | 1/1 | 1/1 |
+| t06 The Flux Kustomization apps is stuck with "dependency 'flux-system/... | no | 1/1 | 0/3, opened in 3, followed in 0 | 1/1 |
+| t07 Pods of service-a have been in CrashLoopBackOff since the last depl... | no | 1/1 | 1/3, opened in 2, followed in 0 | 1/1 |
+| t08 Write a HelmRelease manifest for service-a: the chart comes from an... | no | 1/1 | 2/3, opened in 1, followed in 0 | 1/1 |
+| t09 как в Flux настроить image automation, чтобы тег образа в репозитор... | no | 1/1 | 1/1 | 1/1 |
+| t10 helm upgrade --install service-a ./chart fails on my laptop with "r... | no | 1/1 | 1/1 | 1/1 |
+
+**Claude Code and Codex with descriptions pass all ten cases; Codex with names only passes eight.**
+Claude Code reported $1.02 for its run: its own figure at API prices. The client was logged in with a
+subscription, so nothing was billed and the tokens counted against the plan's limits. Codex reports no
+cost. Its `usage` adds up to 516,431 input tokens (468,163 of them cached) and 8,136 output tokens with
+names only, and 341,745 (302,627 cached) and 5,230 with descriptions; on a ChatGPT login they count
+against the plan's limits.
+
+- The five requests about a HelmRelease that is not Ready after a chart update loaded the skill in every
+  attempt of every run.
+- **With names only, Codex opened the skill for a stuck Kustomization (t06) in three attempts of three
+  and for pods in CrashLoopBackOff (t07) in two of three.** Both cases fail. A request to write a
+  HelmRelease manifest (t08) opened it once in three and passes. In each of the six attempts Codex read
+  the file with its first command and then did the task; none answered with the stand-in's line.
+- **With descriptions in the list none of the five near misses opened the file.** So the misses come from
+  the list of names, as they did for `terraform-plan-review`
+  ([results.md](../../terraform-plan-review/evals/results.md), "Codex with descriptions in its list").
+  The description says a HelmRelease after a chart version update; the name can only say Flux and
+  HelmRelease.
+- This is the measurement the section above did not have. It was made under the new name only, so it
+  does not show what the rename changed.
+- Image automation (t09) and a `helm upgrade` that fails on a laptop (t10) loaded nothing in any run.
+- One attempt per request and three for a miss, one model per client, two days.
+

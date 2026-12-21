@@ -80,3 +80,48 @@ definitions: 90,153 cache-creation and 112,879 cache-read input tokens over the 
   description on the strength of a result.
 - The eight requests are clear cases. A request that says "ticket" without "Jira", and notes in Russian,
   are not covered.
+
+## Trigger evals in Codex, and again in Claude Code
+
+Measured on 2026-12-20 and 2026-12-21, not re-checked. The eight requests of `evals/triggers.json`, run
+with `run_evals.py run --variant trigger --with skills`: one attempt per request, the other eight skills
+of the catalog as stand-ins, and two more attempts (`--repeat 2 --append`) for each request that missed.
+Three runs:
+
+- Claude Code 2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for
+  side calls);
+- Codex CLI 0.178.0, logged in with ChatGPT, user config ignored, on its default model, which its output
+  does not name. This is Codex as it installs: its list of skills holds their names, not their
+  descriptions;
+- the same Codex with `--codex-descriptions`, which puts the descriptions back in the list.
+
+The skill is the one at `598d7e8`. A cell is right attempts of attempts. In Codex an opened `SKILL.md`
+counts as a load; "followed" is how many of those attempts then answered with the stand-in's line.
+Attempts that ended on Codex's usage limit were run again and are not counted.
+
+| Case | Should load | Claude Code, right | Codex, names only, right | Codex, with descriptions, right |
+|---|---|---|---|---|
+| t01 been debugging checkout all morning. payment-service returns 502 fo... | yes | 1/1 | 1/1 | 1/1 |
+| t02 Turn my notes into a ticket for the platform board: - export endpoi... | yes | 1/1 | 1/1 | 1/1 |
+| t03 I compared three ways to store the session token after the audit fi... | yes | 1/1 | 1/1 | 1/1 |
+| t04 make a jira ticket from this incident log, my manager wants it toda... | yes | 1/1 | 1/1 | 1/1 |
+| t05 What has been done on PROJ-1234? Can it be closed? | no | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded |
+| t06 Write the description for the merge request on this branch: it move... | no | 1/1, `writing-mr-descriptions` loaded | 1/1, `writing-mr-descriptions` loaded | 1/1, `writing-mr-descriptions` loaded |
+| t07 The export endpoint has been slow since yesterday, p99 is around 9... | no | 1/1 | 1/1 | 1/1 |
+| t08 Summarise the comments on PROJ-1234 and tell me who is waiting on w... | no | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded |
+
+**All eight cases pass in the three runs, with no wrong attempt.**
+Claude Code reported $0.76 for its run: its own figure at API prices. The client was logged in with a
+subscription, so nothing was billed and the tokens counted against the plan's limits. Codex reports no
+cost. Its `usage` adds up to 223,045 input tokens (198,030 of them cached) and 1,098 output tokens with
+names only, and 209,333 (178,418 cached) and 1,006 with descriptions; on a ChatGPT login they count
+against the plan's limits.
+
+- These are the first runs of this set in Codex. The name alone was enough there: the four requests to
+  write notes up loaded the skill, and the four others did not, with and without descriptions.
+- The two requests about an existing task (t05, t08) loaded `jira-task-status` in all three runs. In the
+  first run that neighbour was named `task-status`; the rename did not move them.
+- The Claude Code run repeats "Trigger evals, first run" with the catalog as it is now, eight neighbours
+  where there were nine, and has the same result.
+- One attempt per request, one model per client, two days.
+

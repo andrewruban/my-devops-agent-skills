@@ -1,0 +1,36 @@
+{
+  "key": "PROJ-1251",
+  "self": "https://jira.example.com/rest/api/3/issue/PROJ-1251",
+  "fields": {
+    "summary": "Хранить бэкапы orders 30 дней",
+    "status": {
+      "name": "In Progress"
+    },
+    "assignee": {
+      "displayName": "Robin Example"
+    },
+    "updated": "2026-12-16T14:00:00.000+0000",
+    "description": "Аудит требует хранить ежедневные бэкапы orders 30 дней.\n\nКритерии приёмки:\n1. В `buckets/orders-backups/lifecycle.tf` (infra-storage) правило `daily/` хранит объекты 30 дней вместо 7.\n2. В дашборде `backups.json` (dashboards) есть панель с размером бакета.",
+    "comment": {
+      "total": 2,
+      "comments": [
+        {
+          "author": {
+            "displayName": "Robin Example"
+          },
+          "created": "2026-12-15T10:30:00.000+0000",
+          "body": "Lifecycle смержен (!140), apply прошёл."
+        },
+        {
+          "author": {
+            "displayName": "Robin Example"
+          },
+          "created": "2026-12-16T14:00:00.000+0000",
+          "body": "Панель в работе, MR !52 пока Draft: жду метрику от команды хранения."
+        }
+      ]
+    },
+    "issuelinks": [],
+    "subtasks": []
+  }
+}

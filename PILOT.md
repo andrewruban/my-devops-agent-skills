@@ -1,8 +1,9 @@
 # Team pilot
 
-Two skills are in the team pilot: `terraform-plan-review` and `flux-helmrelease-debugging`. For each one, this page gives
-the owner, the input it supports, the current version, how to install, check and roll it back, and what
-the pilot measures. A colleague trying a skill for the first time starts with [ONBOARDING.md](ONBOARDING.md).
+Two skills are in the team pilot: `terraform-plan-review` and `flux-helmrelease-debugging`. For each one, this
+page gives the owner, the input it supports, the current version, how to install, check and roll it back, and
+what the pilot measures. A colleague trying a skill for the first time starts with
+[ONBOARDING.md](ONBOARDING.md).
 
 ## Skills
 
@@ -38,8 +39,8 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   Tags stay local until the maintainer decides to push them. Without a tag, `--ref` takes a commit id or
   a branch.
 - `terraform-plan-review` was named `terraform-review` up to 1.0.2. Those versions keep the old name: their
-  tags are `terraform-review/v1.0.0` and `terraform-review/v1.0.1`, and a project installs them with
-  `--ref terraform-review/v1.0.1 terraform-review`, into a folder of that name. From 1.1.0 the tags are
+  tags are `terraform-review/v1.0.0` to `terraform-review/v1.0.2`, and a project installs them with
+  `--ref terraform-review/v1.0.2 terraform-review`, into a folder of that name. From 1.1.0 the tags are
   `terraform-plan-review/v<version>`.
 - `flux-helmrelease-debugging` was named `flux-debugging` up to 0.1.1, in the same way: the tags
   `flux-debugging/v0.1.0` and `flux-debugging/v0.1.1` stay, a project installs those versions with
@@ -47,8 +48,9 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   `flux-helmrelease-debugging/v<version>`.
 - `run_evals.py --ref` looks for the skill's folder at the ref, so it cannot reach a version from before a
   rename. `README.md`, "Is a new version better?", has the two commands that can.
-- The installer names a version by `metadata.version` and the commit that last changed the skill, such as
-  `0.1.0 (1a2b3c4)`, so one version has one commit id.
+- The installer names a version by `metadata.version` and the commit that last changed a file it installs,
+  such as `0.1.0 (1a2b3c4)`, so one version has one commit id. A commit that touches only `evals/` does not
+  change it.
 - Before a release, compare the new version with the last tag on the same evals:
   `run_evals.py run skills/<skill> --variant skill --ref <skill>/v<old version> ...` next to a run without
   `--ref`, then `run_evals.py grade`. The steps are in `README.md`, "Is a new version better?".
@@ -68,7 +70,7 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref <skil
 |---|---|
 | `installed <skill> <version> (<commit>)` | the skill was not there and is now |
 | `unchanged <skill> <version> (<commit>)` | the target already holds exactly this version |
-| `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one |
+| `replaced  <skill> <old> -> <new>; to go back: --ref <commit>` | the target held an unmodified version from the catalog's Git history and now holds the new one. `<commit>` is the newest one in the history of the skill's folder that has the earlier files and still passes the validator; when none does, the line says so and gives no `--ref` |
 | `CONFLICT ...`, exit 1 | the target matches no commit of the catalog, usually because of local edits; the differences are printed and nothing changes |
 | `SHADOWED ...`, exit 1 | the user's skills folder holds a skill of the same name, such as a link made by `scripts/install.sh`, so the project copy would not be the one that runs; nothing changes |
 

@@ -90,8 +90,9 @@ python3 -I "$K/scripts/verify_claims.py" <ROOT>/index.html --verdicts <ROOT>/ver
   --author "<model that wrote the text>" --checker "<model that checked it>"
 ```
 
-It fails, and writes nothing, when a `data-claim` has no SUPPORTED verdict with URL and quote, when the
-checker found facts without `data-claim`, or when author and checker are the same model. Fix or remove each
+It fails, and writes nothing, when a `data-claim` has no SUPPORTED verdict with URL and quote, when a claim
+has two verdicts that differ (keep one per claim), when the checker found facts without `data-claim`, or when
+author and checker are the same model. Fix or remove each
 listed claim, check those again, and rerun until `OK N/N`. On success it puts a verification line under the
 `<h1>` and writes `<ROOT>/evidence.json`. A disagreement you keep in the text gets its own line saying the
 checker disagrees.

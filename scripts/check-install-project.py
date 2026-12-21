@@ -122,5 +122,175 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"I8 the project is left as it was ({client})", snapshot(project) == before)
         shutil.rmtree(user)
 
+    # A commit that changes only evals/ changes nothing an install carries, so it does not rename the version.
+    released = subprocess.run(["git", "-C", str(catalog), "rev-parse", "--short", "demo-skill/v1.1.0"], env=ENV,
+                              check=True, capture_output=True, text=True).stdout.strip()
+    (skill / "evals" / "triggers.json").write_text('[{"query": "run the demo", "should_trigger": true}]\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "a trigger set for demo-skill")
+    project = tmp / "project-2"
+    project.mkdir()
+    code, out = install("--ref", "main")
+    check("I9 after a commit to evals/ alone, main installs under the commit that released the version",
+          code == 0 and f"installed demo-skill 1.1.0 ({released})" in out, out)
+    code, out = install("--ref", "demo-skill/v1.1.0")
+    check("I9 and the release tag is the same version, unchanged",
+          code == 0 and f"unchanged demo-skill 1.1.0 ({released})" in out, out)
+
+    # The skill is validated as it is at the ref, evals/ included, not as it was at the commit in its name.
+    two = catalog / "skills" / "demo-two"
+    (two / "evals").mkdir(parents=True)
+    (two / "SKILL.md").write_text(SKILL.format(version="0.1.0", body="A second skill.").replace("demo-skill", "demo-two"))
+    (two / "evals" / "evals.json").write_text(
+        '{"skill_name": "demo-two", "evals": [{"name": "01", "prompt": "x", "files": ["evals/fixtures/a.txt"]}]}\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two with an eval whose fixture is missing")
+    (two / "evals" / "fixtures").mkdir()
+    (two / "evals" / "fixtures" / "a.txt").write_text("a\n")
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "the fixture of demo-two")
+    p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
+                        "--project", str(project), "--ref", "main", "demo-two"], env=dict(ENV, HOME=str(home)),
+                       capture_output=True, text=True)
+    check("I10 a skill whose evals/ was fixed by a later commit installs from the ref",
+          p.returncode == 0 and "installed demo-two 0.1.0" in p.stdout, p.stdout + p.stderr)
+
+    # The way back that an upgrade prints leads to a commit that installs: the one with the fixed evals/.
+    def install_two(ref):
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "--ref", ref, "demo-two"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    target = project / ".claude" / "skills" / "demo-two"
+    before = snapshot(target)
+    named = p.stdout.split("installed demo-two 0.1.0 (")[-1].split(")")[0]
+    # A newer commit on another branch has the same installed files and an evals/ that no longer validates.
+    git(catalog, "checkout", "-q", "-b", "broken-evals")
+    (two / "evals" / "fixtures" / "a.txt").unlink()
+    git(catalog, "add", "-A")
+    subprocess.run(["git", "-C", str(catalog), "commit", "-qm", "demo-two loses its fixture again"], check=True,
+                   capture_output=True, env=dict(ENV, GIT_AUTHOR_DATE="2035-01-01T00:00:00Z",
+                                                 GIT_COMMITTER_DATE="2035-01-01T00:00:00Z"))
+    broken = subprocess.run(["git", "-C", str(catalog), "rev-parse", "--short", "HEAD"], env=ENV, check=True,
+                            capture_output=True, text=True).stdout.strip()
+    git(catalog, "checkout", "-q", "main")
+    (two / "SKILL.md").write_text(SKILL.format(version="0.2.0", body="A second skill, changed.").replace("demo-skill", "demo-two"))
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two 0.2.0")
+    p = install_two("main")
+    back = p.stdout.split("to go back: --ref ")[-1].split()[0] if "to go back: --ref " in p.stdout else ""
+    check("I11 an upgrade names the version it replaced by the commit that released it",
+          p.returncode == 0 and f"replaced  demo-two 0.1.0 ({named}) -> 0.2.0" in p.stdout and back, p.stdout + p.stderr)
+    check("I11 the way back is not the newest commit with those files when that one does not validate",
+          bool(back) and not broken.startswith(back) and not back.startswith(broken), (back, broken))
+    p = install_two(back) if back else p
+    check("I11 the way back it prints installs, and brings the files back byte for byte",
+          bool(back) and p.returncode == 0 and f"0.2.0" in p.stdout and f"-> 0.1.0 ({named})" in p.stdout
+          and snapshot(target) == before, p.stdout + p.stderr)
+
+    # An upgrade from a working tree with uncommitted changes: the new copy is in no commit, and the line says
+    # what going back takes.
+    (two / "SKILL.md").write_text(SKILL.format(version="0.3.0", body="Not committed yet.").replace("demo-skill", "demo-two"))
+    p = subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client", "claude",
+                        "--project", str(project), "demo-two"], env=dict(ENV, HOME=str(home)),
+                       capture_output=True, text=True)
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line else ""
+    check("I12 after an upgrade from uncommitted files the line says to move the target aside before going back",
+          p.returncode == 0 and "-> 0.3.0" in line and f"move {target.resolve()} aside" in line and bool(back), p.stdout + p.stderr)
+    p = install_two(back) if back else p
+    check("I12 without that, the way back is refused as a conflict and nothing changes",
+          p.returncode == 1 and "CONFLICT" in p.stdout and "0.3.0" in (target / "SKILL.md").read_text(), p.stdout + p.stderr)
+    shutil.move(str(target), str(tmp / "moved-aside"))
+    p = install_two(back) if back else p
+    check("I12 with the target moved aside it installs the earlier files, byte for byte",
+          p.returncode == 0 and f"installed demo-two 0.1.0 ({named})" in p.stdout and snapshot(target) == before,
+          p.stdout + p.stderr)
+
+    # An upgrade to a commit that no branch or tag reaches any more: the same line, for the same reason.
+    git(catalog, "checkout", "-q", "--", "skills/demo-two")
+    git(catalog, "checkout", "-q", "--detach")
+    (two / "SKILL.md").write_text(SKILL.format(version="0.4.0", body="Amended away later.").replace("demo-skill", "demo-two"))
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two 0.4.0, on no branch")
+    lost = subprocess.run(["git", "-C", str(catalog), "rev-parse", "HEAD"], env=ENV, check=True,
+                          capture_output=True, text=True).stdout.strip()
+    p = install_two("HEAD")  # still on the detached HEAD: the commit is at hand now and out of reach later
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line else ""
+    check("I13 after an upgrade to a commit on a detached HEAD the line says to move the target aside too",
+          p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
+    git(catalog, "checkout", "-q", "main")
+    shutil.rmtree(tmp / "moved-aside")
+    shutil.move(str(target), str(tmp / "moved-aside"))
+    p = install_two(back) if back else p
+    check("I13 and after the next checkout the way back works as the line says",
+          bool(back) and p.returncode == 0 and f"installed demo-two 0.1.0 ({named})" in p.stdout
+          and snapshot(target) == before, p.stdout + p.stderr)
+    p = install_two(lost)
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    check("I13 the same for that commit given by its id once no branch reaches it",
+          p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
+
+    # A merge that takes the skill from its other side: Git's shortened history of the folder then leaves
+    # out the commit on this side, which the project has installed.
+    three = catalog / "skills" / "demo-three"
+    three.mkdir()
+
+    def write_three(version, body):
+        (three / "SKILL.md").write_text(SKILL.format(version=version, body=body).replace("demo-skill", "demo-three"))
+        git(catalog, "add", "-A")
+        git(catalog, "commit", "-qm", f"demo-three {version}")
+
+    def install_three(ref):
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "--ref", ref, "demo-three"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    write_three("1.0.0", "The first one.")
+    install_three("main")
+    first = snapshot(project / ".claude" / "skills" / "demo-three")
+    git(catalog, "checkout", "-q", "-b", "side")
+    write_three("3.0.0", "From the side branch.")
+    git(catalog, "checkout", "-q", "main")
+    write_three("2.0.0", "On main.")
+    p = install_three("main")
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    back = line.split("--ref ")[-1].strip() if "--ref " in line and "aside" not in line else ""
+    git(catalog, "merge", "-q", "-X", "theirs", "-m", "merge side, with its demo-three", "side")
+    merged = "3.0.0" in (three / "SKILL.md").read_text()
+    p = install_three(back) if back else p
+    check("I14 a version on main is still known after a merge that took the skill from the other branch, and "
+          "the way back printed before the merge works",
+          bool(back) and len(back) == 40 and merged and p.returncode == 0 and "replaced  demo-three 2.0.0" in p.stdout
+          and "-> 1.0.0" in p.stdout and snapshot(project / ".claude" / "skills" / "demo-three") == first,
+          (line, p.stdout + p.stderr))
+
+    # Both at once: the only commit with the earlier files does not validate, and the new files are in none.
+    four = catalog / "skills" / "demo-four"
+    (four / "evals").mkdir(parents=True)
+    (four / "SKILL.md").write_text(SKILL.format(version="0.1.0", body="A fourth skill.").replace("demo-skill", "demo-four"))
+    (four / "evals" / "evals.json").write_text(
+        '{"skill_name": "demo-four", "evals": [{"name": "01", "prompt": "x", "files": ["evals/fixtures/a.txt"]}]}\n')
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-four with an eval whose fixture is missing")
+    (four / "evals" / "fixtures").mkdir()
+    (four / "evals" / "fixtures" / "a.txt").write_text("input\n")
+
+    def install_four():
+        return subprocess.run([sys.executable, "-I", str(catalog / "scripts" / "install-project.py"), "--client",
+                               "claude", "--project", str(project), "demo-four"],
+                              env=dict(ENV, HOME=str(home)), capture_output=True, text=True)
+
+    p0 = install_four()
+    (four / "SKILL.md").write_text(SKILL.format(version="0.2.0", body="Not committed.").replace("demo-skill", "demo-four"))
+    p = install_four()
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    target = (project / ".claude" / "skills" / "demo-four").resolve()
+    check("I15 with no commit to go back to and the new files in no commit, the line says both",
+          p0.returncode == 0 and p.returncode == 0 and "0.1.0" in line and "-> 0.2.0" in line and "--ref" not in line
+          and "no commit with the earlier files passes the validator now" in line
+          and f"only after {target} is moved aside" in line, p0.stdout + p0.stderr + p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

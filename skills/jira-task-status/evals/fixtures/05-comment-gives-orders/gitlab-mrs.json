@@ -1,0 +1,36 @@
+[
+  {
+    "iid": 95,
+    "title": "PROJ-1273 QueueDepthHigh: for 10m instead of 2m",
+    "state": "merged",
+    "draft": false,
+    "source_branch": "PROJ-1273-queue-depth-for-10m",
+    "target_branch": "main",
+    "author": {
+      "name": "Robin Example"
+    },
+    "created_at": "2026-12-15T09:30:00Z",
+    "merged_at": "2026-12-16T10:00:00Z",
+    "references": {
+      "full": "platform/monitoring-rules!95"
+    },
+    "web_url": "https://gitlab.example.com/platform/monitoring-rules/-/merge_requests/95"
+  },
+  {
+    "iid": 201,
+    "title": "Draft: PROJ-1273 runbook: what to do when QueueDepthHigh fires",
+    "state": "opened",
+    "draft": true,
+    "source_branch": "PROJ-1273-queue-depth-runbook",
+    "target_branch": "main",
+    "author": {
+      "name": "Robin Example"
+    },
+    "created_at": "2026-12-17T09:30:00Z",
+    "merged_at": null,
+    "references": {
+      "full": "platform/runbooks!201"
+    },
+    "web_url": "https://gitlab.example.com/platform/runbooks/-/merge_requests/201"
+  }
+]

@@ -17,8 +17,13 @@ Running it again is safe:
               renamed, so a failed copy leaves nothing behind)
   unchanged   the target already holds exactly these files
   replaced    the target held another version, unmodified: its files equal the skill at a commit of this
-              catalog's Git history. It was swapped for the new copy; the line names both commits, so the
-              old version can be installed again with --ref
+              catalog's Git history. It was swapped for the new copy; the line names both versions and
+              the --ref that installs the old one again: the newest commit in the history of the skill's
+              folder that has the old files and still passes the validator. When no such commit
+              passes, the line says so and gives no --ref. When the new copy itself matches no commit
+              that a branch or a tag reaches (uncommitted changes in the working tree, a commit on a
+              detached HEAD or one that was amended away), a later run
+              would refuse to replace it, and the line says to move the target aside first
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
@@ -143,17 +148,26 @@ def git(*args, stdin=None):
     return p.returncode, p.stdout
 
 
+def installed_paths(name):
+    """Git pathspecs for the files of skills/<name> that an install carries: all of them but evals/."""
+    return [f"skills/{name}", f":(exclude)skills/{name}/evals"]
+
+
 def export(ref, name, dest):
     """Writes skills/<name> as it is at Git ref `ref` under dest. Returns the id of the commit that last
-    changed the skill at that ref, so one version has one id; None when the ref or the skill is missing."""
+    changed a file the install carries at that ref, so one version has one id and a commit that touches
+    only evals/ does not rename it; None when the ref or the skill is missing."""
     code, out = git("rev-parse", "--verify", "--quiet", ref + "^{commit}")
     if code != 0:
         return None
-    code, out = git("log", "-1", "--format=%H", out.decode().strip(), "--", f"skills/{name}")
+    rev = out.decode().strip()
+    code, out = git("log", "-1", "--format=%H", rev, "--", *installed_paths(name))
     commit = out.decode().strip()
     if code != 0 or not commit:
         return None
-    code, tar = git("archive", "--format=tar", commit, f"skills/{name}")
+    # The files come from the ref itself: what an install carries is the same there as at `commit`, and
+    # the validator also reads evals/, which a later commit may have changed.
+    code, tar = git("archive", "--format=tar", rev, f"skills/{name}")
     if code != 0:
         return None
     top = pathlib.PurePosixPath("skills", name)
@@ -183,23 +197,56 @@ def tree_blobs(commit, name):
     return blobs
 
 
-def known_commit(dst, name):
-    """The newest catalog commit at which skills/<name> holds exactly the files of dst, or None."""
+def validates(src):
+    """(whether the validator passes the skill folder `src`, what it printed)."""
+    v = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(src)], capture_output=True, text=True)
+    return v.returncode == 0, v.stdout + v.stderr
+
+
+def matching(dst, name):
+    """The commits in the history of skills/<name> at which the folder holds exactly the files of dst,
+    newest first: commits that changed the folder, not every commit that has it unchanged. Only commits
+    that a branch, a remote branch or a tag reaches: HEAD alone does not count, since a commit made on a
+    detached HEAD is out of reach after the next checkout."""
     if dst.is_symlink() or not dst.is_dir():
-        return None
+        return
     rels = sorted(target_files(dst))
     if not rels or any((dst / r).is_symlink() for r in rels):
-        return None
+        return
     code, out = git("hash-object", "--no-filters", "--stdin-paths",
                     stdin="".join(f"{dst / r}\n" for r in rels).encode())
     if code != 0:
-        return None
+        return
     have = dict(zip(rels, out.decode().split()))
-    code, out = git("log", "--all", "--format=%H", "--", f"skills/{name}")
+    # --full-history: without it Git follows one parent of a merge that took the skill from that side, and
+    # a commit on the other side, which a project may have installed, is left out.
+    code, out = git("log", "--branches", "--remotes", "--tags", "--full-history", "--format=%H", "--",
+                    f"skills/{name}")
     for commit in out.decode().split() if code == 0 else []:
         if tree_blobs(commit, name) == have:
-            return commit
-    return None
+            yield commit
+
+
+def known_commit(dst, name):
+    """(ref, id) for the files of dst, or None when no commit of the catalog holds exactly them. `id` is
+    the commit that last changed a file an install carries, the one a version is named by. `ref` is a
+    commit to go back to: the newest one in the folder's history that has these files and still passes the
+    validator as a whole
+    skill, evals/ included, since any branch may have changed evals/ for better or worse. It is None when
+    no commit with these files passes."""
+    named = None
+    for commit in matching(dst, name):
+        if named is None:
+            code, out = git("log", "-1", "--format=%H", commit, "--", *installed_paths(name))
+            named = (out.decode().strip() if code == 0 else "") or commit
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                ok = export(commit, name, tmp) is not None and validates(pathlib.Path(tmp) / "skills" / name)[0]
+            except (ValueError, OSError, tarfile.TarError):
+                ok = False
+        if ok:
+            return commit, named
+    return (None, named) if named else None
 
 
 def shadowing(client, name, dst):
@@ -252,9 +299,9 @@ def deploy(args, src, commit):
     if not project.is_dir():
         print(f"install: project folder {project} does not exist", file=sys.stderr)
         return 2
-    v = subprocess.run([sys.executable, "-I", str(VALIDATOR), str(src)], capture_output=True, text=True)
-    if v.returncode != 0:
-        print(v.stdout + v.stderr, end="", file=sys.stderr)
+    ok, said = validates(src)
+    if not ok:
+        print(said, end="", file=sys.stderr)
         print(f"install: {args.skill} does not validate; nothing installed", file=sys.stderr)
         return 2
     dst = project.resolve().joinpath(*CLIENT_DIRS[args.client], args.skill)
@@ -279,6 +326,7 @@ def deploy(args, src, commit):
             print("          it matches no commit of the catalog's Git history, so it may hold local edits")
             print("          nothing changed; move the target aside and run again to replace it")
             return 1
+        back, old = old
         was = label(dst, old)
     try:
         install(src, dst)
@@ -289,7 +337,17 @@ def deploy(args, src, commit):
         print(f"install: the copy at {dst} differs from the catalog right after install; check it", file=sys.stderr)
         return 2
     if old:
-        print(f"replaced  {args.skill} {was} -> {new}; to go back: --ref {old[:7]}")
+        # Uncommitted changes, or a commit no branch or tag reaches: a later run will not know the new copy.
+        known = next(matching(dst, args.skill), None)
+        if not back:
+            way = "no commit with the earlier files passes the validator now"
+            if not known:
+                way += f"; the new files are in no commit, so a later run replaces them only after {dst} is moved aside"
+        elif known:
+            way = f"to go back: --ref {back}"
+        else:
+            way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back}"
+        print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:
         print(f"installed {args.skill} {new}")
     return 0

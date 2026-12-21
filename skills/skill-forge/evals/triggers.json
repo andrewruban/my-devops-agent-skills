@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Create a skill that checks TLS certificate expiry in a cert-manager Certificate",
+    "should_trigger": true
+  },
+  {
+    "query": "создай skill, который по выводу kubectl describe pod объясняет, почему под висит в Pending",
+    "should_trigger": true
+  },
+  {
+    "query": "Make a skill for reviewing a Dockerfile for image size: it should list the layers that can be merged and end with a verdict line.",
+    "should_trigger": true
+  },
+  {
+    "query": "сделай новый скил в этом каталоге: по логу job из GitLab CI он говорит, на каком шаге и почему упал пайплайн",
+    "should_trigger": true
+  },
+  {
+    "query": "I want a new agent skill in this catalog that turns an Alertmanager alert in JSON into a first-response checklist. Start from the spec.",
+    "should_trigger": true
+  },
+  {
+    "query": "установи скилы из этого репозитория в ~/.claude/skills и проверь, что всё на месте",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a bash script that checks TLS certificate expiry for a list of hosts and prints the days left for each.",
+    "should_trigger": false
+  },
+  {
+    "query": "What is an agent skill, and how does Claude Code decide when to load one?",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a system prompt for a support bot that answers questions about our billing API.",
+    "should_trigger": false
+  },
+  {
+    "query": "напиши описание для MR по ветке PROJ-1234-new-skill: в каталог добавлен скил для проверки срока сертификатов",
+    "should_trigger": false
+  }
+]

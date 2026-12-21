@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-SCHEMA = json.loads((Path(__file__).parent / "response-schema.json").read_text())
+SCHEMA = json.loads((Path(__file__).parent / "response-schema.json").read_text(encoding="utf-8"))
 
 
 def check(value, schema, where):
@@ -52,7 +52,7 @@ def main():
         print("FAIL usage: check-answer.py <answer.json>")
         return 1
     try:
-        answer = json.loads(Path(sys.argv[1]).read_text())
+        answer = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(f"FAIL not json: {exc}")
         return 1

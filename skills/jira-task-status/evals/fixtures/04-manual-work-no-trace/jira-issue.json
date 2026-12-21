@@ -1,0 +1,36 @@
+{
+  "key": "PROJ-1262",
+  "self": "https://jira.example.com/rest/api/3/issue/PROJ-1262",
+  "fields": {
+    "summary": "Move service-b sessions to the redis-sessions-v2 cluster",
+    "status": {
+      "name": "In Review"
+    },
+    "assignee": {
+      "displayName": "Lee Example"
+    },
+    "updated": "2026-12-17T13:45:00.000+0000",
+    "description": "The redis-sessions-v1 replication group runs an engine version that leaves support in January.\n\nAcceptance criteria:\n1. `REDIS_HOST` in `deploy/values-prod.yaml` of service-b points to `redis-sessions-v2.example.com`.\n2. `REDIS_POOL_SIZE` in the same file is 50 instead of 20.\n3. The old ElastiCache replication group `redis-sessions-v1` is deleted after a week without connections. It was created by hand, so no Terraform describes it.",
+    "comment": {
+      "total": 2,
+      "comments": [
+        {
+          "author": {
+            "displayName": "Lee Example"
+          },
+          "created": "2026-12-09T12:00:00.000+0000",
+          "body": "Both MRs are merged (!77, !78) and deployed to prod today."
+        },
+        {
+          "author": {
+            "displayName": "Dana Example"
+          },
+          "created": "2026-12-17T13:45:00.000+0000",
+          "body": "Deleted redis-sessions-v1 from the console today, a week after the last connection."
+        }
+      ]
+    },
+    "issuelinks": [],
+    "subtasks": []
+  }
+}

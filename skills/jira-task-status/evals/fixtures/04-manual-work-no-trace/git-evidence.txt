@@ -1,0 +1,8 @@
+== /home/user/work/service-b
+   origin: git@gitlab.example.com:platform/service-b.git | default: origin/main | last fetch: 5h ago
+   on origin/main: 2 commit(s)
+     9d8bb1d 2026-12-08 PROJ-1262 values-prod: REDIS_POOL_SIZE 20 -> 50
+     e9732b6 2026-12-07 PROJ-1262 values-prod: REDIS_HOST points to redis-sessions-v2
+   branches:
+     origin/PROJ-1262-redis-pool: merged (3452a4b 2026-12-09)
+     origin/PROJ-1262-redis-v2-host: merged (5d49bf9 2026-12-08)

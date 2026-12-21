@@ -1,0 +1,15 @@
+== /home/user/work/monitoring-rules
+   origin: git@gitlab.example.com:platform/monitoring-rules.git | default: origin/main | last fetch: 3h ago
+   on origin/main: 2 commit(s)
+     500f09e 2026-12-10 PROJ-1234 ExportSlow: fire after 10m, not 5m
+     00fc687 2026-12-10 PROJ-1234 add the ExportSlow alert rule
+   branches:
+     origin/PROJ-1234-export-slow-alert: merged (26496f5 2026-12-11)
+== /home/user/work/service-a
+   origin: git@gitlab.example.com:platform/service-a.git | default: origin/main | last fetch: 2h ago
+   on origin/main: 2 commit(s)
+     e42a369 2026-12-11 PROJ-1234 describe the export timeout in the runbook
+     ec4bd0d 2026-12-08 PROJ-1234 raise proxy-read-timeout of the ingress to 120s
+   branches:
+     origin/PROJ-1234-ingress-timeout: merged (13ba345 2026-12-09)
+     origin/PROJ-1234-runbook: merged (ddbaecc 2026-12-12)

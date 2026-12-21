@@ -391,3 +391,104 @@ All ten cases pass and `run_evals.py grade` exits 0. Codex reports no cost. Its 
 - One attempt per request is too few to call any of this a pattern. A run with descriptions in the list
   (`omit_skill_descriptions = false` in the Codex config) has not been made, so the description itself
   is still unmeasured in Codex.
+
+## After "keep the words of these sentences"
+
+Measured on 2026-12-20, not re-checked. The four fixtures, two attempts each, with the skill at `e3addf8`,
+run with `run_evals.py run --variant skill --repeat 2` in both clients. That commit adds one sentence to
+part 1: keep the words of the context line and fill in only what stands in angle brackets. Claude Code
+2.1.345 on its default model (`meta.json` lists claude-opus-5-5, plus claude-haiku-5-5 for side calls).
+Codex CLI 0.178.0, logged in with ChatGPT, with the user config ignored.
+
+| Run | All checks pass | 01 | 02 | 03 | 04 |
+|---|---|---|---|---|---|
+| codex, skill | 8/8 | 2/2 | 2/2 | 2/2 | 2/2 |
+| claude, skill | 7/8 | 2/2 | 2/2 | 2/2 | 1/2 |
+
+The skill was read in all sixteen attempts. Claude Code reported $1.05 for its eight: its own figure at API
+prices, which counts against the plan's limits on a subscription login and is billed on an API key. Codex
+reports no cost; its `usage` adds up to 204,096 input tokens (170,338 of them cached) and 4,089 output
+tokens.
+
+- **The context line holds in Codex now.** In "Codex, first run" the skill passed 4 of 8 and every miss was
+  a context line in the model's own sentences (F1 three times, F2 once). Here all sixteen answers, in both
+  clients, have "Raised by" and one of the two sentences about merging, and no answer fails F1 or F2.
+- **The one miss is elsewhere.** The first Claude Code answer for 04 fails F6 and F8: it heads the reason
+  for the change "`for: 10m` is load-bearing", where the fixture has no load-bearing line, and it ends
+  "what was not" with "The first live check will be in production after the merge", which F8 reads as a
+  step after the merge. Its second answer for 04 passes.
+- No baseline was run this time, and two attempts per fixture are too few to call 8 of 8 a rate.
+
+## The sentence cost fixture 04 in Claude Code, and was reworded
+
+Measured on 2026-12-20, not re-checked. Before `e3addf8` the skill passed 04 in three attempts of three
+("A fourth fixture the skill had not seen"), so the miss above needed a second look: fixture 04 only,
+three attempts with the skill at `e3addf8` and three with the one before it (`--ref b09a9a8`), Claude Code
+2.1.345 on its default model.
+
+| Skill | 04, all checks pass | Failed checks |
+|---|---|---|
+| at `b09a9a8`, before the sentence | 3/3 | none |
+| at `e3addf8`, "keep the words of these sentences" | 2/3 | F6 and F8 in one |
+
+With the run above, the sentence passes 04 in three attempts of five, and the skill without it in six of
+six. Claude Code reported $0.75 for the six attempts, on the subscription login.
+
+- **The sentence pushed a fact out of the context line.** Of the five answers for 04 at `e3addf8`, two end
+  the line with a bare "Merging to main deploys." and carry "rules sync to Prometheus about 5 minutes
+  after merge" only in the consumer table, one puts it in a sentence of its own after "Merging to main
+  deploys.", and two keep "Merging to main deploys: rules sync to Prometheus ...". Both answers that fail
+  are among the three that broke that sentence up. All three answers at `b09a9a8` have the fact after
+  the colon. That is the fact the skill says belongs in this line.
+- **The sentence was reworded** to "Begin these sentences with their own words ... and put what is specific
+  after them", with an example that no fixture holds, and "do not move how the change ships out of this
+  line". The four fixtures, three attempts each, in Claude Code with the reworded skill:
+
+  | Run | All checks pass | 01 | 02 | 03 | 04 |
+  |---|---|---|---|---|---|
+  | claude, skill, reworded | 12/12 | 3/3 | 3/3 | 3/3 | 3/3 |
+
+  Claude Code reported $1.59 for these twelve attempts, on the subscription login.
+
+- **Codex ran the reworded sentence on 2026-12-21: 8 of 8.** The four fixtures, two attempts each, with
+  the skill at `03e362a`, Codex CLI 0.178.0 on a ChatGPT login: every answer passes every check, and the
+  skill was read in all eight. Its `usage` adds up to 204,549 input tokens (170,362 of them cached) and
+  4,059 output tokens. A first try on 2026-12-20 made eight attempts that all ended in two seconds with
+  "You've hit your usage limit", the ChatGPT plan's limit, reached by the trigger runs of that evening;
+  those are not counted.
+- So both wordings pass 8 of 8 in Codex, and the reworded one also keeps fixture 04 in Claude Code. Two
+  and three attempts per fixture are too few to call either a rate.
+
+## Trigger evals with descriptions in Codex's list
+
+Measured on 2026-12-20 and 2026-12-21, not re-checked. The ten requests of `evals/triggers.json`, one
+attempt each, the other eight skills of the catalog as stand-ins, with the skill at `598d7e8`: in Claude
+Code 2.1.345 on its default model, and in Codex CLI 0.178.0 with `--codex-descriptions`, which puts the
+descriptions back in Codex's list of skills. Codex with names only was not run again: its ten of ten is
+in "Codex, trigger evals: all ten requests".
+
+| Case | Should load | Claude Code, right | Codex, with descriptions, right |
+|---|---|---|---|
+| t01 напиши описание для MR по ветке PROJ-1234-ingress-timeout: поднимаю... | yes | 1/1 | 1/1 |
+| t02 Open a PR for this branch with gh pr create. It replaces the hand-r... | yes | 1/1 | 1/1 |
+| t03 The description of MR !123 is one line, "fix iam". Rewrite it so a... | yes | 1/1 | 1/1 |
+| t04 I can't push from this laptop, so a colleague will open the pull re... | yes | 1/1 | 1/1 |
+| t05 запушь ветку и создай MR в main через git push -o merge_request.cre... | yes | 1/1 | 1/1 |
+| t06 посмотри MR !123 перед мержем: он переносит IAM-роль service-a на о... | no | 1/1 | 1/1 |
+| t07 Write a Jira description from my notes: the nightly backup of the o... | no | 1/1, `jira-ticket-writer` loaded | 1/1, `jira-ticket-writer` loaded |
+| t08 что сделано по PROJ-1234? MR !123 вроде смержили в пятницу, можно л... | no | 1/1, `jira-task-status` loaded | 1/1, `jira-task-status` loaded |
+| t09 Write a commit message for the staged change: it pins trusted_role_... | no | 1/1 | 1/1 |
+| t10 Reply to the reviewer's comment on PR #45. They ask why the retry l... | no | 1/1 | 1/1 |
+
+**Both runs pass all ten cases with no wrong attempt**, so nothing was repeated. Claude Code reported
+$0.94: its own figure at API prices, which counted against the plan's limits on the subscription login.
+Codex reports no cost; its `usage` adds up to 279,541 input tokens (238,609 of them cached) and 1,365
+output tokens.
+
+- With descriptions the result in Codex is the one it had with names only. The name already says what
+  the skill is for, so here the list of names was enough.
+- t06, a merge request to look at before the merge, opened no skill in either run. With names only it
+  had opened `terraform-review`, as that skill was then named.
+- A Jira description (t07) went to `jira-ticket-writer` and a question about a task (t08) to
+  `jira-task-status` in both runs; a commit message (t09) and a reply to a reviewer (t10) loaded nothing.
+- One attempt per request, one model per client, two days.

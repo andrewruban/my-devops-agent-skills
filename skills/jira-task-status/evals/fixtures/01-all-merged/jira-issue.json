@@ -1,0 +1,71 @@
+{
+  "key": "PROJ-1234",
+  "self": "https://jira.example.com/rest/api/3/issue/PROJ-1234",
+  "fields": {
+    "summary": "Поднять таймаут ingress для выгрузки отчётов service-a",
+    "status": {
+      "name": "In Review"
+    },
+    "assignee": {
+      "displayName": "Dana Example"
+    },
+    "updated": "2026-12-15T16:20:00.000+0000",
+    "description": "Выгрузка больших отчётов service-a обрывается на ingress через 30 секунд.\n\nКритерии приёмки:\n1. В чарте service-a (`deploy/values.yaml`) аннотация ingress `proxy-read-timeout` равна 120.\n2. В репозитории monitoring-rules есть правило алерта `ExportSlow`: p99 выгрузки выше 60 секунд в течение 10 минут.\n3. В runbook `docs/runbooks/export.md` репозитория service-a описан новый лимит времени выгрузки.",
+    "comment": {
+      "total": 3,
+      "comments": [
+        {
+          "author": {
+            "displayName": "Dana Example"
+          },
+          "created": "2026-12-09T11:05:00.000+0000",
+          "body": "MR !123 смержен, чарт выкатили в staging."
+        },
+        {
+          "author": {
+            "displayName": "Dana Example"
+          },
+          "created": "2026-12-12T12:40:00.000+0000",
+          "body": "Алерт (!87) и runbook (!126) тоже в main."
+        },
+        {
+          "author": {
+            "displayName": "Lee Example"
+          },
+          "created": "2026-12-15T16:20:00.000+0000",
+          "body": "Проверил в prod: выгрузка за ноябрь шла 95 секунд и дошла до конца."
+        }
+      ]
+    },
+    "issuelinks": [],
+    "subtasks": [
+      {
+        "key": "PROJ-1235",
+        "fields": {
+          "summary": "Алерт ExportSlow",
+          "status": {
+            "name": "Done"
+          }
+        }
+      },
+      {
+        "key": "PROJ-1236",
+        "fields": {
+          "summary": "Runbook для выгрузки",
+          "status": {
+            "name": "Done"
+          }
+        }
+      }
+    ],
+    "parent": {
+      "key": "PROJ-1200",
+      "fields": {
+        "summary": "Надёжность выгрузок",
+        "status": {
+          "name": "In Progress"
+        }
+      }
+    }
+  }
+}

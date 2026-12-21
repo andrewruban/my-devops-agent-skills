@@ -4,8 +4,11 @@
 Usage:
   python3 -I verify_claims.py <index.html> --verdicts <verdicts.json> --author "<model>" --checker "<model>"
 
-Exits 1 and writes nothing when a data-claim has no SUPPORTED verdict with url and quote, when the
-checker reported claims without data-claim, or when author and checker are the same model.
+Exits 1 and writes nothing when a data-claim has no SUPPORTED verdict with url and quote (both text, and
+not blank; with two verdicts for one claim, in each of them), when the checker reported claims without
+data-claim, when a claim has two verdicts that differ, when author and
+checker are the same model, or when the page or the verdicts file cannot be read (an empty verdicts file,
+as a failed checker leaves it, included).
 On success replaces any earlier verification line and writes evidence.json next to the page.
 """
 import argparse
@@ -23,8 +26,18 @@ def load_verdicts(path):
     text = Path(path).read_text(encoding="utf-8").strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     data = json.loads(text)
-    items = data["verdicts"] if isinstance(data, dict) else data
-    return {v["id"]: v for v in items}
+    items = data.get("verdicts") if isinstance(data, dict) else data
+    if not isinstance(items, list) or not all(isinstance(v, dict) and isinstance(v.get("id"), str) for v in items):
+        raise ValueError('expected {"verdicts": [...]} or a list, each verdict an object with a string "id"')
+    verdicts, differ, bare = {}, set(), set()
+    for v in items:
+        if v["id"] in verdicts and verdicts[v["id"]].get("verdict") != v.get("verdict"):
+            differ.add(v["id"])
+        if v.get("verdict") == "SUPPORTED" and not all(
+                isinstance(v.get(k), str) and v[k].strip() for k in ("url", "quote")):
+            bare.add(v["id"])  # whichever of a claim's verdicts comes last, one without evidence refuses it
+        verdicts[v["id"]] = v
+    return verdicts, differ, bare
 
 
 def main():
@@ -41,21 +54,32 @@ def main():
         return 1
 
     page_path = Path(a.page)
-    page = page_path.read_text(encoding="utf-8")
+    try:
+        page = page_path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as e:
+        print(f"FAIL cannot read the page {a.page}: {e}", file=sys.stderr)
+        return 1
     claims = sorted({c for group in re.findall(r'data-claim="([^"]+)"', page) for c in group.split()})
     if not claims:
         print("FAIL no data-claim on the page", file=sys.stderr)
         return 1
 
-    verdicts = load_verdicts(a.verdicts)
+    try:
+        verdicts, differ, bare = load_verdicts(a.verdicts)
+    except (OSError, ValueError) as e:
+        print(f"FAIL no verdicts in {a.verdicts}: {e}", file=sys.stderr)
+        return 1
     bad = []
     for c in claims:
         v = verdicts.get(c)
-        if v is None:
+        if c in differ:
+            bad.append(f"{c}: verdicts that differ; keep one per claim (two checkers: SUPPORTED only when both "
+                       "say so; a second check: the verdict on the present text)")
+        elif v is None:
             bad.append(f"{c}: no verdict")
         elif v.get("verdict") != "SUPPORTED":
             bad.append(f"{c}: {v.get('verdict')} - {v.get('note', '')}")
-        elif not (v.get("url") and v.get("quote")):
+        elif c in bare:
             bad.append(f"{c}: SUPPORTED without url or quote")
     bad += [f"{i}: claim without data-claim - {v.get('note', '')}"
             for i, v in verdicts.items() if i.startswith("UNMARKED")]

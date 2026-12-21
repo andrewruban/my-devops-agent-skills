@@ -1,8 +1,8 @@
 # Onboarding: one skill in fifteen minutes
 
-You install `flux-helmrelease-debugging` into a scratch project, run it on a bundled example, check the answer, and
-learn how to report a defect. You need `git`, `python3`, and Claude Code (`claude`) or Codex (`codex`),
-logged in. The example is invented; nothing here touches a cluster.
+You install `flux-helmrelease-debugging` into a scratch project, run it on a bundled example, check the answer,
+and learn how to report a defect. You need `git`, `python3` 3.9 or newer, and Claude Code (`claude`) or Codex
+(`codex`), logged in. The example is invented; nothing here touches a cluster.
 
 ## 1. Get the catalog
 
@@ -21,10 +21,10 @@ scripts/install-project.py --client claude --project /tmp/flux-try --ref main fl
 ```
 
 Expect `installed flux-helmrelease-debugging 0.2.0 (<commit>)`. For Codex, use `--client codex`. If it prints
-`SHADOWED`, the skill is already installed for your user; move `~/.claude/skills/flux-helmrelease-debugging` aside
-(`~/.agents/skills/flux-helmrelease-debugging` for Codex) and run the command again. Once the maintainer
-has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.2.0` instead of `main`. Upgrading and rolling
-back are in [PILOT.md](PILOT.md).
+`SHADOWED`, the skill is already installed for your user; move `~/.claude/skills/flux-helmrelease-debugging`
+aside (`~/.agents/skills/flux-helmrelease-debugging` for Codex) and run the command again. Once the maintainer
+has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.2.0` instead of `main`. Upgrading and
+rolling back are in [PILOT.md](PILOT.md).
 
 ## 3. Run it on an example
 

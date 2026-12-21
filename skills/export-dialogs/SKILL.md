@@ -1,7 +1,7 @@
 ---
 name: export-dialogs
 description: Export Claude Code and Codex CLI dialog sessions to structured markdown files, then generate an analysis report. Triggers on /export-dialogs.
-compatibility: "Requires `python3`. Reads Claude Code and Codex session files under the home folder."
+compatibility: "Requires `python3` 3.9+. Reads Claude Code and Codex session files under the home folder."
 disable-model-invocation: true
 ---
 
@@ -63,3 +63,5 @@ python3 <skill base directory>/assets/analyze_dialogs.py [OPTIONS]
         20260409_report_2.md
         ...
 ```
+
+A session that is exported again replaces its own file, and a Codex thread updated on a later day moves to a file with the new date. A file you changed after its export is never removed: under the same name it moves to `<name>.edited.md`, under an earlier name it stays where it is, and the export prints a `kept …` line for it. Report those lines to the user. The analysis counts each session once, by its newest file.
