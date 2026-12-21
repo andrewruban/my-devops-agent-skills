@@ -87,9 +87,23 @@ def load_meta(meta_path: pathlib.Path) -> dict:
 
 
 def save_meta(meta_path: pathlib.Path, data: dict) -> None:
-    tmp = meta_path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(meta_path)
+    """Write the metadata under a name of its own and rename it, so nothing that stands in the folder,
+    a link included, is written through."""
+    text = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
+    fd, tmp = tempfile.mkstemp(dir=meta_path.parent, prefix=".meta-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(text)
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(tmp, 0o666 & ~mask)
+        os.replace(tmp, meta_path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _as_exported(path: pathlib.Path, entry: dict | None) -> bool:

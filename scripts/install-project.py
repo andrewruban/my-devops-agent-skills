@@ -18,10 +18,11 @@ Running it again is safe:
   unchanged   the target already holds exactly these files
   replaced    the target held another version, unmodified: its files equal the skill at a commit of this
               catalog's Git history. It was swapped for the new copy; the line names both versions and
-              the --ref that installs the old one again: the newest commit with the old files that still
-              passes the validator. When no such commit passes, the line says so and gives no --ref. When
-              the new copy itself matches no commit that a branch or a tag reaches (uncommitted changes
-              in the working tree, a commit on a detached HEAD or one that was amended away), a later run
+              the --ref that installs the old one again: the newest commit in the history of the skill's
+              folder that has the old files and still passes the validator. When no such commit
+              passes, the line says so and gives no --ref. When the new copy itself matches no commit
+              that a branch or a tag reaches (uncommitted changes in the working tree, a commit on a
+              detached HEAD or one that was amended away), a later run
               would refuse to replace it, and the line says to move the target aside before going back
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
@@ -228,7 +229,8 @@ def matching(dst, name):
 def known_commit(dst, name):
     """(ref, id) for the files of dst, or None when no commit of the catalog holds exactly them. `id` is
     the commit that last changed a file an install carries, the one a version is named by. `ref` is a
-    commit to go back to: the newest one that has these files and still passes the validator as a whole
+    commit to go back to: the newest one in the folder's history that has these files and still passes the
+    validator as a whole
     skill, evals/ included, since any branch may have changed evals/ for better or worse. It is None when
     no commit with these files passes."""
     named = None

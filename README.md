@@ -182,7 +182,8 @@ the skill as it is at a Git ref of this clone (a tag such as `<skill>/v<version>
 commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
 `unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
 this clone's history), the script replaces it and prints `replaced` with both versions and the `--ref` that
-goes back: the newest commit with the earlier files that still passes the validator. The line says so when
+goes back: the newest commit in the history of the skill's folder that has the earlier files and still
+passes the validator. The line says so when
 no such commit passes, and when the new copy itself is in no commit that a branch or a tag reaches
 (uncommitted files, a commit on a detached HEAD), which a later run will not take for a version: then
 the target has to be moved aside first. If the target differs from every commit (local

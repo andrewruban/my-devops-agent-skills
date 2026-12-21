@@ -644,12 +644,22 @@ with tempfile.TemporaryDirectory() as tmp:
     os.utime(x3_path, (last_run - 100, last_run - 100))
     db_away = tmp / "state-away.sqlite"
     os.rename(db, db_away)
+    guard = tmp / "guard.md"
+    guard.write_text("NOT THE EXPORT'S FILE\n", encoding="utf-8")
+    meta_link = out / "codex" / "_meta_sessions.tmp"
+    meta_link.symlink_to(guard)
     r = run(EXPORT, home)
     os.rename(db_away, db)
     meta_x = read_json(out / "codex" / "_meta_sessions.json")
     check("I11c a run that finds no Codex database still settles an older entry",
           "Codex DB not found" in r.stderr and meta_x[X3].get("adopted") is True
           and isinstance(meta_x[X3].get("sha256"), str), (r.stdout, r.stderr, meta_x.get(X3)))
+    check("I11d the metadata is not written through a link that stands in the folder",
+          read(guard) == "NOT THE EXPORT'S FILE\n" and not (out / "codex" / "_meta_sessions.json").is_symlink()
+          and not [n.name for n in (out / "codex").iterdir() if n.name.startswith(".meta-")],
+          sorted(n.name for n in (out / "codex").iterdir()))
+    if meta_link.is_symlink():
+        meta_link.unlink()
 
     # --- links ---------------------------------------------------------------------------------------------
     elsewhere = tmp / "elsewhere.md"
