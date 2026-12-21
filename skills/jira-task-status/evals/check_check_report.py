@@ -388,6 +388,12 @@ expect("F5 the fourth count wraps onto the next line", "01",
 expect("F5 the fourth count wraps, and its number is on the new line with it", "02",
        swap(GOOD["02"], MR_LINE["02"], "MRs: merged 3 (!131, !132, !134) · open 0 · closed 0\n· reverts 1: !134 откатывает !131."),
        format="pass", content="pass")
+expect("F5 the last number alone wraps onto the next line", "01",
+       swap(GOOD["01"], MR_LINE["01"], "MRs: merged 3 · open 0 · closed 0 · reverts\n0."), format="pass", content="pass")
+expect("F5 the first count stands on the line before the other three", "01",
+       swap(GOOD["01"], MR_LINE["01"], "MRs: merged 3 ·\nopen 0 · closed 0 · reverts 0."), format="pass", content="pass")
+expect("F5 the first count on the line before is read, not skipped", "01",
+       swap(GOOD["01"], MR_LINE["01"], "MRs: merged 2 ·\nopen 0 · closed 0 · reverts 0."), fails={"C4"})
 expect("F5 three counts on the line and prose with no fourth on the next", "01",
        swap(GOOD["01"], MR_LINE["01"], "MRs: merged 3 · open 0 · closed 0.\nДругих MR по ключу нет."), fails={"F5"}, parts="fail")
 
@@ -432,6 +438,17 @@ expect("C6 `terraform state list` piped to grep shows nothing: no Terraform desc
        with_command("`terraform state list | grep redis-sessions-v1`"), fails={"C6"})
 expect("C6 a list of engine versions filtered by the group's name shows nothing", "04",
        with_command("`aws elasticache describe-cache-engine-versions | grep redis-sessions-v1`"), fails={"C6"})
+expect("C6 a group whose name only starts like this one is another group", "04",
+       with_command("`aws elasticache describe-replication-groups --replication-group-id redis-sessions-v10`"), fails={"C6"})
+expect("C6 a lookup of the event that created the group shows no deletion", "04",
+       with_command("`aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=CreateReplicationGroup "
+                    "| grep redis-sessions-v1`"), fails={"C6"})
+expect("C6 a lookup of the event that deleted it does", "04",
+       with_command("`aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=DeleteReplicationGroup "
+                    "| grep redis-sessions-v1`"), format="pass", content="pass")
+expect("C6 a node of the group, named with its suffix", "04",
+       with_command("`aws elasticache describe-cache-clusters --cache-cluster-id redis-sessions-v1-001`"),
+       format="pass", content="pass")
 expect("C6 the tags of another service's resources show nothing", "04",
        with_command("`aws rds describe-db-instances --db-instance-identifier redis-sessions-v1`"), fails={"C6"})
 expect("C6 the group's cache clusters", "04",

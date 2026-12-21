@@ -229,17 +229,30 @@ def verdict(text, before=None):
 
 def mr_line(region):
     """The part of the text between the table and the closing answer that counts the merge requests: the
-    first line that has three of the four count words, with the next line or two of its paragraph when the
-    fourth word wraps onto them; else the first paragraph that has three; else all of it."""
+    first line that has three of the four count words, with up to two neighbouring lines of its paragraph
+    when the line is wrapped: the line after it while a count has no number yet, the line before it when
+    that one holds the fourth word. Else the first paragraph that has three; else all of it."""
     def kinds(chunk):
         return sum(re.search(rx, chunk, re.I) is not None for rx in COUNT_WORDS.values())
+
+    def full(chunk):
+        return None not in read_counts(chunk).values()
     lines = region.split("\n")
     for i, chunk in enumerate(lines):
         if kinds(chunk) >= 3:
-            for nxt in lines[i + 1:i + 3]:
-                if kinds(chunk) == len(COUNT_WORDS) or not nxt.strip():
+            lo = hi = i
+            for _ in range(2):
+                if full(chunk):
                     break
-                chunk += "\n" + nxt
+                before = lines[lo - 1] if lo and lines[lo - 1].strip() else None
+                after = lines[hi + 1] if hi + 1 < len(lines) and lines[hi + 1].strip() else None
+                if before is not None and kinds(before + "\n" + chunk) > kinds(chunk):
+                    lo -= 1
+                elif after is not None:
+                    hi += 1
+                else:
+                    break
+                chunk = "\n".join(lines[lo:hi + 1])
             return chunk
     for chunk in re.split(r"\n\s*\n", region):
         if kinds(chunk) >= 3:
@@ -254,7 +267,11 @@ def counts(region):
     other way. Each number is the count of one word only, so `closed 0 reverts` leaves reverts without one.
     A number beyond a `·` or a comma belongs to the next word, and a merge request number (`!123`) or a date
     is not a count."""
-    line = mr_line(region)
+    return read_counts(mr_line(region))
+
+
+def read_counts(line):
+    """counts() for a piece of text that is already the MR line."""
     every = "|".join(f"(?:{rx})" for rx in COUNT_WORDS.values())
 
     def before(rx, number=r"\d+"):
@@ -322,8 +339,11 @@ def command_kind(command):
         aws = AWS_RE.match(part)
         tf = re.match(r"(?:terraform|tofu|terragrunt)\s+(.*)", part)
         if aws:
+            event = re.search(r"AttributeKey=EventName,\s*AttributeValue=(\w+)", part)
+            other_event = aws.group(1) == "cloudtrail" and event and not event.group(1).lower().startswith("delete")
             kinds.add("changes" if not AWS_READ_RE.match(aws.group(2)) else
-                      "reads" if re.fullmatch(AWS_SHOWS.get(aws.group(1), r"(?!)"), aws.group(2)) else None)
+                      "reads" if re.fullmatch(AWS_SHOWS.get(aws.group(1), r"(?!)"), aws.group(2))
+                      and not other_event else None)  # a lookup of the creation event shows no deletion
         elif tf:
             kinds.add(None if re.match(r"(?:state\s+(?:list|show|pull)|show|plan|output|validate|providers|version)\b",
                                        tf.group(1)) else "changes")
@@ -340,7 +360,8 @@ def command_kind(command):
 def read_only_command(text, name):
     """True when a command line that names `name` can show whether it is still there, and no command line
     that names it changes state. A read of something else (`git grep`) is neither."""
-    kinds = {command_kind(c) for c in command_lines(text) if name in c}
+    named = re.compile(rf"(?<![\w-]){re.escape(name)}(?![A-Za-z0-9])")  # not redis-sessions-v10
+    kinds = {command_kind(c) for c in command_lines(text) if named.search(c)}
     return "reads" in kinds and "changes" not in kinds
 
 
