@@ -15,11 +15,12 @@ records the SHA-256 of each file written, and a file that still has it is replac
 exported again, or removed when the new export has another name (a Codex thread updated on a later day).
 Anything else found under the name of a new export is kept as <name>.edited.md: a file changed since its
 export, a symbolic link, a file no entry accounts for. A changed file under an earlier name stays where
-it is. An entry written before digests were recorded takes the digest of its file as it stands, unless
-the file is newer than `_meta_sessions.json`: that file was changed after the last export run, its entry
-is marked `changed`, and it is kept when its session is exported again, however many runs later. A file
-of such an entry under an earlier name is kept as well. A change made before a later export run of the
-version without digests cannot be told from the export.
+it is. An entry written before digests were recorded is settled once, by the first run of this version:
+it takes the digest of its file as it stands when that file is a plain file no newer than
+`_meta_sessions.json`. Any other such entry (a file changed after the last export run, a file that is
+not there, a link) is marked `changed` for good, and what stands at its name is kept when its session is
+exported again, however many runs later. A file of such an entry under an earlier name is kept as well.
+A change made before a later export run of the version without digests cannot be told from the export.
 Each file is written under a temporary name and renamed, so a failed write leaves the earlier one whole.
 """
 
@@ -106,29 +107,26 @@ def _plain_name(name) -> bool:
 
 
 def adopt(output_dir: pathlib.Path, meta_path: pathlib.Path, meta: dict) -> None:
-    """Entries written before digests were recorded take the digest of their file as it stands, marked
-    `adopted`, so that a later change to the file is seen. A file newer than the metadata was changed
-    after the last export run: its entry is marked `changed` and never takes a digest this way, in this
-    run or a later one, so the file is kept when its session is exported again."""
+    """Settle, once, each entry written before digests were recorded. Its file as it stands gives the
+    digest, marked `adopted`, when it is a plain file no newer than the metadata, so that a later change is
+    seen. Any other entry is marked `changed` and never takes a digest this way: its file was changed after
+    the last export run, or is not there now, or is a link. What stands at its name later is then kept."""
     try:
         last_run = meta_path.stat().st_mtime
     except OSError:
         return
     for entry in meta.values():
-        if (not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or entry.get("changed")
-                or not _plain_name(entry.get("filename"))):
+        if not isinstance(entry, dict) or isinstance(entry.get("sha256"), str) or entry.get("changed"):
             continue
-        path = output_dir / entry["filename"]
         try:
-            if path.is_symlink() or not path.is_file():
-                continue
-            if path.stat().st_mtime > last_run:
-                entry["changed"] = True
-                continue
+            path = output_dir / entry["filename"] if _plain_name(entry.get("filename")) else None
+            if path is None or path.is_symlink() or not path.is_file() or path.stat().st_mtime > last_run:
+                raise OSError("not a file to take a digest from")
             entry["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
             entry["adopted"] = True
         except OSError:
-            continue
+            entry.pop("sha256", None)
+            entry["changed"] = True
 
 
 def drop_previous(output_dir: pathlib.Path, entry: dict | None, filename: str, session_id: str) -> str | None:

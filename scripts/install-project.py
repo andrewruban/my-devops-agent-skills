@@ -20,8 +20,9 @@ Running it again is safe:
               catalog's Git history. It was swapped for the new copy; the line names both versions and
               the --ref that installs the old one again: the newest commit with the old files that still
               passes the validator. When no such commit passes, the line says so and gives no --ref. When
-              the new copy came from a working tree with uncommitted changes, it matches no commit, and
-              the line says to move the target aside before going back
+              the new copy itself matches no commit that a branch or a tag reaches (uncommitted changes
+              in the working tree, a commit given by its id that was amended away), a later run would
+              refuse to replace it, and the line says to move the target aside before going back
   CONFLICT    the target differs and matches no commit (local edits, extra files, a version from another
               catalog, a file or symlink): the differences are printed and nothing is changed. Move the
               target aside to replace it.
@@ -330,9 +331,9 @@ def deploy(args, src, commit):
     if old:
         if not back:
             way = "no commit with the earlier files passes the validator now"
-        elif args.ref or next(matching(dst, args.skill), None):
+        elif next(matching(dst, args.skill), None):
             way = f"to go back: --ref {back[:7]}"
-        else:  # a working tree with uncommitted changes: a later run will not take the new copy for a version
+        else:  # uncommitted changes, or a commit no branch or tag reaches: a later run will not know the copy
             way = f"the new files are in no commit, so to go back move {dst} aside, then: --ref {back[:7]}"
         print(f"replaced  {args.skill} {was} -> {new}; {way}")
     else:

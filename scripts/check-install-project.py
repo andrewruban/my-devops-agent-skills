@@ -207,5 +207,19 @@ with tempfile.TemporaryDirectory() as tmp:
           p.returncode == 0 and f"installed demo-two 0.1.0 ({named})" in p.stdout and snapshot(target) == before,
           p.stdout + p.stderr)
 
+    # An upgrade to a commit that no branch or tag reaches any more: the same line, for the same reason.
+    git(catalog, "checkout", "-q", "--", "skills/demo-two")
+    git(catalog, "checkout", "-q", "--detach")
+    (two / "SKILL.md").write_text(SKILL.format(version="0.4.0", body="Amended away later.").replace("demo-skill", "demo-two"))
+    git(catalog, "add", "-A")
+    git(catalog, "commit", "-qm", "demo-two 0.4.0, on no branch")
+    lost = subprocess.run(["git", "-C", str(catalog), "rev-parse", "HEAD"], env=ENV, check=True,
+                          capture_output=True, text=True).stdout.strip()
+    git(catalog, "checkout", "-q", "main")
+    p = install_two(lost)
+    line = next((l for l in p.stdout.splitlines() if l.startswith("replaced")), "")
+    check("I13 after an upgrade to a commit no branch reaches, the line says to move the target aside too",
+          p.returncode == 0 and "-> 0.4.0" in line and f"move {target.resolve()} aside" in line, p.stdout + p.stderr)
+
 print(f"\n{len(failures)} failed" if failures else "\nall install checks passed")
 sys.exit(1 if failures else 0)

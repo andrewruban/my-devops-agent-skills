@@ -614,6 +614,31 @@ with tempfile.TemporaryDirectory() as tmp:
           and "A note written after the digest" in read(out / "codex" / (X3_MD[:-3] + ".edited.md"))
           and "And the eviction policy?" in read(x3_path), (r.stdout, r2.stdout, meta_x.get(X3)))
 
+    # An older file that is away during the first run of this version, and back afterwards with its changes.
+    x3_aside = out / "codex" / (X3_MD[:-3] + ".edited.md")
+    x3_aside.unlink()
+    last_run = forget_digest("codex", X3)
+    with x3_path.open("a", encoding="utf-8") as fh:
+        fh.write("\nA note in a file that was away for one run.\n")
+    # The last export run was 100 s ago and the note is 50 s old: newer than that run, older than the next.
+    os.utime(out / "codex" / "_meta_sessions.json", (last_run - 100, last_run - 100))
+    os.utime(x3_path, (last_run - 50, last_run - 50))
+    away = tmp / "away.md"
+    os.rename(x3_path, away)
+    r = run(EXPORT, home)
+    os.rename(away, x3_path)
+    with (sessions / "rollout-x3.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(x_msg("user", "And the memory limit?")) + "\n")
+    conn = sqlite3.connect(str(db))
+    conn.execute("UPDATE threads SET updated_at = updated_at + 60 WHERE id = ?", (X3,))
+    conn.commit()
+    conn.close()
+    r2 = run(EXPORT, home)
+    check("I11b an older file that was away for a run and came back changed is kept as well",
+          last_line(r) == f"Exported 0 Claude + 0 Codex = 0 sessions → {out}"
+          and x3_aside.exists() and "A note in a file that was away" in read(x3_aside)
+          and "And the memory limit?" in read(x3_path), (r2.stdout, md_names(out / "codex")))
+
     # --- links ---------------------------------------------------------------------------------------------
     elsewhere = tmp / "elsewhere.md"
     elsewhere.write_text("OUTSIDE THE EXPORT FOLDER\n", encoding="utf-8")
