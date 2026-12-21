@@ -29,6 +29,7 @@ path `skills/<name>`.
 | [jira-task-status](skills/jira-task-status/SKILL.md) | Read-only report of what is done on a Jira task and whether it can be closed, from Jira, GitLab and local clones |
 | [jira-ticket-writer](skills/jira-ticket-writer/SKILL.md) | Turns debug notes, logs or research into a four-section Jira description |
 | [writing-mr-descriptions](skills/writing-mr-descriptions/SKILL.md) | Structure for MR/PR descriptions: why, what, what is load-bearing, what was verified, what to do after merge |
+| [humanizer](skills/humanizer/SKILL.md) | Rewrites the sentences of a text, English or Russian, so that it stops reading as machine-written: keeps every fact, lists what changed and what only the author can settle. The two skills above hand it their draft for a last pass |
 
 ### Research and second opinions
 
@@ -127,7 +128,7 @@ codex features disable omit_skill_descriptions
 
 The command writes `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml`. It holds
 for every skill Codex lists, not only the ones from this catalog, and it makes the list in each session
-longer: about 3,500 characters for the nine skills here. Until it is run, `scripts/doctor.py` ends with a
+longer: about 4,200 characters for the ten skills here. Until it is run, `scripts/doctor.py` ends with a
 warning that names it.
 
 What it changes was measured on `terraform-plan-review` with Codex CLI 0.178.0, three attempts per request.
@@ -325,8 +326,9 @@ python3 $R grade $S --out $O
   line; `--allow-sleep` turns that off. A closed lid still puts the machine to sleep, and on Linux
   keeping it awake is up to you.
 
-Eight skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
-last run of each set, as cases that pass out of the requests in the set:
+Nine skills have a `triggers.json`; `export-dialogs` runs only when the user names it and has none. The
+set of `humanizer` has not been run yet. The last run of each of the other eight, as cases that pass out
+of the requests in the set:
 
 | Skill | Claude Code | Codex, names only | Codex, with descriptions |
 |---|---|---|---|
@@ -420,6 +422,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
 | `check_check_report.py` (jira-task-status) | the grader `check_report.py`, against reports written by hand |
 | `check_check_description.py` (writing-mr-descriptions) | the grader `check_description.py`, against answers written by hand |
+| `check_check_humanized.py` (humanizer) | the grader `check_humanized.py`, against answers written by hand |
 | `check_plan_to_changes.py`, `check_regressions.py` (terraform-plan-review) | the plan converter and the regression cases |
 
 The same commands, locally:
@@ -436,6 +439,7 @@ python3 -I skills/export-dialogs/evals/check_export_dialogs.py
 python3 -I skills/jira-task-status/evals/check_git_evidence.py
 python3 -I skills/jira-task-status/evals/check_check_report.py
 python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
+python3 -I skills/humanizer/evals/check_check_humanized.py
 python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-plan-review/evals/check_regressions.py
 ```

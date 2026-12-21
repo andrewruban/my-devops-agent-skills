@@ -1,0 +1,12 @@
+2026-03-12T06:30:02Z service-a[412] INFO  starting migration 0042_add_orders_index
+2026-03-12T06:30:02Z service-a[412] INFO  acquiring advisory lock 7781
+2026-03-12T06:30:03Z service-a[412] INFO  CREATE INDEX CONCURRENTLY orders_created_at_idx
+2026-03-12T06:35:03Z service-a[412] WARN  job limit of 300 s reached, sending SIGTERM
+2026-03-12T06:35:03Z service-a[412] ERROR migration 0042_add_orders_index interrupted
+2026-03-12T06:35:04Z service-a[412] INFO  releasing advisory lock 7781
+2026-03-12T06:35:04Z deploy[88] ERROR step migrate failed with exit code 143
+2026-03-12T06:35:05Z deploy[88] INFO  rolling back to 2.3.9
+2026-03-12T06:35:41Z deploy[88] INFO  rollback finished, 3 of 3 pods ready
+2026-03-12T06:35:41Z deploy[88] INFO  smoke test GET /healthz 200 in 12 ms
+2026-03-12T06:35:42Z deploy[88] INFO  pipeline status: failed
+2026-03-12T06:35:42Z deploy[88] INFO  notified channel team-a-deploys
