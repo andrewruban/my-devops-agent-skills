@@ -67,6 +67,9 @@ def quoted(val):
             if not re.fullmatch("[0-9A-Fa-f]{%d}" % digits, val[i + 2:i + 2 + digits]):
                 return None, None, (f"'\\{val[i + 1]}' in double quotes must be followed by {digits} hexadecimal "
                                     "digits; write the backslash twice or use single quotes")
+            if digits and int(val[i + 2:i + 2 + digits], 16) > 0x10FFFF:
+                return None, None, (f"'\\{val[i + 1:i + 2 + digits]}' is beyond the last Unicode character, "
+                                    "U+10FFFF")
             i += 2 + digits
         elif c == q and q == "'" and val[i + 1:i + 2] == "'":
             i += 2
@@ -135,7 +138,8 @@ def frontmatter(text):
                 return None, f"frontmatter key '{cur}' appears twice"
             if m.group(2) and not m.group(2)[0].isspace():
                 return None, f"frontmatter '{cur}': a space must follow the colon"
-            keys[cur], head[cur], body[cur] = "", m.group(2).strip(), []
+            value = m.group(2).strip()
+            keys[cur], head[cur], body[cur] = "", "" if value.startswith("#") else value, []  # `key: # note`
         elif not line.strip():
             if cur is not None:
                 body[cur].append("")

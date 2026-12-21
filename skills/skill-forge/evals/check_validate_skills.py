@@ -97,6 +97,8 @@ with tempfile.TemporaryDirectory() as tmp:
         ("a description that starts on the next line", "name: cert-expiry\ndescription:\n  Use when it expires soon.\n"),
         ("escapes that carry their hexadecimal digits",
          'name: cert-expiry\ndescription: "Use when a name holds \\x41, \\u00e9 or \\U0001F600."\n'),
+        ("a comment after the colon of metadata and of description, with the value on the next lines",
+         'name: cert-expiry\ndescription: # what it is for\n  Use when it expires soon.\nmetadata: # release\n  version: "1.0"\n'),
         ("a quoted value under metadata that closes three lines down",
          head + 'metadata:\n  note: "first\n\n    second\n    third" # done\n  version: "1.0"\n'),
     ), 8):
@@ -146,6 +148,11 @@ with tempfile.TemporaryDirectory() as tmp:
     rejects("Y17 a quote under metadata that is still open where the next key starts",
             f'name: cert-expiry\ndescription: {DESC}\nmetadata:\n  note: "first\n  version: "0.1.0"\n',
             "metadata.note", tmp)
+    rejects("Y19 an escape for a character beyond the end of Unicode",
+            'name: cert-expiry\ndescription: "Use when a name holds \\U00110000."\n', "beyond the last Unicode", tmp)
+    rejects("Y20 a quote that never closes under a metadata line that carries a comment",
+            f'name: cert-expiry\ndescription: {DESC}\nmetadata: # release information\n  version: "0.1.0\n',
+            "metadata.version", tmp)
     root = tmp / "Y18"
     skill(root, front=f"  name: cert-expiry\ndescription: {DESC}\n")
     skill(root, name="other-skill", front="name: other-skill\ndescription: Use when\n")
