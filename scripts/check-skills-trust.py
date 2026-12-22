@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks scripts/skills-trust.py (new, modified, pending and re-pinned skills, approval, protected files), and
-that install.sh refuses a catalog the scan refuses.
+"""Checks scripts/skills-trust.py (new, modified, pending and re-pinned skills, approval, protected files), that
+install.sh refuses a catalog the scan refuses, and that the security workflows keep their limits.
 
 Usage: python3 -I scripts/check-skills-trust.py
 Builds a throwaway catalog (this repo's two tools, one invented skill) and changes one thing per case. Git runs
@@ -229,6 +229,37 @@ with tempfile.TemporaryDirectory() as tmp:
     check("L2 install.sh links nothing when the scan finds something", (code, linked) == (2, False) and "SEC201" in out, out)
     (root / "scripts" / "scan-skills.py").unlink()
     check("L3 install.sh links nothing when the scanner is missing", links(root)[:2] == (2, False))
+
+# The workflows. Read as text: the catalog has no YAML library.
+flows = {p.name: p.read_text() for p in sorted((REPO / ".github" / "workflows").glob("*.yml"))}
+code_of = {n: "\n".join(ln for ln in t.split("\n") if not ln.lstrip().startswith("#")) for n, t in flows.items()}
+for name in ("offline-checks.yml", "security-gate.yml"):
+    t = code_of[name]
+    check(f"W1 {name} gets no secret, no environment and a read-only token",
+          not re.search(r"secrets\.|secrets:|github\.token|GITHUB_TOKEN|\benvironment:|: write|write-all|id-token", t)
+          and re.search(r"^permissions:\n  contents: read\n\n", t, re.M) and t.count("permissions:") == 1)
+    check(f"W2 {name} keeps no Git credentials and hides no failure",
+          t.count("persist-credentials: false") == t.count("actions/checkout@") >= 1
+          and not re.search(r"continue-on-error|\|\| true|\|\| :|set \+e", t))
+    check(f"W3 {name} runs the scan and the lock check and keeps both reports",
+          all(s in t for s in ("scripts/scan-skills.py", "scripts/skills-trust.py verify", "upload-artifact@",
+                               "scan-skills.json", "skills-trust.json", "if-no-files-found: error")))
+for name, t in code_of.items():
+    uses = re.findall(r"uses:\s*(\S+)", t)
+    check(f"W4 {name} pins every action to a commit", all(re.search(r"@[0-9a-f]{40}$", u) for u in uses), uses)
+gate = code_of["security-gate.yml"]
+check("W5 only the gate uses pull_request_target",
+      [n for n, t in code_of.items() if re.search(r"pull_request_target|workflow_run", t)] == ["security-gate.yml"])
+runs = [ln.strip() for ln in gate.split("\n") if re.search(r"\b(?:python3?|bash|sh|node|npm|source|make)\b", ln)
+        and "shell:" not in ln]
+check("W6 the gate runs only scripts of main",
+      len(runs) == 3 and all(re.match(r"python3 -I scripts/(?:scan-skills|skills-trust)\.py ", r) for r in runs), runs)
+check("W7 the gate puts no text of a pull request into a shell line and changes no folder",
+      not re.search(r"^\s+(?:run: .*|(?!REVIEWED|HEAD_SHA|PR:|if:|group:|\$\{\{ runner)\S.*)\$\{\{ *github", gate, re.M)
+      and not re.search(r"\bcd\b|working-directory", gate) and "allow-unsafe-pr-checkout" not in gate)
+own = json.loads((REPO / "security" / "policy.json").read_text())["protected_paths"]
+check("W8 the lock is not protected, so an ordinary skill change needs no label",
+      not any("skills-lock".join(("security/", ".json")).startswith(p) for p in own))
 
 print(f"check-skills-trust: {count} cases, " + (f"{len(failures)} FAILED" if failures else "all passed"))
 sys.exit(1 if failures else 0)

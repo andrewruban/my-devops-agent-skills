@@ -13,6 +13,7 @@ one from a spec, or **add** one drafted elsewhere. Repo prose is English.
    folder and moves anything already there under the same name to `<skills-folder>.trash/<name>-<date>`,
    next to the skills folder, not inside it.
    It also removes a link into this clone whose skill is gone from the catalog.
+   It scans the catalog first and links nothing when the scan finds something: report that and stop.
    Done when it exits 0 and every line reads `ok`, `linked`, `moved` or `removed`.
 3. Run `scripts/doctor.py` (add `--skills-dir <skills-folder>` for a folder other than the two above). It
    checks the links, the commit setup and the commands each skill names in `compatibility`, and changes
@@ -33,7 +34,8 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 
 - A skill calls its scripts by `<skill base directory>`: the folder that holds its `SKILL.md`, after resolving
   the symlink.
-- `disable-model-invocation: true` (export-dialogs): run the skill only when the user names it.
+- `disable-model-invocation: true` (export-dialogs): run the skill only when the user names it. For Codex,
+  `agents/openai.yaml` of the skill says the same.
   `argument-hint` lists the arguments the skill expects.
 - What a skill needs besides a shell is in the `compatibility` field of its `SKILL.md`. `scripts/doctor.py`
   checks the commands named there; MCP tools, web access and other skills it names are yours to check before
@@ -85,8 +87,13 @@ Every skill here is for general use, free of any employer, client, colleague, in
    group only when none fits), then run `scripts/install.sh`. A skill
    in `PILOT.md` also bumps `metadata.version` in its `SKILL.md` with every change to a file the installer
    copies (`PILOT.md`, "Versions").
-7. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
-   personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` again.
+7. **Security.** Classify a new skill in `security/policy.json`. `scripts/scan-skills.py <name>` exits 0; fix what
+   it finds, and add an exception only for a false positive (`SECURITY.md`, "Scanner"). Every change to a file of a
+   skill then needs `scripts/skills-trust.py approve <name>`, which the user runs: ask for it, and never run it or
+   edit the review fields of `security/skills-lock.json` yourself. Done when `scripts/skills-trust.py verify`
+   exits 0, or the user knows which approvals are open.
+8. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
+   personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` and `scripts/scan-skills.py` again.
 
 ## Report a papercut
 

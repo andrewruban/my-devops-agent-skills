@@ -107,7 +107,8 @@ scripts/install.sh ~/.agents/skills    # Codex, and other agents that read ~/.ag
 ```
 
 Each skill becomes a symlink to this clone, so `git pull` updates it; edit skills here, not in the
-skills folder. A skill folder or symlink that already has the same name is moved to
+skills folder. The script scans the catalog first and links nothing when a finding blocks
+([SECURITY.md](SECURITY.md)). A skill folder or symlink that already has the same name is moved to
 `<skills-dir>.trash/<name>-<date>` first, next to the skills folder rather than inside it, so no client
 loads the backup; nothing is deleted. An agent asked to install these skills should run
 this script rather than copy files: copies drift from the repo.
@@ -178,7 +179,7 @@ scripts/install-project.py --client claude --project ~/src/service-a --ref <tag>
 | Claude Code | `<project>/.claude/skills/<name>/`, and the same folder in parent directories up to the repo root | [skills](https://code.claude.com/docs/en/skills) |
 | Codex | `<project>/.agents/skills/<name>/`, and the same folder in every directory from the working directory up to the repo root | [skills](https://developers.openai.com/codex/skills) |
 
-The script validates the skill, then copies it without `evals/`, so the project can commit it. `--ref` takes
+The script validates and scans the skill, then copies it without `evals/`, so the project can commit it. `--ref` takes
 the skill as it is at a Git ref of this clone (a tag such as `<skill>/v<version>`, a branch or a
 commit) instead of the working tree; installing an older ref is the rollback. Running it again prints
 `unchanged`. If the target holds an unmodified other version (its files equal the skill at some commit of
@@ -206,7 +207,8 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 | `skills/<name>/evals/results.md` | what the evals measured: date, client, model, right attempts, cost, and what was not run |
 | `skills/<name>/evals/check_*.py` | offline checks of the skill's scripts and of its eval graders; CI runs them |
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
-| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, and the checks of the scripts themselves, `check-install-project.py` and `check-doctor.py` |
+| `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, `scan-skills.py` and `skills-trust.py` ([SECURITY.md](SECURITY.md)), and the checks of the scripts themselves, `check-*.py` |
+| `security/` | risk levels and rules, campaign indicators, scan exceptions, and the lock with checksum and review status of every skill |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
 
 ### One skill, two clients
@@ -414,6 +416,8 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 
 | Step | What it checks |
 |---|---|
+| `scan-skills.py`, `skills-trust.py verify` | the security scan, and every skill against its recorded checksum and review; both JSON reports are kept as the artifact `security-reports` |
+| `check-scan-skills.py`, `check-skills-trust.py` | these two tools, `install.sh` and the limits of the workflows, against throwaway catalogs |
 | `scripts/validate.sh` | the catalog: frontmatter, names, files a skill names, `evals.json`, `triggers.json` |
 | `check_validate_skills.py` | the validator itself, against throwaway skills that are right or wrong in one way |
 | `check-install-project.py` | install, upgrade, rollback, `CONFLICT` and `SHADOWED`, against a throwaway catalog and project |
@@ -431,6 +435,10 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 The same commands, locally:
 
 ```bash
+scripts/scan-skills.py
+scripts/skills-trust.py verify
+python3 -I scripts/check-scan-skills.py
+python3 -I scripts/check-skills-trust.py
 scripts/validate.sh
 python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
@@ -448,6 +456,9 @@ python3 -I skills/terraform-plan-review/evals/check_regressions.py
 ```
 
 `scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
+
+`.github/workflows/security-gate.yml` judges each pull request again with the scanner and rules of `main`
+([SECURITY.md](SECURITY.md), "Security gate").
 
 ### Model evals in CI
 
@@ -516,7 +527,7 @@ denylist: one term per line, case-insensitive, `#` for comments, at `~/.config/s
 `SKILLS_WORK_ROOT` set to the root of your work repos, it also lists names of work directories (those with
 `-` or `_`) that appear here, for review.
 
-The pre-commit hook in `.githooks/` runs it before every commit. Enable it once per clone:
+The pre-commit hook in `.githooks/` runs it before every commit, and then `scripts/scan-skills.py`. Enable it once per clone:
 
 ```bash
 git config core.hooksPath .githooks
