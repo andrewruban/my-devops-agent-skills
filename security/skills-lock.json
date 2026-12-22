@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "note": "Written by scripts/skills-trust.py approve. `baseline`: pinned as on main when this file was made; no security review is recorded.",
+  "skills": {
+    "ai-second-opinion": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
+      "sha256": "2148caf6fb932df272269e3335604bccc985a9c3a26c3b39f6eee1df42f5b732",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "evidence-research": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
+      "sha256": "33a640db876e9da66842b1f116effc5891e3162cfdb51a24bca57c8b6e58a616",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "export-dialogs": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": null,
+      "sha256": "823d15e71b75e135c8ea182b79c4d7914ae2463084f5cbe08893410fe8eb5ad3",
+      "review": {
+        "status": "approved",
+        "reviewer": "andrewruban",
+        "date": "2026-12-22"
+      }
+    },
+    "flux-helmrelease-debugging": {
+      "version": "0.2.0",
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
+      "sha256": "2592d0009543c4837c261fb8b2036521481cee1e5c8360dab5b2ebf73c6ea241",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "humanizer": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "f6e8794ad3dc9912945f57ffa8313648bb1797f6",
+      "sha256": "05b72ec67e36be4f92eb30cd85d5615cf02796099ef9c928c1f5f3d1993ee3ad",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "jira-task-status": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "40654c76188226a6e180b3757e3a53461ce3601b",
+      "sha256": "e8090dce6b6b661b1a2e1d36d1f68b62aa94e034324c9c19ffaf16fc660a547a",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "jira-ticket-writer": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
+      "sha256": "6da4ec81855dcae0369de08d184d28fa6e5d070e9999950138047bbcb9965e1e",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "skill-forge": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "f0b84f95a4313a3b321daf0dfa5a595381c3f22f",
+      "sha256": "9d305087f8728dd2e1ba23b92df8c4422d4a66324f641752a0f922911183135f",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "terraform-plan-review": {
+      "version": "1.1.0",
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "c8f0914721a3066c367d1fe831bf1e3b8133ab47",
+      "sha256": "fbdbc7eb1ffa8e2003ee58f32f671a289a6071f52fcac55c03768ea021b3bfc6",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    },
+    "writing-mr-descriptions": {
+      "version": null,
+      "source": "https://github.com/andrewruban/my-devops-agent-skills",
+      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
+      "sha256": "89007117aa5119d0c89e9d92ab9b4aa215e8d58b56cdb4cce797ac1310d8bb68",
+      "review": {
+        "status": "baseline",
+        "reviewer": null,
+        "date": "2026-12-22"
+      }
+    }
+  }
+}

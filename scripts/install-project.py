@@ -31,12 +31,15 @@ Running it again is safe:
               scripts/install.sh links skills) holds a skill of the same name, so the project copy would
               not be the one that runs: Claude Code prefers the user's copy, Codex lists both. Nothing is
               changed. Move the user's copy aside to install.
-The skill is validated before anything is written.
-Exit 0 installed, unchanged or replaced, 1 conflict or shadowed, 2 usage, validation, Git or I/O error.
+The skill is validated and scanned (scripts/scan-skills.py) before anything is written: a blocking finding, a
+scan that cannot run, or a skill marked `rejected` in security/skills-lock.json installs nothing. Files that are
+not the approved ones in that lock are installed with a `warn` line; an older --ref always is one.
+Exit 0 installed, unchanged or replaced, 1 conflict or shadowed, 2 usage, validation, scan, Git or I/O error.
 """
 import argparse
 import difflib
 import filecmp
+import importlib.util
 import io
 import os
 import pathlib
@@ -203,6 +206,33 @@ def validates(src):
     return v.returncode == 0, v.stdout + v.stderr
 
 
+def secure(src, name):
+    """(whether the skill may be installed, lines to print). Scans exactly the files an install carries, with the
+    rules of this catalog's working tree, also for an older --ref."""
+    try:
+        spec = importlib.util.spec_from_file_location("skills_trust", REPO / "scripts" / "skills-trust.py")
+        trust = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trust)
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(src, pathlib.Path(tmp) / "skills" / name, symlinks=True, ignore=lambda d, names: [
+                n for n in names if ignored((pathlib.Path(d) / n).relative_to(src))])
+            report = trust.scanner.scan(tmp, REPO / "security", [name])
+        bad = [f"  {f['rule']} {f['path']}:{f['line']}: {f['reason']}" for f in report["findings"]
+               if f["status"] == "blocking"]
+        if bad:
+            return False, ["the security scan has blocking findings (scripts/scan-skills.py):"] + bad
+        entry = trust.load_lock(REPO)["skills"].get(name)
+        status = entry["review"]["status"] if entry else "not in the lock"
+        if status == "rejected":
+            return False, ["it is marked `rejected` in security/skills-lock.json"]
+        files = trust.disk_files(src.parent.parent, name, None if src.parent.parent != REPO else trust.scanner.tracked(REPO))
+        if status != "approved" or files is None or trust.digest(files) != entry["sha256"]:
+            return True, [f"warn      these files are not an approved version (lock: {status}); see SECURITY.md"]
+        return True, []
+    except Exception as e:  # noqa: BLE001 - a scan that did not finish must not let an install through
+        return False, [f"the security scan did not finish: {type(e).__name__}: {e}"]
+
+
 def matching(dst, name):
     """The commits in the history of skills/<name> at which the folder holds exactly the files of dst,
     newest first: commits that changed the folder, not every commit that has it unchanged. Only commits
@@ -306,9 +336,14 @@ def deploy(args, src, commit):
         print(said, end="", file=sys.stderr)
         print(f"install: {args.skill} does not validate; nothing installed", file=sys.stderr)
         return 2
+    ok, said = secure(src, args.skill)
+    if not ok:
+        print(*said, sep="\n", file=sys.stderr)
+        print(f"install: {args.skill} is refused; nothing installed", file=sys.stderr)
+        return 2
     dst = project.resolve().joinpath(*CLIENT_DIRS[args.client], args.skill)
     new = label(src, commit)
-    print(f"target    {args.client}: {dst}")
+    print(f"target    {args.client}: {dst}", *said, sep="\n")
     user = shadowing(args.client, args.skill, dst)
     if user:
         kind = "a link to " + os.readlink(user) if user.is_symlink() else "a folder"
