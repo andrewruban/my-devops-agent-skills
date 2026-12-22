@@ -87,7 +87,7 @@ nothing compares it with that commit: whoever copies it does.
 **In a fork** nothing needs a new name. No rule names an account: approvals carry the name of whoever runs
 `approve`, and `"source": "this repository"` means the repository the file is in. Approvals made before the fork
 keep their reviewer, since that person did review those files; approve a skill again to put your own review on
-record. The name is a claim, not a proof of identity. A fork repeats the two settings of "Security gate".
+record. The name is a claim, not a proof of identity. A fork repeats the three settings of "Security gate".
 
 ## Risk levels
 
@@ -137,12 +137,23 @@ secrets.
   `security-reviewed`. Only the moment of adding counts: after another push, remove the label and add it again.
 - With the label, the pull request's own `security/` rules apply; the code is still `main`'s. When a new rule
   file needs new code, merge the code first.
-- It does not run on the pull request that introduces it, since `main` does not have it yet.
 
-It needs two settings, which the owner makes:
+It needs three settings, which the owner of the repository makes. A fork makes them again:
 
 1. The label: `gh label create security-reviewed --description "A maintainer reviewed the change to the security gate"`.
-2. Settings → Rules → `main` → required checks: add `security-gate` next to `offline-checks`.
+2. In a public repository, an Actions policy. GitHub blocks `pull_request_target` there by default, and the run ends
+   with `startup_failure`. This one allows the event for the gate alone (Settings → Actions → Policies shows it):
+
+   ```bash
+   gh api -X POST 'repos/{owner}/{repo}/actions/policies' --input - <<'JSON'
+   {"name": "security-gate may use pull_request_target", "enforcement": "active",
+    "conditions": {"workflow_path": {"include": [".github/workflows/security-gate.yml"], "exclude": []}},
+    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}
+   JSON
+   ```
+
+3. Last, once `security-gate` has passed on a pull request: Settings → Rules → `main` → required checks, add it next
+   to `offline-checks`. A required check that cannot start blocks every merge.
 
 ## Limits
 
