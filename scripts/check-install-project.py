@@ -381,7 +381,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("S1 a skill with a blocking finding is refused and nothing is written",
           code == 2 and "SEC201" in out and not target.exists(), out)
     (skill / "SKILL.md").write_text(good)
-    entry = {"version": "1.1.0", "source": policy["first_party_source"], "commit": None, "sha256": "0" * 64,
+    entry = {"version": "1.1.0", "source": "this repository", "commit": None, "sha256": "0" * 64,
              "review": {"status": "rejected", "reviewer": "x", "date": "2026-01-01"}}
     lock.write_text(json.dumps({"schema_version": 1, "skills": {"demo-skill": entry}}))
     code, out = install()

@@ -54,7 +54,6 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy2(REPO / "scripts" / name, base / "scripts")
     policy = json.loads((REPO / "security" / "policy.json").read_text())
     policy["skills"] = {"demo": {"level": "L1", "explicit_only": False, "external": []}}
-    policy["reviewers"] = ["reviewer"]
     (base / "security" / "policy.json").write_text(json.dumps(policy))
     shutil.copy2(REPO / "security" / "indicators.json", base / "security")
     (base / "security" / "exceptions.json").write_text('{"schema_version": 1, "exceptions": []}')
@@ -71,11 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
         return p.returncode, p.stdout + p.stderr
 
     def approve(root, answer="demo", *args):
-        """Runs approve on a terminal of its own and types `answer`."""
+        """Runs approve on a terminal of its own, types `answer` and names the reviewer by Git's user.name."""
         master, slave = pty.openpty()
         try:
             os.write(master, (answer + "\n").encode())
-            return tool(root, "approve", "demo", "--reviewer", "reviewer", *args, stdin=slave)
+            return tool(root, "approve", "demo", *args, stdin=slave)
         finally:
             os.close(slave)
             os.close(master)
@@ -85,6 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def set_lock(root, lock):
         (root / "security" / "skills-lock.json").write_text(json.dumps(lock))
 
+    git(base, "config", "user.name", "reviewer")
     code, out = tool(base, "verify")
     check("T1 a skill without an entry is refused", code == 1 and "TRU001" in out, out)
     code, out = tool(base, "approve", "demo", "--reviewer", "reviewer")
@@ -92,8 +92,10 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 2 and "terminal" in out and not lock_of(base)["skills"], out)
     code, out = approve(base, "yes")
     check("T3 approve needs the skill's name", code == 2 and not lock_of(base)["skills"], out)
-    code, out = tool(base, "approve", "demo", "--reviewer", "stranger")
-    check("T4 approve refuses a reviewer the policy does not list", code == 2 and "reviewers" in out, out)
+    git(base, "config", "user.name", "")
+    code, out = approve(base)
+    check("T4 approve needs a name: Git's or --reviewer", code == 2 and "user.name" in out and not lock_of(base)["skills"], out)
+    git(base, "config", "user.name", "reviewer")
     code, out = approve(base)
     entry = lock_of(base)["skills"].get("demo", {})
     check("T5 approve records version, source, commit, checksum and review",
@@ -137,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
     refused("V11 another version in the lock", "TRU005", entry_change(version="9.9.9"))
     refused("V12 a commit that does not exist", "TRU006", entry_change(commit="0" * 40))
     refused("V13 a baseline without a commit", "TRU006", entry_change(commit=None, **review("baseline", None)))
-    refused("V14 an unknown reviewer", "TRU007", entry_change(**review("approved", "stranger")))
+    refused("V14 an approval without a name", "TRU007", entry_change(**review("approved", None)))
     refused("V15 a skill from elsewhere without a commit", "TRU008", entry_change(source=ELSEWHERE, commit=None))
 
     def repinned(root, skill):
@@ -166,6 +168,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("V20 approve lists the changed files, and an uncommitted change gets no commit",
           code == 0 and "changed  SKILL.md" in out and lock_of(root)["skills"]["demo"]["commit"] is None
           and tool(root, "verify")[0] == 0, out)
+
+    # Someone else's clone or fork: nothing to configure, their name on their approvals, the earlier ones kept.
+    fork = tmp / "fork"
+    git(tmp, "clone", "-q", str(base), str(fork))
+    git(fork, "remote", "set-url", "origin", "https://example.com/newcomer/fork.git")
+    git(fork, "config", "user.name", "New Comer")
+    code, out = tool(fork, "verify")
+    check("F1 a fork passes as it is, with the first reviewer still on record",
+          code == 0 and lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "reviewer", out)
+    (fork / "skills" / "demo" / "SKILL.md").write_text(SKILL.format(v="1.0.1", body="Read both files."))
+    code, out = approve(fork)
+    check("F2 an approval there carries the newcomer's name", code == 0 and tool(fork, "verify")[0] == 0
+          and lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "New Comer", out)
+    code, out = approve(fork, "demo", "--reviewer", "Third Person")
+    check("F3 --reviewer names another", lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "Third Person", out)
+    named = [p for p in ("policy.json", "exceptions.json", "indicators.json")
+             if re.search(r'"(?:reviewers?|owner|first_party_source)"', (REPO / "security" / p).read_text())]
+    sources = {e["source"] for e in lock_of(REPO)["skills"].values()}
+    check("F4 the rules name no account, and a skill made here has none as its source",
+          not named and not any("my-devops-agent-skills" in s for s in sources), (named, sources))
 
     # Failure is not a pass.
     report = tmp / "report.json"

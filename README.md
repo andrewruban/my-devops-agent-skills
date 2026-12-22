@@ -92,6 +92,8 @@ A fork works as it is. These parts are the maintainer's, and a fork usually chan
   in Russian. Replace them with the words you type.
 - **Trackers.** `jira-task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
+  The security files name nobody: `scripts/skills-trust.py approve` records your `git config user.name`
+  ([SECURITY.md](SECURITY.md), "Provenance and integrity").
 - **Denylist.** Yours names your employer and stays outside the repo.
 
 Release tags (`<skill>/v<version>`) and `metadata.version` describe this repo's history. A fork keeps them

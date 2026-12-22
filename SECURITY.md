@@ -36,7 +36,7 @@ scripts/scan-skills.py humanizer               # one skill
 scripts/scan-skills.py --json report.json      # and a JSON report; '-' prints it
 scripts/skills-trust.py verify                 # files against the lock
 scripts/skills-trust.py list                   # level, invocation, status, version, commit, checksum
-scripts/skills-trust.py approve <skill> --reviewer <name>      # for the reviewer, in a terminal
+scripts/skills-trust.py approve <skill>        # for the reviewer, in a terminal
 python3 -I scripts/check-scan-skills.py        # the checks of the scanner
 python3 -I scripts/check-skills-trust.py       # the checks of the lock, install.sh and the workflows
 ```
@@ -76,13 +76,18 @@ secrets take none.
 covers every file, `evals/` included, because the checks there are run too. `verify` reports new, modified,
 removed, pending and rejected skills.
 
-- `approved`: a listed reviewer ran `approve`. After any change to a skill, the owner approves it again and
+- `approved`: the named reviewer ran `approve`; the name is their `git config user.name`. After any change to a skill, the owner approves it again and
   commits the lock with it. **An agent does not run `approve` or edit the lock's review fields.**
 - `baseline`: the skill was on `main` before the lock existed. Its content is pinned; no review is recorded.
 - `pending`, `rejected`: `verify` fails; `install-project.py` refuses a rejected skill.
 
 A skill from elsewhere also needs `--source <URL> --commit <full id>`. Nothing here downloads or updates it, and
 nothing compares it with that commit: whoever copies it does.
+
+**In a fork** nothing needs a new name. No rule names an account: approvals carry the name of whoever runs
+`approve`, and `"source": "this repository"` means the repository the file is in. Approvals made before the fork
+keep their reviewer, since that person did review those files; approve a skill again to put your own review on
+record. The name is a claim, not a proof of identity. A fork repeats the two settings of "Security gate".
 
 ## Risk levels
 
