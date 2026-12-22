@@ -1,3 +1,9 @@
 #!/bin/sh
-# Blocks a commit when the working tree contains a denylisted term (see scripts/check-anon.sh).
-exec "$(git rev-parse --show-toplevel)/scripts/check-anon.sh"
+# Blocks a commit when the working tree contains a denylisted term (see scripts/check-anon.sh) or a skill has a
+# blocking security finding (see scripts/scan-skills.py).
+root=$(git rev-parse --show-toplevel) || exit 2
+"$root/scripts/check-anon.sh" || exit
+if ! scan=$(python3 -I "$root/scripts/scan-skills.py" 2>&1); then
+  printf '%s\n' "$scan" | grep -v '^warn\|^skip' >&2
+  exit 1
+fi

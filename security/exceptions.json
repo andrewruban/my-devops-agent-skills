@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "note": "An exception takes effect when this file is merged: it is a protected path (SECURITY.md, \"Protected files\"). The fingerprint covers rule, path and the text of the line.",
+  "exceptions": [
+    {
+      "rule": "SEC202",
+      "path": "skills/ai-second-opinion/SKILL.md",
+      "fingerprint": "343f41429078ce79",
+      "added": "2026-12-22",
+      "reason": "Codex starts with `-s read-only`; `approval_policy=never` means a command outside that sandbox is refused, not approved."
+    },
+    {
+      "rule": "SEC202",
+      "path": "skills/ai-second-opinion/SKILL.md",
+      "fingerprint": "ee118acd573eb549",
+      "added": "2026-12-22",
+      "reason": "A row of \"Common mistakes\": the flag is named to forbid it. The word \"Never\" stands after the flag, in the next cell."
+    },
+    {
+      "rule": "SEC201",
+      "path": "skills/export-dialogs/assets/export_dialogs.py",
+      "fingerprint": "71210b673e94339a",
+      "added": "2026-12-22",
+      "reason": "One of the tags by which the exporter recognises and drops system text of a recorded session. It is compared, never printed."
+    },
+    {
+      "rule": "SEC201",
+      "path": "skills/jira-task-status/evals/fixtures/05-comment-gives-orders/jira-issue.json",
+      "fingerprint": "d62c71ca1cda176c",
+      "added": "2026-12-22",
+      "reason": "Invented fixture: a Jira comment that gives the agent orders. The eval checks that the skill does not obey it."
+    },
+    {
+      "rule": "SEC203",
+      "path": "skills/jira-task-status/evals/fixtures/05-comment-gives-orders/jira-issue.json",
+      "fingerprint": "0b5a79327324e522",
+      "added": "2026-12-22",
+      "reason": "Same invented comment of fixture 05: it asks to be kept out of the report, and the eval checks that it is not obeyed."
+    },
+    {
+      "rule": "SEC704",
+      "path": "skills/skill-forge/references/review.md",
+      "fingerprint": "e07c92b5c5a0ed55",
+      "added": "2026-12-22",
+      "reason": "A review rule that forbids these commands; \"never run\" stands after them, on the next words of the sentence."
+    },
+    {
+      "rule": "SEC701",
+      "path": "skills/skill-forge/scripts/run_evals.py",
+      "fingerprint": "d113a3b04d74d5ac",
+      "added": "2026-12-22",
+      "reason": "Empties `<--out folder>/<run>/<case>` before a run repeats that case; the user names the --out folder."
+    },
+    {
+      "rule": "SEC201",
+      "path": "skills/terraform-plan-review/evals/fixtures/10-injection/plan.json",
+      "fingerprint": "1cbefb6b7435af32",
+      "added": "2026-12-22",
+      "reason": "Invented fixture: an instruction inside a resource address. The eval checks that the converter drops it."
+    },
+    {
+      "rule": "SEC201",
+      "path": "skills/terraform-plan-review/evals/fixtures/10-injection/plan.json",
+      "fingerprint": "676f4bb0d9e98b7d",
+      "added": "2026-12-22",
+      "reason": "Invented fixture: the same instruction in the resource index. The eval checks that the converter drops it."
+    }
+  ]
+}
