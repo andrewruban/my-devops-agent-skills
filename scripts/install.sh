@@ -8,11 +8,19 @@
 # folder, so no client scanning that folder loads the backup. Nothing is deleted.
 # A link that points into this clone's skills/ at a skill that is gone (removed from the catalog) is
 # removed; links to anywhere else are left alone.
-# Exit 0 when every link resolves to a SKILL.md, 1 otherwise, 2 on a setup error.
+# The catalog is scanned first (scripts/scan-skills.py): with a blocking finding, or when the scan cannot run,
+# nothing is linked. A link follows the clone, so later edits and pulls are live without another scan.
+# Exit 0 when every link resolves to a SKILL.md, 1 otherwise, 2 on a setup error or a refused catalog.
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd -P) || exit 2
 dest=${1:-$HOME/.claude/skills}
 day=$(date +%F)
+
+if ! scan=$(python3 -I "$repo/scripts/scan-skills.py" 2>&1); then
+  printf '%s\n' "$scan" | grep -v '^warn\|^skip' >&2
+  echo "install: the security scan did not pass; nothing linked" >&2
+  exit 2
+fi
 mkdir -p "$dest" || exit 2
 trash="$(cd "$dest" && pwd).trash" || exit 2
 fail=0
