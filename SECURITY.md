@@ -22,7 +22,7 @@ Trust boundaries:
 
 | From | To | What stands between |
 |---|---|---|
-| a pull request | `main` | `offline-checks` (required), `security-gate`, the owner's merge |
+| a pull request | `main` | `offline-checks` and `security-gate`, both required, and the owner's merge |
 | `main` | a client's skills folder | the scan in `install.sh`. The folder holds links, so **a later `git pull` is live at once** |
 | a Git ref | a project | the scan in `install-project.py` |
 | a skill's text | a command on the machine | only the client's permission prompts and sandbox |
@@ -116,8 +116,8 @@ once the user names it. `export-dialogs` is `explicit_only`, because it reads ev
 | Control | Enforced by | Not covered |
 |---|---|---|
 | no merge with a blocking finding or a changed skill nobody approved | `offline-checks`, a required check of the ruleset | the pull request brings its own copy of the check |
-| the same, judged by `main`'s scanner and rules | `security-gate`, **only once it is a required check** | see "Security gate" |
-| a change to the gate needs a maintainer | the label `security-reviewed` in `security-gate`, same condition | anyone with triage rights or the owner's token can add a label |
+| the same, judged by `main`'s scanner and rules | `security-gate`, a required check of the ruleset since 2026-12-22 | a fork, until its owner makes the settings of "Security gate" |
+| a change to the gate needs a maintainer | the label `security-reviewed` in `security-gate` | anyone with triage rights or the owner's token can add a label |
 | nothing refused by the scan is installed | `install.sh`, `install-project.py` | copying by hand; edits and pulls after linking |
 | a skill does not load by itself | the client | |
 | approval of a command, sandbox, file and network limits | the client's settings, **not this repository** | |
@@ -134,11 +134,13 @@ the rules from `main`. It fetches the pull request as data and runs nothing of i
 secrets.
 
 - A pull request that changes a file of `protected_paths` fails until someone adds the label
-  `security-reviewed`. Only the moment of adding counts: after another push, remove the label and add it again.
+  `security-reviewed`. Only the moment of adding counts: after another push, or after any other label is added,
+  remove the label and add it again. **An agent does not add it**: the label records a person's review.
 - With the label, the pull request's own `security/` rules apply; the code is still `main`'s. When a new rule
   file needs new code, merge the code first.
 
-It needs three settings, which the owner of the repository makes. A fork makes them again:
+It needs three settings, which the owner of the repository makes. This repository has all three since 2026-12-22;
+a fork makes them again:
 
 1. The label: `gh label create security-reviewed --description "A maintainer reviewed the change to the security gate"`.
 2. In a public repository, an Actions policy. GitHub blocks `pull_request_target` there by default, and the run ends
@@ -153,7 +155,8 @@ It needs three settings, which the owner of the repository makes. A fork makes t
    ```
 
 3. Last, once `security-gate` has passed on a pull request: Settings → Rules → `main` → required checks, add it next
-   to `offline-checks`. A required check that cannot start blocks every merge.
+   to `offline-checks`. A required check that cannot start blocks every merge, so if `security-gate` stops
+   starting, look at the policy of step 2 first.
 
 ## Limits
 

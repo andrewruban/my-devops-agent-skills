@@ -94,6 +94,8 @@ A fork works as it is. These parts are the maintainer's, and a fork usually chan
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
   The security files name nobody: `scripts/skills-trust.py approve` records your `git config user.name`
   ([SECURITY.md](SECURITY.md), "Provenance and integrity").
+- **Security gate.** The workflow comes with the fork; its three repository settings do not
+  ([SECURITY.md](SECURITY.md), "Security gate").
 - **Denylist.** Yours names your employer and stays outside the repo.
 
 Release tags (`<skill>/v<version>`) and `metadata.version` describe this repo's history. A fork keeps them
@@ -211,6 +213,7 @@ it again. Versions and tags: [PILOT.md](PILOT.md).
 | `specs/<name>.md` | expected behaviour of a skill, written before the skill |
 | `scripts/` | catalog commands: `install.sh` (user scope), `install-project.py` (project scope), `doctor.py` (checks a setup), `validate.sh`, `check-anon.sh`, `scan-skills.py` and `skills-trust.py` ([SECURITY.md](SECURITY.md)), and the checks of the scripts themselves, `check-*.py` |
 | `security/` | risk levels and rules, campaign indicators, scan exceptions, and the lock with checksum and review status of every skill |
+| `SECURITY.md` | how skills are checked, what enforces each check, and what no check sees |
 | `AGENTS.md` | rules for agents working in this repo; `CLAUDE.md` imports it with `@AGENTS.md` |
 
 ### One skill, two clients
@@ -459,7 +462,9 @@ python3 -I skills/terraform-plan-review/evals/check_regressions.py
 
 `scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
 
-`.github/workflows/security-gate.yml` judges each pull request again with the scanner and rules of `main`
+`.github/workflows/security-gate.yml` judges each pull request again with the scanner and rules of `main`.
+Both `offline-checks` and `security-gate` are required: `main` takes no merge until they pass. A pull request that
+changes the gate's own files also needs the label `security-reviewed` from a maintainer
 ([SECURITY.md](SECURITY.md), "Security gate").
 
 ### Model evals in CI
@@ -496,7 +501,8 @@ python3 $E grade $S --out /tmp/llm-evals      # exit 1 when a skill run misses
 ```
 
 The numbers above were measured with the runner terraform-plan-review had before it moved to `run_evals.py`.
-The first run through `run_evals.py` in CI has not happened yet.
+Through `run_evals.py`, CI has run one fixture so far, `04-delete-rds`, right with and without the skill on
+2026-12-20 (run 50655907193); a full run has not happened yet.
 
 ## Adding a skill
 
@@ -520,6 +526,11 @@ appears in them.
 6. **List it** in the table of its group under "Skills" and run `scripts/install.sh`: the draft moves to
    `<skills-dir>.trash` and a symlink to this repo takes its place. From then on, edit only here.
    `skill-creator` run against the symlink writes its workspace under `skills/`; `.gitignore` excludes it.
+7. **Classify and approve it.** Give the skill a risk level in `security/policy.json`, run
+   `scripts/scan-skills.py <name>`, read the skill, then run `scripts/skills-trust.py approve <name>` yourself and
+   commit `security/skills-lock.json` with it. Every later change to the skill needs a new approval; without one
+   both required checks fail ([SECURITY.md](SECURITY.md), "Provenance and integrity"). `security/policy.json` is a
+   file of the gate, so the pull request of a new skill also needs the label `security-reviewed`.
 
 ### check-anon.sh
 

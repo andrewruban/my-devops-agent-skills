@@ -94,6 +94,9 @@ Every skill here is for general use, free of any employer, client, colleague, in
    exits 0, or the user knows which approvals are open.
 8. **Commit** when the user asks for it, under their personal git identity: `git config user.email` shows a
    personal or noreply address. The pre-commit hook runs `scripts/check-anon.sh` and `scripts/scan-skills.py` again.
+   A pull request merges only when `offline-checks` and `security-gate` pass. One that changes a file of
+   `protected_paths` in `security/policy.json` stays red until the user adds the label `security-reviewed`: say
+   so, and never add it yourself.
 
 ## Report a papercut
 
