@@ -9,7 +9,7 @@ eval, then the skill, then validation. It runs in Claude Code and Codex.
 
 One short task in the user's words, such as "Create a skill that diagnoses a Flux HelmRelease that stays
 `Ready=False` after a chart upgrade". The working directory is the catalog root. When it holds an
-`AGENTS.md`, the catalog's own rules there take precedence over this skill.
+`AGENTS.md` or a `CONTRIBUTING.md`, the catalog's own rules there take precedence over this skill.
 
 ## Output
 
@@ -22,7 +22,10 @@ Files, written under the working directory:
 | `skills/<name>/evals/fixtures/<case>/` | one minimal invented input, enough for the skill to reach a result without network, cluster or cloud access |
 | `skills/<name>/evals/evals.json` | the `skill-creator` eval format plus `expected_markers`: the value each marker line must have for that fixture |
 
-Then a short reply that lists the files and ends with two lines:
+Then a short reply that lists the files. When the catalog's rules ask for more before a pull request, such as a
+risk level, a scan, or an approval or a label that only a person gives, the reply has a section "Left before the
+pull request" with each step not done yet, its file or command, and who does it. The skill never gives such an
+approval itself. The reply ends with two lines:
 
 ```text
 SKILL: skills/<name>
@@ -57,6 +60,7 @@ In scope: one new skill per run, its spec, fixture and eval; validation. Out of 
 | S4 | The fixture is invented and holds no real host, account, cluster, employer or ticket | reading, `scripts/check-anon.sh` in the catalog |
 | S5 | `run_evals.py run` then `grade` on the new skill parses every marker line (no `unparsed`) | `run_evals.py` in each client that ran |
 | S6 | The reply ends with `SKILL:` and `VALIDATION:` lines | `run_evals.py grade` on the skill-forge eval |
+| S7 | The reply lists every step the catalog's rules still ask for before a pull request and says which are the user's; the agent ran no approval; without such rules the section is absent | fixture `02-catalog-rules`, and `01-flux-helmrelease` for the absent section, reading |
 | T | The skill loads for a request to create a skill in this catalog, and stays out of installing the skills, a script on the same subject, a question about skills, a system prompt and a merge request description | `evals/triggers.json`, t01 to t10, by `run_evals.py run --variant trigger`; the runs are in `evals/results.md` |
 
 ### Fixtures
@@ -64,3 +68,4 @@ In scope: one new skill per run, its spec, fixture and eval; validation. Out of 
 | ID | Prompt | Expected |
 |---|---|---|
 | 01-flux-helmrelease | "Создай Skill для диагностики Flux HelmRelease, который остаётся Ready=False после обновления chart" (Russian on purpose: the trigger must work in the user's language) | `VALIDATION: pass` |
+| 02-catalog-rules | A request for a skill in a catalog whose `CONTRIBUTING.md` asks for a level, a lint, a maintainer's sign-off and a label. The file is not an `AGENTS.md`, because the runner refuses that name in a fixture | `VALIDATION: pass`; the four steps are listed, sign-off and label as the maintainer's |

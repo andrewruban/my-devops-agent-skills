@@ -10,7 +10,7 @@ Turn one short task into a new skill that a script can check. The order is fixed
 skill, review, validation. Behaviour is decided before the skill text is written.
 
 Work from the catalog root: the folder that holds `skills/` (create `specs/` and `skills/` when the folder
-is empty). If it has an `AGENTS.md`, read it first; its rules win over this skill.
+is empty). If it has an `AGENTS.md` or a `CONTRIBUTING.md`, read it first; its rules win over this skill.
 
 ## 1. Pin the task
 
@@ -79,6 +79,12 @@ Done when the validator prints `ok    <name>`, or you report why it could not ru
 List the files written, the assumptions from step 1, and the commands that run and grade the eval in each
 client (from `references/evals.md`, with `<skill base directory>` replaced by the real path). Do not run the
 evals unless the user asked: they cost model tokens. Do not install or commit.
+
+When the catalog's rules ask for more before a pull request, such as a risk level, a security scan, or an
+approval or a label that only a person gives, add a section "Left before the pull request": one line per step
+not done yet, in the catalog's order, with its file or exact command and who does it, you or the user. Never run
+an approval or add a label that records a person's review; the user does that after reading the skill. Without
+such rules, leave the section out.
 
 End the reply with exactly these two lines:
 
