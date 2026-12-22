@@ -30,6 +30,9 @@ unassigned, papercuts reach the repository's issue list and nobody has committed
   every eval result, minor for new input, rules or fixtures, major when the input format or the marker
   values change. Bump it in the same commit as any change to a file the installer copies (everything in
   the skill folder except `evals/`).
+- Any change to a skill, `evals/` included, also needs `scripts/skills-trust.py approve <skill>`, run by the
+  reviewer after the version is bumped, and `security/skills-lock.json` in the same commit
+  ([SECURITY.md](SECURITY.md), "Provenance and integrity").
 - A released version gets an annotated tag `<skill>/v<version>` on the commit that sets it:
 
   ```bash
