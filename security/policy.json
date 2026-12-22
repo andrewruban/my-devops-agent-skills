@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "note": "Declarative. Nothing in this file limits what an agent can do at run time. scripts/scan-skills.py refuses a skill that contradicts it; SECURITY.md says which controls a client enforces.",
+  "reviewers": ["andrewruban"],
+  "first_party_source": "https://github.com/andrewruban/my-devops-agent-skills",
+  "levels": {
+    "L0": {
+      "title": "Knowledge-only instructions",
+      "approval": "none beyond the client's own prompts",
+      "filesystem": "reads only the files the user hands over; writes nothing",
+      "network": "none",
+      "tools": "file reading; no shell, no scripts",
+      "invocation": "implicit allowed"
+    },
+    "L1": {
+      "title": "Read-only diagnostics",
+      "approval": "none for reads; anything that refreshes or changes state is asked for first",
+      "filesystem": "reads named inputs and local clones; writes only a file the user names or the scratchpad",
+      "network": "read-only calls to the systems named in `external`",
+      "tools": "the skill's own scripts and read-only commands",
+      "invocation": "implicit allowed"
+    },
+    "L2": {
+      "title": "Local code or configuration changes",
+      "approval": "the user asked for the result; each publication under the user's identity (a pull request, a description) is confirmed",
+      "filesystem": "writes inside the project or the output folder the skill names; deletes only files it made",
+      "network": "only the clients named in `external`",
+      "tools": "the skill's own scripts, file edits, the clients named in `external`",
+      "invocation": "implicit allowed, unless `explicit_only` is true"
+    },
+    "L3": {
+      "title": "Infrastructure mutations or privileged operations",
+      "approval": "a person approves every mutating command, after seeing the exact command and its target",
+      "filesystem": "as L2",
+      "network": "only the systems named in `external`",
+      "tools": "mutating commands are never pre-approved in `allowed-tools`",
+      "invocation": "explicit only, in both clients"
+    }
+  },
+  "skills": {
+    "ai-second-opinion": {
+      "level": "L2",
+      "explicit_only": false,
+      "external": ["codex", "agy", "glab"],
+      "why": "Writes round files, deletes its own old answers and sends the reviewed files to outside model providers."
+    },
+    "evidence-research": {
+      "level": "L2",
+      "explicit_only": false,
+      "external": ["codex"],
+      "why": "Writes a report folder under the home folder, reads the web and runs Codex as the checker."
+    },
+    "export-dialogs": {
+      "level": "L2",
+      "explicit_only": true,
+      "external": [],
+      "why": "Reads every Claude Code and Codex session of the user, writes copies and deletes its own older ones."
+    },
+    "flux-helmrelease-debugging": {
+      "formerly": ["flux-debugging"],
+      "level": "L0",
+      "explicit_only": false,
+      "external": [],
+      "why": "Reads de-identified files the user collected and runs nothing."
+    },
+    "humanizer": {
+      "level": "L0",
+      "explicit_only": false,
+      "external": [],
+      "why": "Rewrites a text the user gave."
+    },
+    "jira-task-status": {
+      "level": "L1",
+      "explicit_only": false,
+      "external": ["git-remote"],
+      "why": "Runs a read-only Git script over local clones and reads Jira and GitLab through MCP tools."
+    },
+    "jira-ticket-writer": {
+      "level": "L0",
+      "explicit_only": false,
+      "external": [],
+      "why": "Turns notes into text."
+    },
+    "skill-forge": {
+      "level": "L2",
+      "explicit_only": false,
+      "external": ["codex", "claude"],
+      "why": "Writes new skills into the catalog; its eval runner starts clients and removes its own work folders."
+    },
+    "terraform-plan-review": {
+      "formerly": ["terraform-review"],
+      "level": "L1",
+      "explicit_only": false,
+      "external": [],
+      "why": "Reads changes.json. Its converter is run by the engineer and writes only the map file they name."
+    },
+    "writing-mr-descriptions": {
+      "level": "L2",
+      "explicit_only": false,
+      "external": ["gh", "glab", "git-remote"],
+      "why": "Publishes a merge request description under the user's identity. It changes no infrastructure."
+    }
+  },
+  "allowed_script_types": [".py", ".sh"],
+  "allowed_python_imports": [
+    "__future__", "argparse", "calendar", "collections", "copy", "csv", "datetime", "difflib", "enum", "filecmp",
+    "fnmatch", "functools", "hashlib", "html", "io", "itertools", "json", "math", "operator", "os", "pathlib", "re",
+    "secrets", "shlex", "shutil", "sqlite3", "statistics", "string", "subprocess", "sys", "tarfile", "tempfile",
+    "textwrap", "time", "typing", "unicodedata", "uuid"
+  ],
+  "allowed_python_imports_in_evals": ["importlib"],
+  "documented_hosts": ["example.com", "example.org", "example.net", "localhost"],
+  "protected_paths": [
+    ".github/",
+    ".githooks/",
+    "SECURITY.md",
+    "security/policy.json",
+    "security/indicators.json",
+    "security/exceptions.json",
+    "scripts/scan-skills.py",
+    "scripts/skills-trust.py",
+    "scripts/check-scan-skills.py",
+    "scripts/check-skills-trust.py",
+    "scripts/install.sh",
+    "scripts/install-project.py"
+  ]
+}
