@@ -1,8 +1,6 @@
 {
   "schema_version": 1,
   "note": "Declarative. Nothing in this file limits what an agent can do at run time. scripts/scan-skills.py refuses a skill that contradicts it; SECURITY.md says which controls a client enforces.",
-  "reviewers": ["andrewruban"],
-  "first_party_source": "https://github.com/andrewruban/my-devops-agent-skills",
   "levels": {
     "L0": {
       "title": "Knowledge-only instructions",

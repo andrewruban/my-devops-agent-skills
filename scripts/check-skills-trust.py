@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks scripts/skills-trust.py (new, modified, pending and re-pinned skills, approval, protected files), and
-that install.sh refuses a catalog the scan refuses.
+"""Checks scripts/skills-trust.py (new, modified, pending and re-pinned skills, approval, protected files), that
+install.sh refuses a catalog the scan refuses, and that the security workflows keep their limits.
 
 Usage: python3 -I scripts/check-skills-trust.py
 Builds a throwaway catalog (this repo's two tools, one invented skill) and changes one thing per case. Git runs
@@ -54,7 +54,6 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy2(REPO / "scripts" / name, base / "scripts")
     policy = json.loads((REPO / "security" / "policy.json").read_text())
     policy["skills"] = {"demo": {"level": "L1", "explicit_only": False, "external": []}}
-    policy["reviewers"] = ["reviewer"]
     (base / "security" / "policy.json").write_text(json.dumps(policy))
     shutil.copy2(REPO / "security" / "indicators.json", base / "security")
     (base / "security" / "exceptions.json").write_text('{"schema_version": 1, "exceptions": []}')
@@ -71,11 +70,11 @@ with tempfile.TemporaryDirectory() as tmp:
         return p.returncode, p.stdout + p.stderr
 
     def approve(root, answer="demo", *args):
-        """Runs approve on a terminal of its own and types `answer`."""
+        """Runs approve on a terminal of its own, types `answer` and names the reviewer by Git's user.name."""
         master, slave = pty.openpty()
         try:
             os.write(master, (answer + "\n").encode())
-            return tool(root, "approve", "demo", "--reviewer", "reviewer", *args, stdin=slave)
+            return tool(root, "approve", "demo", *args, stdin=slave)
         finally:
             os.close(slave)
             os.close(master)
@@ -85,6 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def set_lock(root, lock):
         (root / "security" / "skills-lock.json").write_text(json.dumps(lock))
 
+    git(base, "config", "user.name", "reviewer")
     code, out = tool(base, "verify")
     check("T1 a skill without an entry is refused", code == 1 and "TRU001" in out, out)
     code, out = tool(base, "approve", "demo", "--reviewer", "reviewer")
@@ -92,8 +92,10 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 2 and "terminal" in out and not lock_of(base)["skills"], out)
     code, out = approve(base, "yes")
     check("T3 approve needs the skill's name", code == 2 and not lock_of(base)["skills"], out)
-    code, out = tool(base, "approve", "demo", "--reviewer", "stranger")
-    check("T4 approve refuses a reviewer the policy does not list", code == 2 and "reviewers" in out, out)
+    git(base, "config", "user.name", "")
+    code, out = approve(base)
+    check("T4 approve needs a name: Git's or --reviewer", code == 2 and "user.name" in out and not lock_of(base)["skills"], out)
+    git(base, "config", "user.name", "reviewer")
     code, out = approve(base)
     entry = lock_of(base)["skills"].get("demo", {})
     check("T5 approve records version, source, commit, checksum and review",
@@ -137,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
     refused("V11 another version in the lock", "TRU005", entry_change(version="9.9.9"))
     refused("V12 a commit that does not exist", "TRU006", entry_change(commit="0" * 40))
     refused("V13 a baseline without a commit", "TRU006", entry_change(commit=None, **review("baseline", None)))
-    refused("V14 an unknown reviewer", "TRU007", entry_change(**review("approved", "stranger")))
+    refused("V14 an approval without a name", "TRU007", entry_change(**review("approved", None)))
     refused("V15 a skill from elsewhere without a commit", "TRU008", entry_change(source=ELSEWHERE, commit=None))
 
     def repinned(root, skill):
@@ -166,6 +168,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("V20 approve lists the changed files, and an uncommitted change gets no commit",
           code == 0 and "changed  SKILL.md" in out and lock_of(root)["skills"]["demo"]["commit"] is None
           and tool(root, "verify")[0] == 0, out)
+
+    # Someone else's clone or fork: nothing to configure, their name on their approvals, the earlier ones kept.
+    fork = tmp / "fork"
+    git(tmp, "clone", "-q", str(base), str(fork))
+    git(fork, "remote", "set-url", "origin", "https://example.com/newcomer/fork.git")
+    git(fork, "config", "user.name", "New Comer")
+    code, out = tool(fork, "verify")
+    check("F1 a fork passes as it is, with the first reviewer still on record",
+          code == 0 and lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "reviewer", out)
+    (fork / "skills" / "demo" / "SKILL.md").write_text(SKILL.format(v="1.0.1", body="Read both files."))
+    code, out = approve(fork)
+    check("F2 an approval there carries the newcomer's name", code == 0 and tool(fork, "verify")[0] == 0
+          and lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "New Comer", out)
+    code, out = approve(fork, "demo", "--reviewer", "Third Person")
+    check("F3 --reviewer names another", lock_of(fork)["skills"]["demo"]["review"]["reviewer"] == "Third Person", out)
+    named = [p for p in ("policy.json", "exceptions.json", "indicators.json")
+             if re.search(r'"(?:reviewers?|owner|first_party_source)"', (REPO / "security" / p).read_text())]
+    sources = {e["source"] for e in lock_of(REPO)["skills"].values()}
+    check("F4 the rules name no account, and a skill made here has none as its source",
+          not named and not any("my-devops-agent-skills" in s for s in sources), (named, sources))
 
     # Failure is not a pass.
     report = tmp / "report.json"
@@ -229,6 +251,37 @@ with tempfile.TemporaryDirectory() as tmp:
     check("L2 install.sh links nothing when the scan finds something", (code, linked) == (2, False) and "SEC201" in out, out)
     (root / "scripts" / "scan-skills.py").unlink()
     check("L3 install.sh links nothing when the scanner is missing", links(root)[:2] == (2, False))
+
+# The workflows. Read as text: the catalog has no YAML library.
+flows = {p.name: p.read_text() for p in sorted((REPO / ".github" / "workflows").glob("*.yml"))}
+code_of = {n: "\n".join(ln for ln in t.split("\n") if not ln.lstrip().startswith("#")) for n, t in flows.items()}
+for name in ("offline-checks.yml", "security-gate.yml"):
+    t = code_of[name]
+    check(f"W1 {name} gets no secret, no environment and a read-only token",
+          not re.search(r"secrets\.|secrets:|github\.token|GITHUB_TOKEN|\benvironment:|: write|write-all|id-token", t)
+          and re.search(r"^permissions:\n  contents: read\n\n", t, re.M) and t.count("permissions:") == 1)
+    check(f"W2 {name} keeps no Git credentials and hides no failure",
+          t.count("persist-credentials: false") == t.count("actions/checkout@") >= 1
+          and not re.search(r"continue-on-error|\|\| true|\|\| :|set \+e", t))
+    check(f"W3 {name} runs the scan and the lock check and keeps both reports",
+          all(s in t for s in ("scripts/scan-skills.py", "scripts/skills-trust.py verify", "upload-artifact@",
+                               "scan-skills.json", "skills-trust.json", "if-no-files-found: error")))
+for name, t in code_of.items():
+    uses = re.findall(r"uses:\s*(\S+)", t)
+    check(f"W4 {name} pins every action to a commit", all(re.search(r"@[0-9a-f]{40}$", u) for u in uses), uses)
+gate = code_of["security-gate.yml"]
+check("W5 only the gate uses pull_request_target",
+      [n for n, t in code_of.items() if re.search(r"pull_request_target|workflow_run", t)] == ["security-gate.yml"])
+runs = [ln.strip() for ln in gate.split("\n") if re.search(r"\b(?:python3?|bash|sh|node|npm|source|make)\b", ln)
+        and "shell:" not in ln]
+check("W6 the gate runs only scripts of main",
+      len(runs) == 3 and all(re.match(r"python3 -I scripts/(?:scan-skills|skills-trust)\.py ", r) for r in runs), runs)
+check("W7 the gate puts no text of a pull request into a shell line and changes no folder",
+      not re.search(r"^\s+(?:run: .*|(?!REVIEWED|HEAD_SHA|PR:|if:|group:|\$\{\{ runner)\S.*)\$\{\{ *github", gate, re.M)
+      and not re.search(r"\bcd\b|working-directory", gate) and "allow-unsafe-pr-checkout" not in gate)
+own = json.loads((REPO / "security" / "policy.json").read_text())["protected_paths"]
+check("W8 the lock is not protected, so an ordinary skill change needs no label",
+      not any("skills-lock".join(("security/", ".json")).startswith(p) for p in own))
 
 print(f"check-skills-trust: {count} cases, " + (f"{len(failures)} FAILED" if failures else "all passed"))
 sys.exit(1 if failures else 0)

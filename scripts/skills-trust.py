@@ -2,9 +2,9 @@
 """Provenance and integrity of the skills: security/skills-lock.json against the files on disk.
 
 Usage:
-  scripts/skills-trust.py verify  [--json FILE] [--root DIR] [--config DIR]
+  scripts/skills-trust.py verify  [--json FILE] [--root DIR]
   scripts/skills-trust.py list
-  scripts/skills-trust.py approve SKILL --reviewer NAME [--source URL --commit SHA]
+  scripts/skills-trust.py approve SKILL [--reviewer NAME] [--source URL --commit SHA]
   scripts/skills-trust.py protected BASE HEAD [--reviewed]
 
 verify     every skill has an entry, its files give the recorded checksum, its version is the recorded one,
@@ -13,7 +13,8 @@ verify     every skill has an entry, its files give the recorded checksum, its v
 approve    for the reviewer, in a terminal: scans the skill, shows what changed, asks for the skill's name and
            writes the entry. It refuses to run without a terminal, so an agent does not approve by accident;
            that is a guard rail, not a boundary, since the file can be edited. The merge is the approval that
-           counts. For a skill from elsewhere give --source and the full --commit it was copied from.
+           counts. The reviewer is `git config user.name` of whoever runs it, unless --reviewer names another.
+           For a skill from elsewhere give --source and the full --commit it was copied from.
 protected  lists the files of `protected_paths` in security/policy.json that differ between two commits.
            Exit 1 when there are any, unless --reviewed says a maintainer looked at them.
 
@@ -41,6 +42,7 @@ _spec.loader.exec_module(scanner)
 TrustError, shown = scanner.ScanError, scanner.shown
 
 LOCK = "security/skills-lock.json"
+OWN = "this repository"  # `source` of a skill made here; names no account, so a fork needs no change
 STATUSES = ("approved", "baseline", "pending", "rejected")
 RULES = {
     "TRU001": ("new skill without an entry in the lock", "Review it, then run scripts/skills-trust.py approve."),
@@ -49,7 +51,7 @@ RULES = {
     "TRU004": ("not approved", "Review the skill; do not install it until it is approved."),
     "TRU005": ("metadata.version differs from the lock", "Approve the new version."),
     "TRU006": ("the pinned commit is missing or holds other files", "Approve the skill again from a full clone."),
-    "TRU007": ("the reviewer is not listed in security/policy.json", "Have a listed reviewer approve it."),
+    "TRU007": ("approved without the name of a reviewer", "Approve it again."),
     "TRU008": ("a skill from elsewhere needs its source URL and a full commit id", "Approve it with --source and --commit."),
 }
 
@@ -142,9 +144,8 @@ def skill_names(root, known):
     return [p.name for p in sorted(base.iterdir()) if p.is_dir() and not p.is_symlink() and scanner.entries(root, p, known)]
 
 
-def verify(root=REPO, config=None):
+def verify(root=REPO):
     root = pathlib.Path(root).resolve()
-    policy = scanner.load_config(config or REPO / "security")[0]
     lock, known = load_lock(root)["skills"], scanner.tracked(root)
     if known is None:
         raise TrustError(f"{root} is not a Git repository, so the pinned commits cannot be checked")
@@ -162,7 +163,7 @@ def verify(root=REPO, config=None):
         if entry is None:
             add(name, "TRU001")
             continue
-        review, first = entry["review"], entry["source"] == policy["first_party_source"]
+        review, first = entry["review"], entry["source"] == OWN
         files = disk_files(root, name, known)
         same = files is not None and digest(files) == entry["sha256"]
         if not same:
@@ -171,7 +172,7 @@ def verify(root=REPO, config=None):
             add(name, "TRU005")
         if review["status"] not in ("approved", "baseline"):
             add(name, "TRU004", f": {review['status']}")
-        elif review["status"] == "approved" and review["reviewer"] not in policy["reviewers"]:
+        elif review["status"] == "approved" and not str(review["reviewer"] or "").strip():
             add(name, "TRU007")
         if not first:
             if not (entry["commit"] and re.match(r"https://[^\s/]+/\S+$", entry["source"] or "")):
@@ -214,13 +215,13 @@ def list_skills():
 def approve(a):
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a.skill):
         raise TrustError("not a skill name")
-    policy = scanner.load_config(REPO / "security")[0]
-    if a.reviewer not in policy["reviewers"]:
-        raise TrustError(f"{shown(a.reviewer)} is not in `reviewers` of security/policy.json")
-    source = a.source or policy["first_party_source"]
-    if source != policy["first_party_source"] and not (a.commit and re.fullmatch(r"[0-9a-f]{40}", a.commit)):
+    reviewer = (a.reviewer or git(REPO, "config", "user.name")[1].decode("utf-8", "replace")).strip()
+    if not reviewer:
+        raise TrustError("no name to record: set `git config user.name` or give --reviewer")
+    source = a.source or OWN
+    if source != OWN and not (a.commit and re.fullmatch(r"[0-9a-f]{40}", a.commit)):
         raise TrustError("--source needs --commit with the full 40-digit id")
-    if source == policy["first_party_source"] and a.commit:
+    if source == OWN and a.commit:
         raise TrustError("--commit is for a skill from elsewhere; give --source with it")
     if not sys.stdin.isatty():
         raise TrustError("approve asks the reviewer for a confirmation and needs a terminal; run it yourself")
@@ -238,17 +239,17 @@ def approve(a):
             "changed" if files[rel] != before[rel] else None
         if word:
             print(f"  {word:<8} {shown(rel)}")
-    print(f"Approve {a.skill} as {a.reviewer}? You have read the files above. Type the skill's name: ", end="", flush=True)
+    print(f"Approve {a.skill} as {shown(reviewer)}? You have read the files above. Type the skill's name: ", end="", flush=True)
     if sys.stdin.readline().strip() != a.skill:
         raise TrustError("not confirmed; nothing changed")
     commit = a.commit
-    if source == policy["first_party_source"]:
+    if source == OWN:
         code, out = git(REPO, "log", "-1", "--format=%H", "--", f"skills/{a.skill}")
         last = out.decode().strip() if code == 0 else ""
         commit = last if last and commit_files(REPO, last, a.skill) == files else None
     lock["skills"][a.skill] = {
         "version": version_of(files), "source": source, "commit": commit, "sha256": digest(files),
-        "review": {"status": "approved", "reviewer": a.reviewer, "date": datetime.date.today().isoformat()}}
+        "review": {"status": "approved", "reviewer": reviewer, "date": datetime.date.today().isoformat()}}
     lock["skills"] = dict(sorted(lock["skills"].items()))
     (REPO / LOCK).write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"approved {a.skill}; commit {LOCK} with the skill")
@@ -282,11 +283,10 @@ def main():
     v = sub.add_parser("verify")
     v.add_argument("--json", metavar="FILE")
     v.add_argument("--root", default=str(REPO))
-    v.add_argument("--config", default=str(REPO / "security"))
     sub.add_parser("list")
     p = sub.add_parser("approve")
     p.add_argument("skill")
-    p.add_argument("--reviewer", required=True)
+    p.add_argument("--reviewer")
     p.add_argument("--source")
     p.add_argument("--commit")
     c = sub.add_parser("protected")
@@ -295,7 +295,7 @@ def main():
     c.add_argument("--reviewed", action="store_true")
     a = ap.parse_args()
     if a.command == "verify":
-        return scanner.guarded("skills-trust", a.json, lambda: verify(a.root, a.config), show)
+        return scanner.guarded("skills-trust", a.json, lambda: verify(a.root), show)
     try:
         return list_skills() if a.command == "list" else approve(a) if a.command == "approve" else protected(a)
     except (TrustError, OSError) as e:
