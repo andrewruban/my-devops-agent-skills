@@ -53,5 +53,6 @@ against the plan's limits.
 - t09, a system prompt for a support bot, loaded `claude-api` in Claude Code. That skill is not of this
   catalog: Claude Code lists the skills its own plugins bring next to the stand-ins, so a trigger run
   there measures this description among the user's other skills too.
-- The skill's own evals (`evals/evals.json`) were not run in this round.
+- The skill's own evals (`evals/evals.json`) were not run in this round. `02-catalog-rules`, added on 2026-12-22
+  with the section "Left before the pull request", has not been run either.
 - One attempt per request and three for the one that missed, one model per client, two days.

@@ -82,11 +82,11 @@
     "skill-forge": {
       "version": null,
       "source": "this repository",
-      "commit": "f0b84f95a4313a3b321daf0dfa5a595381c3f22f",
-      "sha256": "9d305087f8728dd2e1ba23b92df8c4422d4a66324f641752a0f922911183135f",
+      "commit": "ee3eb5fe616a6da9c3f78c06e775232ffd6bee0c",
+      "sha256": "638555cd2a58d63414409f555202e63c584e7a5fd969e172726c1c2385b904af",
       "review": {
-        "status": "baseline",
-        "reviewer": null,
+        "status": "approved",
+        "reviewer": "Andrii R",
         "date": "2026-12-22"
       }
     },
