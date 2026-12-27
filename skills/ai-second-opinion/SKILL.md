@@ -55,8 +55,8 @@ The `/ai-second-opinion` argument or the user's words pick one row. If neither m
 ## Build the request
 
 Round files live in `S=<scratchpad>/consilium` (`mkdir -p "$S/in"`), named `<topic>-r<N>`. Inputs every
-participant reads go in `$S/in/`; answers and logs stay in `$S`. agy is given only `$S/in`; Codex's read-only
-sandbox can read any path, so request §1 tells every reviewer not to open other reviewers' answers:
+participant reads go in `$S/in/`; answers and logs stay in `$S`. Of `$S`, both participants are given only
+`$S/in`, and request §1 tells every reviewer not to open other reviewers' answers:
 
 | File | What |
 |---|---|
@@ -85,24 +85,34 @@ Shell variables do not persist between Bash calls: each block below sets its own
 newer default is picked up without a change here. A model is named in two cases. For agy, the block below
 passes `--model` when the environment variable `AGY_MODEL` is set: the user exports it to pin a model for
 every round, or you set it for one round when the user asks, to an id from `agy models` (some models need
-`GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `-m <id>` after `exec` when
-the user asks. Report a named model next to that participant's verdict.
+`GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `--model <id>` when the user
+asks: `codex-review.py` leaves the user's `config.toml` out, so a model set there is not used. Report a named
+model next to that participant's verdict.
 
-**Directories given to participants** (`-C`, `--add-dir`): only the repos the review needs. Never a directory that
-holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): name the narrowest
+**Directories given to participants** (`--root`, `--read`, `--add-dir`): only the repos the review needs. Never a
+directory that holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): name the narrowest
 repo instead (`infra/service-a`, not `infra/`). Before a `diff` round, `git status --short` must show no
-secret-shaped untracked file. The secret rule in request §1 is an instruction, not an enforced boundary.
+secret-shaped untracked file. For Codex the sandbox enforces these directories: a command it runs reads nothing
+else in the home folder or in `/tmp`, and no `.env`, state or key file inside them. For agy the secret rule in
+request §1 is an instruction, not an enforced boundary.
+
+**Limits.** One round per request of the user, at most two participants, 25 minutes each. Another round, or a
+rerun of a participant that failed, only when the user asks.
 
 Codex:
 
 ```bash
 S=<scratchpad>/consilium; K=<skill base directory>; R=<topic>-r<N>
 command rm -f "${S:?}/${R:?}.codex.json" "${S:?}/${R:?}.codex.exit"
-timeout --kill-after=30s 25m codex exec -s read-only -c approval_policy=never --skip-git-repo-check \
-  -C <repo root> [--add-dir <other repo> ...] \
-  --output-schema "$K/response-schema.json" -o "$S/$R.codex.json" \
-  - < "$S/in/$R-request.md" > "$S/$R.codex.log" 2>&1; rc=$?; echo "$rc" > "$S/$R.codex.exit"; echo "exit=$rc"
+timeout --kill-after=30s 25m python3 -I "$K/codex-review.py" \
+  --root <repo root> --read "$S/in" [--read <other repo> ...] \
+  --schema "$K/response-schema.json" --out "$S/$R.codex.json" \
+  < "$S/in/$R-request.md" > "$S/$R.codex.log" 2>&1; rc=$?; echo "$rc" > "$S/$R.codex.exit"; echo "exit=$rc"
 ```
+
+`codex-review.py` starts `codex exec` in a sandbox without writes and network, and first checks that the sandbox
+holds. `exit=3` means it does not: report the line in the log. Never start `codex exec` directly instead. In a
+linked Git worktree, add the main repository's `.git` with `--read` when the review needs the history.
 
 Antigravity. The prompt is one line pointing at the request file, so the request never hits the argv
 limit; agy gets `$S/in`, not `$S`:
@@ -124,7 +134,8 @@ python3 -I "$K/extract-agy.py" "$S/$R.agy-raw.json" "$S/$R.agy.json"
   runs any command; redirects such as `cat a > b` are denied, tested 2026-12-11). In headless mode any other command
   is denied and agy ends its turn with exit 0; `extract-agy.py` reports `FAIL denied` when no answer came back, and
   `WARN denied` when an answer came back from a run that lost commands.
-- Add with `--add-dir` every directory the request §2 and §4 name, or agy cannot read it.
+- Add every directory the request §2 and §4 name, with `--read` for Codex and `--add-dir` for agy, or the
+  participant cannot read it.
 - **Claude runs it:** each participant as its own Bash call with `run_in_background: true`, both in one message; wait
   for the completion notifications; do not poll. A real agy review of a ~260-line document took ~4.5 min.
   **Timeout:** both commands run under `timeout --kill-after=30s 25m` (Homebrew coreutils), and agy also stops
@@ -164,7 +175,7 @@ python3 -I "$K/extract-agy.py" "$S/$R.agy-raw.json" "$S/$R.agy.json"
 |---|---|
 | Sending for review right after the user approved a change | Do the change, report, then ask separately |
 | Answering «кодекс видел?» from memory | `status`: check the hashes |
-| Codex prompt passed as `"$(cat file)"` | `- < file`: no argv limit, no double quoting |
+| Codex prompt passed as `"$(cat file)"` | `< file`: no argv limit, no double quoting |
 | agy exit 0 read as success | Run `extract-agy.py`: an empty answer after a denied command is a failure |
 | `--dangerously-skip-permissions` to get past a denial | Never; use the built-in read tools or add a read-only command to `agy-settings-ro.json` with the user's approval |
 | A participant said GO, so proceeding | GO is input; the user decides |

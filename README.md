@@ -428,7 +428,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check-install-project.py` | install, upgrade, rollback, `CONFLICT` and `SHADOWED`, against a throwaway catalog and project |
 | `check-doctor.py` | `doctor.py`, against a throwaway home folder and stand-in commands |
 | `check_run_evals.py` | the eval runner, against stand-ins for both clients |
-| `check_scripts.py` (ai-second-opinion) | `check-answer.py` and `extract-agy.py`, against invented answers |
+| `check_scripts.py` (ai-second-opinion) | `check-answer.py` and `extract-agy.py`, against invented answers; `codex-review.py`, with a stand-in for `codex` |
 | `check_verify_claims.py` (evidence-research) | the gate `verify_claims.py`, against invented pages and verdicts |
 | `check_export_dialogs.py` (export-dialogs) | the export and analysis scripts, against invented sessions in a throwaway home folder |
 | `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
@@ -461,6 +461,10 @@ python3 -I skills/terraform-plan-review/evals/check_regressions.py
 ```
 
 `scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
+
+`python3 -I scripts/check-codex-review.py` needs an installed `codex`, so it runs only locally: after a change to
+`codex-review.py` and after an update of Codex. It starts the real `codex exec` against a stand-in for the API on
+localhost, so it calls no model, and checks what a command inside a review can read, write and reach.
 
 `.github/workflows/security-gate.yml` judges each pull request again with the scanner and rules of `main`.
 Both `offline-checks` and `security-gate` are required: `main` takes no merge until they pass. A pull request that

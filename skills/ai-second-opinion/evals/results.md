@@ -62,3 +62,6 @@ Not an eval: two runs of the commands in `SKILL.md`, "Run", by hand.
 - The Antigravity leg was started once, on 2026-12-20: agy 1.6.1 took the flags of the run block and ended
   with "authentication required", which `extract-agy.py` reported as `FAIL status ERROR`. It was not
   logged in on that machine. **An answer from agy has not been seen with this version of the skill.**
+- Both Codex runs were made with `codex exec -s read-only`, before `codex-review.py`. **A review by a model through
+  `codex-review.py` has not been run.** On 2026-12-27 `scripts/check-codex-review.py` passed with Codex 0.178.0 on
+  macOS: the real `codex exec`, with a stand-in for the API and no model. Linux was not tried.

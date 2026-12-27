@@ -50,3 +50,6 @@ against the plan's limits.
 - The skill itself, a report with a checker from another model family, was not run on a model here: it
   has no `evals.json`. Its gate script has an offline check, `evals/check_verify_claims.py`.
 - One attempt per request and three for the one that missed, one model per client, two days.
+- 2026-12-27: the checker now starts through `scripts/codex-review.py`. Its sandbox was checked without a model by
+  `scripts/check-codex-review.py`, with Codex 0.178.0 on macOS. A check of a report by a model through it, with
+  live web search, has not been run.
