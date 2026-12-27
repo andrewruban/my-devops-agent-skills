@@ -225,6 +225,10 @@ with tempfile.TemporaryDirectory() as tmp:
                        ("an effort without a model", ("--effort", "high"))):
         r, argv = review("good", *full, *args)
         check(f"R15 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
+    for model, told in (("example-model", False), ("other-model", True)):
+        r, argv = review("good", *full, "--model", model, "--dry-run")
+        check(f"R17 --model {model}: {'said to be missing from' if told else 'found in'} the list of Codex",
+              r.returncode == 0 and ("is not in the list" in r.stderr) is told, r.stdout + r.stderr)
     r, argv = review("good", *full, "--dry-run")
     check("R16 --dry-run prints the command and what is inherited, and starts no review",
           r.returncode == 0 and argv is None and "--ignore-user-config" in r.stdout

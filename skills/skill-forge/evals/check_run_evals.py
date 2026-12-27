@@ -142,7 +142,7 @@ check("G3 marker_items keeps text values apart from ids",
 
 name, evals, items = run_evals.load(CATALOG / "skills" / "terraform-plan-review")
 check("G4 every terraform-plan-review eval expects DESTRUCTIVE and VERDICT, with ids as a set",
-      len(evals) == 10 and all(set(e["expected_markers"]) == {"DESTRUCTIVE", "VERDICT"} for e in evals)
+      len(evals) == 11 and all(set(e["expected_markers"]) == {"DESTRUCTIVE", "VERDICT"} for e in evals)
       and "destructive" in items)
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -335,6 +335,52 @@ with tempfile.TemporaryDirectory() as tmp:
           "claude 1.2.3, model model-a, effort high" in text and "WARN: claude-skill mixes" in text
           and "claude 1.2.4, model stand-in-default (the client's default), effort inherited/unknown" in text, text)
 
+    # A model no list names is said to be unchecked; it is not refused, since the list ships with the client.
+    for client, model, want in (("codex", "model-b", "not in the list of codex 1.2.3"), ("claude", "model-b", "not checked")):
+        code, text = run("--cases", "01", "--model", model, "--dry-run", client=client, to=lau)
+        line = next((l for l in text.splitlines() if l.startswith("model ")), "")
+        check(f"L5 {client}: the launch says that the model was not confirmed", code == 0 and model in line and want in line, text)
+    code, text = run("--cases", "01", "--model", "model-a", "--dry-run", client="codex", to=lau)
+    check("L5 codex: a model of the list has no remark", code == 0 and "model        model-a\n" in text, text)
+
+    # Cases that are not there, and an evals.json that cannot run: exit 2 before any attempt, dry run or not.
+    none = tmp / "no-attempt"
+    for asked in ("99", "1", "01,99", "01, 02"):
+        code, text = run("--cases", asked, to=none)
+        check(f"C1 --cases '{asked}' names a case that is not there: exit 2, nothing runs",
+              code == 2 and "no such case" in text and "01, 02" in text and not none.exists(), text)
+    good_evals = (skill / "evals" / "evals.json").read_text()
+    for name, old, new, want in (
+            ("a fixture that is not there", "fixtures/02-other/input.txt", "fixtures/02-other/gone.txt", "gone.txt"),
+            ("a key the runner does not know", '"expected_markers"', '"expected_marker"', "expected_marker"),
+            ("a key at the top level it does not know", '"skill_name"', '"skil_name"', "skil_name"),
+            ("a check script that is not there", '"prompt"', '"check": ["evals/gone.py"], "prompt"', "evals/gone.py"),
+            ("an allowed script that is not there", '"prompt"', '"allow_scripts": ["scripts/gone.py"], "prompt"', "scripts/gone.py")):
+        (skill / "evals" / "evals.json").write_text(good_evals.replace(old, new))
+        for extra_args in (("--dry-run",), ()):
+            code, text = run("--cases", "01", *extra_args, to=none)
+            check(f"C2 {name}: exit 2{' in a dry run' if extra_args else ' before any attempt'}",
+                  code == 2 and want in text and "Traceback" not in text and not none.exists(), text)
+    (skill / "evals" / "evals.json").write_text(good_evals)
+
+    # An answer given by an earlier content of the skill.
+    aged, body = tmp / "aged", (skill / "SKILL.md").read_text()
+    run("--cases", "01", to=aged)
+    code, text = grade(to=aged)
+    check("A1 no warning while the skill is as it was", code == 0 and "WARN" not in text, text)
+    (skill / "evals" / "note.md").write_text("evals/ is not installed\n")
+    code, text = grade(to=aged)
+    check("A1 a change under evals/ is not a change of the skill", code == 0 and "WARN" not in text, text)
+    (skill / "evals" / "note.md").unlink()
+    (skill / "SKILL.md").write_text(body + "\nOne more line.\n")
+    code, text = grade(to=aged)
+    check("A2 grade warns about answers of an earlier content of the skill, and the exit code stays",
+          code == 0 and "WARN: claude-skill: 1 of 1 attempt(s) ran another content of the skill" in text, text)
+    run("--cases", "01", "--ref", "demo-skill/v1.0.0", to=aged)
+    (skill / "SKILL.md").write_text(body)
+    code, text = grade(to=aged)
+    check("A3 an older version run on purpose is no reason for a warning", code == 0 and "WARN" not in text, text)
+
     # Trigger evals: which queries load the skill, going by its frontmatter alone.
     trig = tmp / "triggers"
     queries = [("please demo-skill this input", True), ("what is the weather", False),
@@ -361,6 +407,10 @@ with tempfile.TemporaryDirectory() as tmp:
     write_triggers(queries[:3])
     (skill / "SKILL.md").write_text(SKILL.format(name="demo-skill", reply="block").replace(
         "checking the eval runner", "checking when the skill loads"))
+    for asked in ("99", "01,99", "01, 02"):
+        code, text = trigger("--cases", asked)
+        check(f"C1 trigger: --cases '{asked}' is refused with exit 2, nothing runs",
+              code == 2 and "no such case" in text and not trig.exists(), text)
     code, text = trigger()
     work = trig / "claude-trigger" / "t01" / "1" / "work"
     stand_in = (work / ".claude" / "skills" / "demo-skill" / "SKILL.md")
@@ -580,6 +630,15 @@ with tempfile.TemporaryDirectory() as tmp:
           and results["runs"][old_run]["gated"] is False and results["runs"]["claude-trigger"]["gated"] is True
           and code == 0, text + body)
 
+    front = (skill / "SKILL.md").read_text()
+    (skill / "SKILL.md").write_text(front + "\nThe body does not matter here.\n")
+    code, text, results = tgrade()
+    check("A4 trigger: a change below the frontmatter is no reason for a warning", "ran another content" not in text, text)
+    (skill / "SKILL.md").write_text(front.replace("checking when", "finding out when"))
+    code, text, results = tgrade()
+    check("A4 trigger: a changed description is", "WARN: claude-trigger:" in text and "ran another content" in text, text)
+    (skill / "SKILL.md").write_text(front)
+
     write_triggers(queries[:2] + queries[3:])
     code, text, results = tgrade()
     check("T12 attempts of a query that left triggers.json are left out, and cases are renumbered",
@@ -620,7 +679,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (skill / "evals" / "evals.json").write_text(json.dumps(doc))
     check("V2 an eval without a name is named by its id", [e["name"] for e in run_evals.load(skill)[1]] == ["01-case", "02"])
 
-    for d in (out, only, lau, trig, desc, tmp / "alone-out"):
+    for d in (out, only, lau, aged, trig, desc, tmp / "alone-out"):
         run_evals.remove_tree(d)  # installed skill copies are read-only
 
 print(f"\n{len(failures)} failed" if failures else "\nall runner checks passed")

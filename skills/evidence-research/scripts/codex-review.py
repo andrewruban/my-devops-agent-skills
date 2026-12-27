@@ -18,7 +18,8 @@ Before the run, the same profile has to refuse a file outside the folders and to
 wrong, Codex is not started. --check does only that. --dry-run does that and prints the command.
 The approval policy is `on-request`, and `codex exec` rejects every such request by itself: what the profile
 refuses stays refused. Codex writes its version, model, effort and approval policy at the top of its log. It takes any word
-as an effort, so --effort is first looked up in its own list for --model.
+as an effort, so --effort is first looked up in its own list for --model. A --model that is not in that list gets a
+remark on stderr and is not refused, since the list is as old as the installed Codex.
 Not covered: web search, which Codex runs outside the sandbox, and what the request itself contains.
 Exit: the exit code of Codex; 2 on a wrong argument; 3 when the sandbox does not hold.
 The copies in ai-second-brain and evidence-research are the same file.
@@ -92,19 +93,22 @@ def holds(codex, opts, root):
     return None
 
 
-def check_effort(codex, model, effort):
-    """Stops unless the installed Codex lists the effort for the model. Runs no model."""
+def check_model(codex, model, effort):
+    """Says when the installed Codex does not list the model, and stops when it does not list the effort for it.
+    Runs no model."""
     if not model:
         stop(2, "--effort needs --model: each model has its own list of efforts")
     try:
         r = subprocess.run([codex, "debug", "models", "--bundled"], stdin=subprocess.DEVNULL, capture_output=True,
                            text=True, timeout=60)
-        known = [e["effort"] for m in json.loads(r.stdout)["models"] if m["slug"] == model
-                 for e in m["supported_reasoning_levels"]]
+        models = {m["slug"]: [e["effort"] for e in m["supported_reasoning_levels"]]
+                  for m in json.loads(r.stdout)["models"]}
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
-        stop(2, f"cannot read the efforts from `codex debug models --bundled`: {type(e).__name__}")
-    if effort not in known:
-        stop(2, f"Codex lists no effort '{effort}' for {model}; it lists: {', '.join(known) or 'none'}")
+        stop(2, f"cannot read the models from `codex debug models --bundled`: {type(e).__name__}")
+    if model not in models:
+        print(f"codex-review: {model} is not in the list of models of this Codex", file=sys.stderr)
+    if effort and effort not in models.get(model, []):
+        stop(2, f"Codex lists no effort '{effort}' for {model}; it lists: {', '.join(models.get(model, [])) or 'none'}")
 
 
 def command(codex, opts, root, schema, out, live=False, model=None, effort=None):
@@ -134,8 +138,8 @@ def main():
     if not found:
         stop(2, "codex is not on PATH")
     codex = os.path.realpath(found)  # the profile names this one file, so it is also the one to start
-    if a.effort:
-        check_effort(codex, a.model, a.effort)
+    if a.model or a.effort:
+        check_model(codex, a.model, a.effort)
     opts = options(codex, extra)
     problem = holds(codex, opts, root)
     if problem:

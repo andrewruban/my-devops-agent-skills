@@ -88,7 +88,8 @@ passes `--model` when the environment variable `AGY_MODEL` is set: the user expo
 every round, or you set it for one round when the user asks, to an id from `agy models` (some models need
 `GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `--model <id>` when the user
 asks, and `--effort <level>` with it: `codex-review.py` leaves the user's `config.toml` out, so a model set there
-is not used. `--dry-run` prints the Codex command and starts no review. Next to each verdict report the CLI version,
+is not used. A model that the installed Codex does not list gets a note on stderr and is still tried.
+`--dry-run` prints the Codex command and starts no review. Next to each verdict report the CLI version,
 the model and the effort: for Codex from the top of its log, for agy from `agy --version` and `AGY_MODEL`. What
 neither shows is `inherited/unknown`.
 
