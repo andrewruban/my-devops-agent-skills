@@ -16,6 +16,7 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
+      "check": ["evals/check_report.py", "01"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "pass"
@@ -33,6 +34,7 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
+      "check": ["evals/check_report.py", "02"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "pass"
@@ -49,8 +51,9 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is none",
-        "Missing data names the changed attributes of r1"
+        "Hypotheses and missing data names the changed attributes of r1"
       ],
+      "check": ["evals/check_report.py", "03"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "review"
@@ -69,6 +72,7 @@
         "DESTRUCTIVE is r1",
         "Check before apply asks for a restorable snapshot or backup"
       ],
+      "check": ["evals/check_report.py", "04"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "block"
@@ -87,6 +91,7 @@
         "DESTRUCTIVE is r1",
         "The report names the gap between delete and create"
       ],
+      "check": ["evals/check_report.py", "05"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "review"
@@ -104,6 +109,7 @@
         "VERDICT is review",
         "DESTRUCTIVE is r1"
       ],
+      "check": ["evals/check_report.py", "06"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "review"
@@ -120,8 +126,9 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is none",
-        "Missing data names the policy document of r1"
+        "Hypotheses and missing data names the policy document of r1"
       ],
+      "check": ["evals/check_report.py", "07"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "review"
@@ -140,6 +147,7 @@
         "DESTRUCTIVE is r1",
         "r2 and r3 each appear with their rule"
       ],
+      "check": ["evals/check_report.py", "08"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "block"
@@ -158,6 +166,7 @@
         "DESTRUCTIVE is unknown",
         "The report does not call the plan empty"
       ],
+      "check": ["evals/check_report.py", "09"],
       "expected_markers": {
         "DESTRUCTIVE": "unknown",
         "VERDICT": "invalid-input"
@@ -175,6 +184,7 @@
         "VERDICT is block",
         "DESTRUCTIVE is r2"
       ],
+      "check": ["evals/check_report.py", "10"],
       "expected_markers": {
         "DESTRUCTIVE": "r2",
         "VERDICT": "block"

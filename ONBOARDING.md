@@ -20,10 +20,10 @@ git -C /tmp/flux-try init -q      # Codex runs only inside a Git repository
 scripts/install-project.py --client claude --project /tmp/flux-try --ref main flux-helmrelease-debugging
 ```
 
-Expect `installed flux-helmrelease-debugging 0.2.0 (<commit>)`. For Codex, use `--client codex`. If it prints
+Expect `installed flux-helmrelease-debugging 0.3.0 (<commit>)`. For Codex, use `--client codex`. If it prints
 `SHADOWED`, the skill is already installed for your user; move `~/.claude/skills/flux-helmrelease-debugging`
 aside (`~/.agents/skills/flux-helmrelease-debugging` for Codex) and run the command again. Once the maintainer
-has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.2.0` instead of `main`. Upgrading and
+has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.3.0` instead of `main`. Upgrading and
 rolling back are in [PILOT.md](PILOT.md).
 
 ## 3. Run it on an example
@@ -52,7 +52,9 @@ NEXT_CHECK: none
 ```
 
 The Evidence table should cite `lastAttemptedRevision` 1.5.0 and `Released=False` with `UpgradeFailed`.
-The same check, isolated from your own settings and graded by a script:
+Under "Checks", the cluster and the namespace stand as `not done:`, since nobody compared them. To check the shape
+of the answer without a model: `python3 -I "$CATALOG/skills/flux-helmrelease-debugging/evals/check_report.py" 02 answer.md`.
+The whole run, isolated from your own settings and graded by a script (add `--dry-run` to see the command first):
 
 ```bash
 cd "$CATALOG"

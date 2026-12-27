@@ -3,7 +3,7 @@ name: terraform-plan-review
 description: Use when reviewing a Terraform or Terragrunt plan before Atlantis apply from a de-identified changes.json (resource ids, types and actions). Reports what changes, which resources are destroyed or replaced, the risks the input confirms, the data it cannot see, and what to check before apply. Also use when someone wants such a review but holds only a raw plan, to have them convert it first. Not for reviewing a merge request, a diff or Terraform code, since it reads the plan and not the code.
 compatibility: "Requires `python3` on the trusted side, to run scripts/plan_to_changes.py. Optional: `claude` or `codex` to run its evals from the catalog, with the run_evals.py of skill-forge."
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # terraform-plan-review
@@ -82,13 +82,14 @@ with no changes.
 `aws_kms_key_policy`, `aws_kms_grant`, `aws_lambda_permission`, `aws_sns_topic_policy`,
 `aws_sqs_queue_policy`, `aws_ecr_repository_policy`, `aws_secretsmanager_secret_policy`.
 
-A type on neither list, from any provider, is judged by its action alone; say so under "Missing data"
-when it is destructive.
+A type on neither list, from any provider, is judged by its action alone; say so under "Hypotheses
+and missing data" when it is destructive.
 
 The input cannot show these, so the report never claims them: which attributes change; whether access
 widens; whether a destroy loses data (backups, final snapshots, deletion protection, `prevent_destroy`);
-why a resource is replaced; the environment, account or module; whether a delete and a create of the
-same type are a rename without a `moved` block; outputs, drift and secrets; effects on dependants.
+why a resource is replaced; the environment, account, region, workspace or module; whether a delete and a
+create of the same type are a rename without a `moved` block; outputs, drift and secrets; effects on
+dependants. Nor does it show that `changes.json` was made from the plan Atlantis will apply.
 
 Done when every entry in `changes` has its rules, or "none", and every rule that needed hidden data has
 its missing field noted.
@@ -104,8 +105,18 @@ its missing field noted.
 |---|---|---|---|---|---|
 | r1 | aws_db_instance | delete | yes | TR1: a database is destroyed | Confirm the delete is intended; confirm a restorable snapshot exists |
 
-## Missing data
-- r1: whether a final snapshot is taken and deletion protection is off; needs `skip_final_snapshot`, `deletion_protection` from the plan.
+## Hypotheses and missing data
+- r1: the delete may lose data; needs `skip_final_snapshot`, `deletion_protection` from the plan.
+
+## Verify after apply
+- r1: the instance is gone, the snapshot exists, and nothing still connects to it.
+
+## Checks
+- done: `changes.json` has the expected shape, and its counts match its entries
+- done: TR1 to TR4 applied to every entry
+- not done: account, region and workspace; the input does not name them, compare them with the intended target
+- not done: that this file was made from the plan Atlantis will apply
+- not done: attribute changes and the state of the live resources
 
 ## Summary
 create 0, update 0, delete 1, replace 0, read 0, no-op 0
@@ -115,13 +126,17 @@ VERDICT: block
 ```
 
 - "Risk the input confirms" holds only what the id, type and action prove. A suspicion goes to
-  "Check before apply" or "Missing data".
+  "Hypotheses and missing data", worded as one ("may", "if") with the field that settles it.
 - "Check before apply" is an action the engineer takes on the trusted side, with `ids.json` to find the
   resource: read the attribute diff, confirm a snapshot, confirm the delete is intended.
+- "Verify after apply" says, per destructive id and per access change, what an engineer reads to see that
+  the apply did what was meant. A finished apply does not show it.
+- "Checks" lists under `done:` only what you did in this session, and under `not done:` at least the three
+  lines above. A plan is evidence of what Terraform intends, not of how the resources behave.
 - For TR2 on `["delete","create"]`, name the gap between delete and create.
 - When the plan deletes and creates resources of the same type, add a check for a missing `moved` block.
 - `DESTRUCTIVE:` lists every destructive id, comma-separated, or `none`.
-- With no changes, the Changes table and Missing data say "none".
+- With no changes, the Changes table, the hypotheses and Verify after apply say "none"; Checks stays.
 
 For invalid input, write only:
 

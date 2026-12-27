@@ -271,3 +271,12 @@ description went to `writing-mr-descriptions`. Claude Code reported $0.98: its o
 which counted against the plan's limits on the subscription login. Codex was not run again for this set;
 its numbers are in the two sections above.
 
+## Version 1.2.0: the report contract
+
+1.2.0 renames "Missing data" to "Hypotheses and missing data" and adds "Verify after apply" and "Checks", which
+says that the account, region and workspace were not compared. The rules, the lists, the input and the marker values
+are unchanged. Each eval now also runs `evals/check_report.py`, graded as `CHECK`.
+
+**No model has run this version.** On 2026-12-27 only `evals/check_check_report.py` passed, which calls no model; it
+also shows that the expected markers of the ten evals follow from the fixtures and the lists in `SKILL.md`. The
+fixture numbers above are for 1.0.0, on claude-opus-5-5.

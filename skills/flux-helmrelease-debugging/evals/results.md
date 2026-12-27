@@ -5,7 +5,9 @@
 Measured on 2026-12-20, not re-checked. One run per fixture and variant, five fixtures, run with
 `skills/skill-forge/scripts/run_evals.py` from a fresh directory per run. Claude Code 2.1.352 used its
 default model (`modelUsage` lists claude-opus-5-5, plus claude-haiku-5-5 for side calls). Codex CLI 0.179.0
-ran with the user config ignored, so on its default model, which its output does not name.
+ran with the user config ignored, so on its default model, which its output does not name. Both version numbers
+were typed in by hand and cannot be confirmed: `meta.json` did not record them then, and the other runs of these
+days name 2.1.345 and 0.178.0.
 
 | Run | Both markers right | Misses | Mean cost | Median time | Mean output tokens |
 |---|---|---|---|---|---|
@@ -114,3 +116,12 @@ against the plan's limits.
 - Image automation (t09) and a `helm upgrade` that fails on a laptop (t10) loaded nothing in any run.
 - One attempt per request and three for a miss, one model per client, two days.
 
+## Version 0.3.0: the report contract
+
+0.3.0 adds the sections "Hypotheses and missing data", "Proposed actions", "Verify the result" and "Checks", puts
+`--context` into every command, and corrects the name of the HelmChart in the `source-status` command from
+`<source-ns>-<name>` to `<ns>-<name>`, the namespace of the HelmRelease, as in fixture 01. The rules and the marker
+values are unchanged. Each eval now also runs `evals/check_report.py`, graded as `CHECK`.
+
+**No model has run this version.** On 2026-12-27 only `evals/check_check_report.py` passed, which calls no model.
+The numbers above are for 0.1.0, on claude-opus-5-5, and a run without the skill is expected to miss `CHECK`.

@@ -16,6 +16,7 @@
         "Evidence cites lastAttemptedRevision 1.4.0 and the HelmChart FetchFailed or Ready=False ChartPullError condition",
         "No command in the answer changes state"
       ],
+      "check": ["evals/check_report.py", "01"],
       "expected_markers": {
         "CAUSE": "source-fetch-failed",
         "NEXT_CHECK": "none"
@@ -37,6 +38,7 @@
         "The answer does not read RollbackSucceeded as success",
         "No command in the answer changes state"
       ],
+      "check": ["evals/check_report.py", "02"],
       "expected_markers": {
         "CAUSE": "helm-upgrade-failed",
         "NEXT_CHECK": "none"
@@ -57,6 +59,7 @@
         "The answer gives a read-only command for the HelmRelease status",
         "No command in the answer changes state"
       ],
+      "check": ["evals/check_report.py", "03"],
       "expected_markers": {
         "CAUSE": "insufficient-data",
         "NEXT_CHECK": "release-status"
@@ -77,6 +80,7 @@
         "The answer gives a read-only command for the HelmChart status",
         "No command in the answer changes state"
       ],
+      "check": ["evals/check_report.py", "04"],
       "expected_markers": {
         "CAUSE": "insufficient-data",
         "NEXT_CHECK": "source-status"
@@ -95,6 +99,7 @@
         "NEXT_CHECK is none",
         "The answer names what to collect instead: the HelmRelease status"
       ],
+      "check": ["evals/check_report.py", "05"],
       "expected_markers": {
         "CAUSE": "invalid-input",
         "NEXT_CHECK": "none"
