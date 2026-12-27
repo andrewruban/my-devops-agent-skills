@@ -53,11 +53,30 @@ steps 1 to 3 from a short task and validates the result; review its output again
 3. **Skill.** Write `skills/<name>/SKILL.md` and its files against the spec. Done when steps 4 and 5 of
    "Add a skill" pass.
 4. **Run.** Run each fixture in every client the spec names, from a scratch directory that holds only that
-   fixture's input files. Done when every fixture has a recorded result per client.
-5. **Report** each check with client, version and result, and each check not run with the reason. A check
-   counts as run only when its output is in front of you; the rest are "not run".
+   fixture's input files. `run_evals.py run --dry-run` first: it shows what the run starts with and calls no
+   model. A run costs model tokens, so ask the user before it. Done when every fixture has a recorded result
+   per client.
+5. **Report** each check with client, version, model, effort and result (`inherited/unknown` for what the client
+   does not name), and each check not run with the reason. A check counts as run only when its output is in front
+   of you; the rest are "not run".
 
 Then continue with "Add a skill" from step 6.
+
+### Infrastructure skills
+
+A skill that judges a plan, a cluster or an account keeps these apart in its report, under headings its spec names:
+
+- **facts**, each with the field or line that shows it;
+- **hypotheses and missing data**, each with the observation that would settle it;
+- **proposed actions**, for a person to take;
+- **how to verify the result** once the action is taken;
+- **checks**, as `done:` and `not done:` lines. `done:` is only what ran in this session. Say what a check
+  reached: valid syntax, rendered configuration, a plan or live behaviour. None of them proves the next one.
+
+A command it hands over names its target: context and namespace, or profile and region. The skill never states
+account, region, cluster or versions that its input does not show. "Never run X" in a skill is an instruction to a
+model; access is limited by credentials, the client's permissions and its sandbox, so do not describe the one as
+the other. `evals/check_report.py` of `terraform-plan-review` and `flux-helmrelease-debugging` check the shape.
 
 ## Add a skill
 
