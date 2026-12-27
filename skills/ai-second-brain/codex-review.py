@@ -21,7 +21,7 @@ refuses stays refused. Codex writes its version, model, effort and approval poli
 as an effort, so --effort is first looked up in its own list for --model.
 Not covered: web search, which Codex runs outside the sandbox, and what the request itself contains.
 Exit: the exit code of Codex; 2 on a wrong argument; 3 when the sandbox does not hold.
-The copies in ai-second-opinion and evidence-research are the same file.
+The copies in ai-second-brain and evidence-research are the same file.
 """
 import argparse
 import json

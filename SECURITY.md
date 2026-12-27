@@ -97,7 +97,7 @@ Defined in `security/policy.json`, with the reason for each skill's level.
 |---|---|---|---|---|---|
 | L0 | knowledge only | client's own prompts | reads what the user hands over | none | flux-helmrelease-debugging, humanizer, jira-ticket-writer |
 | L1 | read-only diagnostics | before a refresh or any change of state | reads named inputs and clones | read-only, declared systems | jira-task-status, terraform-plan-review |
-| L2 | local changes | for each publication under the user's identity | writes in the project or its output folder | declared clients | ai-second-opinion, evidence-research, export-dialogs, skill-forge, writing-mr-descriptions |
+| L2 | local changes | for each publication under the user's identity | writes in the project or its output folder | declared clients | ai-second-brain, evidence-research, export-dialogs, skill-forge, writing-mr-descriptions |
 | L3 | infrastructure or privileged | a person, for every mutating command | as L2 | declared systems | none today |
 
 **This table is a declaration. It does not restrict an agent.** What is real about it: the scan refuses a skill

@@ -1,4 +1,8 @@
-# ai-second-opinion: measured results
+# ai-second-brain: measured results
+
+Up to 2026-12-27 the skill was named `ai-second-opinion`. Everything below was measured under that name. The new name has not
+been run in either client. That matters most in Codex with names only, where the name is all a request is matched
+against: "second brain" does not say review or Codex.
 
 ## Trigger evals, first run
 
