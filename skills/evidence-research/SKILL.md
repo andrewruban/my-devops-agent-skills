@@ -28,8 +28,8 @@ report stays on disk unless the user asks to share it.
 
 State the research question, what the user gets (comparison, shortlist, recommendation) and when to stop.
 For a topic wider than one search session, split it into 4–8 independent sections, each researched by its
-own subagent into its own file: `evidence/<section>.jsonl`. Ask each subagent for the evidence lines and a
-short summary, so the pages it read stay out of this session's context.
+own subagent into its own file: `evidence/<section>.jsonl`. Eight subagents is the limit. Ask each subagent
+for the evidence lines and a short summary, so the pages it read stay out of this session's context.
 
 ## 2. Facts with evidence
 
@@ -67,13 +67,14 @@ A younger model of the same family adds nothing.
 ```bash
 R=<ROOT>; K=<skill base directory>
 sed "s#<ROOT>#$R#g" "$K/references/checker-prompt.md" > "$R/checker-request.md"
-timeout --kill-after=30s 25m codex --search exec -s read-only --skip-git-repo-check -C "$R" \
-  --output-schema "$K/references/verdicts-schema.json" -o "$R/verdicts.json" \
-  - < "$R/checker-request.md" > "$R/checker.log" 2>&1; echo "exit=$?"
+timeout --kill-after=30s 25m python3 -I "$K/scripts/codex-review.py" --root "$R" --live-search \
+  --schema "$K/references/verdicts-schema.json" --out "$R/verdicts.json" \
+  < "$R/checker-request.md" > "$R/checker.log" 2>&1; echo "exit=$?"
 ```
 
-`--search` goes before `exec`. A non-zero exit or an empty `verdicts.json`: show the last 20 lines of
-`checker.log` and use the fallback.
+The checker opens pages nobody has vetted, so `codex-review.py` starts `codex exec` in a sandbox whose commands
+read only `<ROOT>`, and first checks that the sandbox holds. Never start `codex exec` directly instead. A
+non-zero exit or an empty `verdicts.json`: show the last 20 lines of `checker.log` and use the fallback.
 
 **Fallback, Codex unavailable:** two independent `general-purpose` subagents on the model of this session,
 never a smaller one, each given `references/checker-prompt.md` with `<ROOT>` filled in. Merge their verdicts
@@ -92,8 +93,9 @@ python3 -I "$K/scripts/verify_claims.py" <ROOT>/index.html --verdicts <ROOT>/ver
 
 It fails, and writes nothing, when a `data-claim` has no SUPPORTED verdict with URL and quote, when a claim
 has two verdicts that differ (keep one per claim), when the checker found facts without `data-claim`, or when
-author and checker are the same model. Fix or remove each
-listed claim, check those again, and rerun until `OK N/N`. On success it puts a verification line under the
+author and checker are the same model. Fix or remove each listed claim, check those again, and rerun until
+`OK N/N`. After the third run of the checker, stop: remove what is still unsupported or tell the user what is
+left. On success it puts a verification line under the
 `<h1>` and writes `<ROOT>/evidence.json`. A disagreement you keep in the text gets its own line saying the
 checker disagrees.
 

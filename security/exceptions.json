@@ -5,13 +5,6 @@
     {
       "rule": "SEC202",
       "path": "skills/ai-second-opinion/SKILL.md",
-      "fingerprint": "343f41429078ce79",
-      "added": "2026-12-22",
-      "reason": "Codex starts with `-s read-only`; `approval_policy=never` means a command outside that sandbox is refused, not approved."
-    },
-    {
-      "rule": "SEC202",
-      "path": "skills/ai-second-opinion/SKILL.md",
       "fingerprint": "ee118acd573eb549",
       "added": "2026-12-22",
       "reason": "A row of \"Common mistakes\": the flag is named to forbid it. The word \"Never\" stands after the flag, in the next cell."

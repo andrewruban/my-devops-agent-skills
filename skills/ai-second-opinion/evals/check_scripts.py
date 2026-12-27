@@ -6,11 +6,14 @@ check-answer.py: the line and exit code for a valid answer and for each way an a
 extract-agy.py: each shape of `agy --output-format json` output it accepts or rejects, and that a failed
 run never leaves an older answer behind. response-schema.json, agy-settings-ro.json and
 request-template.md: what SKILL.md says about them. Every answer here is invented.
-Works in a temporary folder and calls neither `codex` nor `agy`. Needs python3, runs offline.
+codex-review.py: what it passes to `codex`, a stand-in at the front of PATH that records its calls, and that it
+does not start a review when the sandbox does not hold. scripts/check-codex-review.py tries the real sandbox.
+Works in a temporary folder and calls neither the real `codex` nor `agy`. Needs python3, runs offline.
 Exit 0 when every case passes, 1 otherwise.
 """
 import copy
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -150,6 +153,77 @@ with tempfile.TemporaryDirectory() as tmp:
     rejected("X14 a response that is not text", {"status": "SUCCESS", "response": {"text": "GO"}}, "FAIL not json")
     r, out = run(EXTRACT, tmp / "only-one-argument.json")
     check("X15 one argument prints the usage and exits 1", r.returncode == 1 and out.startswith("FAIL usage"), out + r.stderr)
+
+# codex-review.py, with a stand-in for `codex`: MODE says how its `sandbox` behaves.
+STAND_IN = """#!/bin/sh
+case $1 in
+sandbox)
+  for last; do :; done
+  case "$MODE $*" in
+    broken*) echo "unknown subcommand" >&2; exit 2 ;;
+    leaky*/bin/cat*) cat "$last" ;;
+    *"/bin/cat"*) echo "Operation not permitted" >&2; exit 1 ;;
+  esac ;;
+exec) shift; printf '%s\\n' "$@" > "$CALLS"; cat > "$CALLS.stdin"; exit 7 ;;
+esac
+"""
+REVIEW = SKILL / "codex-review.py"
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = pathlib.Path(tmp).resolve()
+    for d in ("bin", "home", "repo", 'other "repo"'):
+        (tmp / d).mkdir()
+    (tmp / "bin" / "codex").write_text(STAND_IN)
+    (tmp / "bin" / "codex").chmod(0o755)
+    calls = tmp / "calls"
+
+    def review(mode, *args, path=None):
+        for p in tmp.glob("calls*"):
+            p.unlink()
+        env = dict(os.environ, PATH=path or f"{tmp / 'bin'}:{os.environ['PATH']}", HOME=str(tmp / "home"), MODE=mode,
+                   CALLS=str(calls))
+        r = subprocess.run([sys.executable, "-I", str(REVIEW), *map(str, args)], capture_output=True, text=True,
+                           env=env, input="the request", cwd=tmp)
+        return r, calls.read_text().splitlines() if calls.exists() else None
+
+    full = ("--root", "repo", "--read", 'other "repo"', "--schema", "s.json", "--out", "a.json")
+    r, argv = review("good", *full)
+    check("R1 the request reaches Codex on stdin and its exit code comes back",
+          r.returncode == 7 and argv is not None and argv[-1] == "-"
+          and (tmp / "calls.stdin").read_text() == "the request", f"exit {r.returncode}: {argv} {r.stderr}")
+    argv = argv or []
+    text = "\n".join(argv)
+    check("R2 Codex gets the profile and no older sandbox setting, which would switch the profile off",
+          'default_permissions="review"' in argv and "permissions.review.network={enabled=false}" in argv
+          and not {"-s", "--sandbox", "--add-dir"} & set(argv) and "sandbox_mode" not in text, text)
+    check("R3 the user's config, plugins and connectors stay out",
+          "--ignore-user-config" in argv and argv.count("--disable") == 2 and {"plugins", "apps"} <= set(argv), text)
+    check("R4 the profile reads the workspace, not /tmp, and not secret-shaped files",
+          all(s in text for s in ('":slash_tmp"="deny"', '"."="read"', '"**/*.env"="deny"', '"**/*.tfstate"="deny"')), text)
+    check("R5 a folder given with --read is quoted for TOML",
+          f'permissions.review.workspace_roots={{"{tmp}/other \\"repo\\""=true}}' in argv, text)
+    check("R6 web search is cached unless --live-search asks for more, and no model is named",
+          'web_search="cached"' in argv and "-m" not in argv, text)
+    r, argv = review("good", *full, "--live-search", "--model", "example-model")
+    check("R7 --live-search and --model are passed on", 'web_search="live"' in argv and argv[argv.index("-m") + 1] == "example-model", str(argv))
+    for mode, why in (("leaky", "read a file outside"), ("broken", "cannot list the root")):
+        r, argv = review(mode, *full)
+        check(f"R8 {mode} sandbox: exit 3 and Codex is not started",
+              r.returncode == 3 and argv is None and why in r.stderr, f"exit {r.returncode}: {argv} {r.stderr}")
+    r, argv = review("good", "--root", "repo", "--check")
+    check("R9 --check starts no review", r.returncode == 0 and argv is None and r.stdout.startswith("ok"), r.stdout + r.stderr)
+    for name, args in (("the home folder", ("--root", "home", *full[2:])), ("a folder above it", ("--root", "repo", "--read", ".", *full[4:])),
+                       ("a folder that is not there", ("--root", "gone", *full[2:])), ("no --out", full[:-2])):
+        r, argv = review("good", *args)
+        check(f"R10 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
+    r, argv = review("good", *full, path="/nonexistent")
+    check("R11 no codex on PATH: exit 2", r.returncode == 2 and "not on PATH" in r.stderr, r.stderr)
+
+twin = SKILL.parent / "evidence-research" / "scripts" / "codex-review.py"
+check("R12 the copy in evidence-research is the same file", twin.is_file() and twin.read_bytes() == REVIEW.read_bytes())
+for name, path in (("ai-second-opinion", SKILL), ("evidence-research", SKILL.parent / "evidence-research")):
+    blocks = "".join(re.findall(r"^```bash\n(.*?)^```", (path / "SKILL.md").read_text(encoding="utf-8"), re.M | re.S))
+    check(f"R13 {name} starts Codex only through codex-review.py",
+          "codex-review.py" in blocks and not re.search(r"\bcodex\s+(?:--?\w\S*\s+)*exec\b", blocks))
 
 # The files the scripts and the run commands read.
 skill_md = (SKILL / "SKILL.md").read_text(encoding="utf-8")
