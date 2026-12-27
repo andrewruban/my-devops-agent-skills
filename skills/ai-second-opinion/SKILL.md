@@ -16,8 +16,9 @@ they disagree.
 
 - Only after the user asks for it in this conversation. Approval of a change is not a request for a review.
 - Ask «Отдать на консилиум?» (or «Отдать Codex на ревью?» for Codex alone) in its own message, after the change is
-  done and reported — never in the same message as an approval gate.
-- A GO from any participant is not the user's approval. Any following change still goes through the approval gate.
+  done and reported — never in the same message that asks the user to approve a change.
+- A GO from any participant is not the user's approval. Before any following change, show it and wait for the
+  user's yes to that change.
 
 ## Pick participants
 
@@ -86,8 +87,10 @@ newer default is picked up without a change here. A model is named in two cases.
 passes `--model` when the environment variable `AGY_MODEL` is set: the user exports it to pin a model for
 every round, or you set it for one round when the user asks, to an id from `agy models` (some models need
 `GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `--model <id>` when the user
-asks: `codex-review.py` leaves the user's `config.toml` out, so a model set there is not used. Report a named
-model next to that participant's verdict.
+asks, and `--effort <level>` with it: `codex-review.py` leaves the user's `config.toml` out, so a model set there
+is not used. `--dry-run` prints the Codex command and starts no review. Next to each verdict report the CLI version,
+the model and the effort: for Codex from the top of its log, for agy from `agy --version` and `AGY_MODEL`. What
+neither shows is `inherited/unknown`.
 
 **Directories given to participants** (`--root`, `--read`, `--add-dir`): only the repos the review needs. Never a
 directory that holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): name the narrowest
@@ -167,7 +170,8 @@ python3 -I "$K/extract-agy.py" "$S/$R.agy-raw.json" "$S/$R.agy.json"
 |---|---|---|---|---|
 | **1. <question>** | **(а)** recommended · (б) … | `choice` and `reason` | `choice` and `reason` | **choice** + one-line reason |
 
-3. Stop. Anything that changes a repo or infra goes through the approval gate.
+3. Stop. Before anything that changes a repo or infra, show the exact change and its target and wait for the
+   user's yes.
 
 ## Common mistakes
 

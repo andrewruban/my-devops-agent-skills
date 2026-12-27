@@ -43,14 +43,24 @@ import os
 import pathlib
 import sys
 
+args = sys.argv[1:]
+if args == ["--version"]:
+    sys.exit(print(os.environ.get("STANDIN_VERSION", "1.2.3")))
+if args[-1:] == ["--help"]:
+    known = ("-p --setting-sources --tools --allowedTools --disallowedTools --permission-mode --settings --model "
+             "--no-session-persistence --output-format --verbose --effort <level> Effort (low, high)"
+             if "{client}" == "claude" else "--ephemeral --ignore-user-config --disable -c --skip-git-repo-check -s -C --json -o -m")
+    sys.exit(print(known.replace(os.environ.get("STANDIN_NO_FLAG", "no such flag"), "")))
+if args[:2] == ["debug", "models"]:
+    sys.exit(print(json.dumps({{"models": [{{"slug": "model-a", "supported_reasoning_levels": [{{"effort": "high"}}]}}]}})))
 if os.environ.get("STANDIN_FAIL"):
     sys.exit("stand-in could not start: " + os.environ["STANDIN_FAIL"])
 if os.environ.get("STANDIN_SLEEP"):
     import time
     time.sleep(float(os.environ["STANDIN_SLEEP"]))
-args = sys.argv[1:]
 if os.environ.get("STANDIN_ARGS_FILE"):
     pathlib.Path(os.environ["STANDIN_ARGS_FILE"]).write_text(json.dumps(args))
+    pathlib.Path(os.environ["STANDIN_ARGS_FILE"] + ".env").write_text(os.environ.get("ANTHROPIC_MODEL", "unset"))
 client = "{client}"
 work = pathlib.Path(args[args.index("-C") + 1]) if "-C" in args else pathlib.Path.cwd()
 prompt = args[args.index("-p") + 1] if "-p" in args else args[-1]
@@ -58,7 +68,8 @@ skills = sorted(work.glob("{folder}/skills/*/SKILL.md"))
 verdict, events = "review", []
 if client == "claude":
     listed = [] if os.environ.get("STANDIN_UNLISTED") else [s.parent.name for s in skills]
-    events.append({{"type": "system", "subtype": "init", "skills": listed + ["bundled-skill"]}})
+    events.append({{"type": "system", "subtype": "init", "skills": listed + ["bundled-skill"],
+                   "model": "stand-in-default"}})
 replies = [l[7:] for s in skills for l in s.read_text().splitlines() if l.startswith("Reply: ")]
 if replies:
     name = skills[0].parent.name
@@ -160,8 +171,8 @@ with tempfile.TemporaryDirectory() as tmp:
                            capture_output=True, text=True)
         return p.returncode, p.stdout + p.stderr
 
-    def run(*args, client="claude", variant="skill", to=out):
-        return runner("run", str(skill), "--client", client, "--variant", variant, "--out", str(to), *args)
+    def run(*args, client="claude", variant="skill", to=out, extra=None):
+        return runner("run", str(skill), "--client", client, "--variant", variant, "--out", str(to), *args, extra=extra)
 
     def grade(to=out):
         return runner("grade", str(skill), "--out", str(to))
@@ -288,6 +299,41 @@ with tempfile.TemporaryDirectory() as tmp:
                         "--out", str(broken), extra={"STANDIN_FAIL": "no sandbox"})
     check("R11 a client that fails to start exits 1 and its stderr is shown",
           code == 1 and "exit 1" in text and "stderr.txt: stand-in could not start: no sandbox" in text, text)
+
+    # What a run starts with: shown, checked against the client, recorded.
+    lau, noted = tmp / "launch", tmp / "launch-args"
+    code, text = run("--cases", "01", "--dry-run", to=lau, extra={"ANTHROPIC_MODEL": "SHELL-MODEL", "EXAMPLE_TOKEN": "CANARY"})
+    check("L1 --dry-run shows the launch and the command, starts nothing and writes nothing",
+          code == 0 and "version 1.2.3" in text and text.count("inherited/unknown") == 2 and "claude -p" in text
+          and "removes ANTHROPIC_MODEL" in text and not lau.exists(), text)
+    check("L1 no value of the caller's environment is printed", "SHELL-MODEL" not in text and "CANARY" not in text, text)
+    for client, model, want in (("claude", "model-a", ["--permission-mode", "manual"]),
+                                ("codex", "model-a", ["-c", 'approval_policy="on-request"'])):
+        code, text = run("--cases", "01", "--model", model, "--effort", "high", client=client, to=lau,
+                         extra={"STANDIN_ARGS_FILE": str(noted), "ANTHROPIC_MODEL": "SHELL-MODEL"})
+        argv = json.loads(noted.read_text()) if noted.exists() else []
+        launch = json.loads((lau / f"{client}-skill/01-case/1/meta.json").read_text())["launch"]
+        check(f"L2 {client}: permissions, model and effort are passed and recorded",
+              code == 0 and any(argv[i:i + 2] == want for i in range(len(argv)))
+              and ("high" in argv or 'model_reasoning_effort="high"' in argv) and model in argv
+              and (launch["version"], launch["model"], launch["effort"]) == ("1.2.3", model, "high"), f"{argv} {launch}")
+        if client == "claude":
+            check("L2 claude: ANTHROPIC_MODEL of the shell does not reach the client",
+                  pathlib.Path(str(noted) + ".env").read_text() == "unset")
+        noted.unlink(missing_ok=True)
+        for name, args, extra in (("an unknown effort", ("--model", model, "--effort", "turbo"), {}),
+                                  ("a flag the client does not list", (), {"STANDIN_NO_FLAG": "--disable" if client == "codex"
+                                                                           else "--permission-mode"})):
+            code, text = run("--cases", "01", *args, client=client, to=lau, extra=dict(extra, STANDIN_ARGS_FILE=str(noted)))
+            check(f"L3 {client}: {name} exits 2 before any attempt",
+                  code == 2 and "list" in text and not noted.exists(), text)
+    code, text = run("--effort", "high", client="codex", to=lau)
+    check("L3 codex: --effort without --model is a setup error", code == 2 and "--model" in text, text)
+    run("--cases", "01", "--append", to=lau, extra={"STANDIN_VERSION": "1.2.4"})
+    code, text = grade(to=lau)
+    check("L4 grade names client, model and effort of each run and warns when a run mixes them",
+          "claude 1.2.3, model model-a, effort high" in text and "WARN: claude-skill mixes" in text
+          and "claude 1.2.4, model stand-in-default (the client's default), effort inherited/unknown" in text, text)
 
     # Trigger evals: which queries load the skill, going by its frontmatter alone.
     trig = tmp / "triggers"
@@ -574,7 +620,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (skill / "evals" / "evals.json").write_text(json.dumps(doc))
     check("V2 an eval without a name is named by its id", [e["name"] for e in run_evals.load(skill)[1]] == ["01-case", "02"])
 
-    for d in (out, only, trig, desc, tmp / "alone-out"):
+    for d in (out, only, lau, trig, desc, tmp / "alone-out"):
         run_evals.remove_tree(d)  # installed skill copies are read-only
 
 print(f"\n{len(failures)} failed" if failures else "\nall runner checks passed")

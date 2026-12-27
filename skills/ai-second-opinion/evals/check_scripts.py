@@ -164,6 +164,7 @@ sandbox)
     leaky*/bin/cat*) cat "$last" ;;
     *"/bin/cat"*) echo "Operation not permitted" >&2; exit 1 ;;
   esac ;;
+debug) echo '{"models": [{"slug": "example-model", "supported_reasoning_levels": [{"effort": "low"}, {"effort": "high"}]}]}' ;;
 exec) shift; printf '%s\\n' "$@" > "$CALLS"; cat > "$CALLS.stdin"; exit 7 ;;
 esac
 """
@@ -217,6 +218,17 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"R10 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
     r, argv = review("good", *full, path="/nonexistent")
     check("R11 no codex on PATH: exit 2", r.returncode == 2 and "not on PATH" in r.stderr, r.stderr)
+    r, argv = review("good", *full, "--model", "example-model", "--effort", "high")
+    check("R14 the approval policy is explicit and a listed effort is passed on",
+          argv is not None and {'approval_policy="on-request"', 'model_reasoning_effort="high"'} <= set(argv), str(argv))
+    for name, args in (("an effort Codex does not list", ("--model", "example-model", "--effort", "turbo")),
+                       ("an effort without a model", ("--effort", "high"))):
+        r, argv = review("good", *full, *args)
+        check(f"R15 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
+    r, argv = review("good", *full, "--dry-run")
+    check("R16 --dry-run prints the command and what is inherited, and starts no review",
+          r.returncode == 0 and argv is None and "--ignore-user-config" in r.stdout
+          and r.stdout.count("inherited/unknown") == 2, r.stdout + r.stderr)
 
 twin = SKILL.parent / "evidence-research" / "scripts" / "codex-review.py"
 check("R12 the copy in evidence-research is the same file", twin.is_file() and twin.read_bytes() == REVIEW.read_bytes())

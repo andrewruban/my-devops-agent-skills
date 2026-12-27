@@ -77,6 +77,8 @@ event log. Options of `run`:
 | `--repeat N` | N attempts per case; one attempt is too few to call a difference a pattern |
 | `--append` | keep the attempts a case already has and add to them; without it they are replaced |
 | `--model <id>` | pin the model, so two runs differ only in the skill |
+| `--effort <level>` | pin the effort; refused when the installed client does not list it; with Codex it needs `--model` |
+| `--dry-run` | show client, version, model, effort, permissions and the commands; no model call, nothing written |
 | `--ref <git ref>` | run the skill as it was at a tag, branch or commit, as run `<client>-skill@<ref>`; the evals still come from disk |
 | `--skill-from <dir> --label <name>` | run another skill in its place, as run `<client>-skill@<name>` |
 
@@ -177,7 +179,7 @@ that is how to tell whether a reworded description triggers better. A skill with
 
 ## Reporting
 
-For each check, give the client, its version (`claude --version`, `codex --version`), the model from the
-run's `meta.json`, the marker results and `skill invoked`; for trigger evals, the right attempts per case
+For each check, give the client, its version, the model and the effort (`launch` in the run's `meta.json`, and
+the "Launched with" list of `grade`; `inherited/unknown` stays as it is), the marker results and `skill invoked`; for trigger evals, the right attempts per case
 and which neighbours were installed. A check counts as run only when its output is
 in front of you; list the rest as "not run" with the reason.

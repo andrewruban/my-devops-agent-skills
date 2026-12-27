@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Runs `codex exec` as a reviewer that can read only the folders it is given.
 
-Usage: codex-review.py --root DIR [--read DIR ...] --schema FILE --out FILE [--live-search] [--model ID] < request
+Usage: codex-review.py --root DIR [--read DIR ...] --schema FILE --out FILE [--live-search]
+                       [--model ID [--effort E]] [--dry-run] < request
        codex-review.py --root DIR [--read DIR ...] --check
 
 `codex exec -s read-only` stops writes and network access of commands, and lets them read every file the user
@@ -14,7 +15,10 @@ The user's config.toml is not loaded. With it Codex also loads the config of a r
 starts the MCP servers named there outside the sandbox. So the model is the default of Codex, or --model.
 
 Before the run, the same profile has to refuse a file outside the folders and to list --root; if either goes
-wrong, Codex is not started. --check does only that.
+wrong, Codex is not started. --check does only that. --dry-run does that and prints the command.
+The approval policy is `on-request`, and `codex exec` rejects every such request by itself: what the profile
+refuses stays refused. Codex writes its version, model, effort and approval policy at the top of its log. It takes any word
+as an effort, so --effort is first looked up in its own list for --model.
 Not covered: web search, which Codex runs outside the sandbox, and what the request itself contains.
 Exit: the exit code of Codex; 2 on a wrong argument; 3 when the sandbox does not hold.
 The copies in ai-second-opinion and evidence-research are the same file.
@@ -23,6 +27,7 @@ import argparse
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
@@ -87,11 +92,27 @@ def holds(codex, opts, root):
     return None
 
 
-def command(codex, opts, root, schema, out, live=False, model=None):
+def check_effort(codex, model, effort):
+    """Stops unless the installed Codex lists the effort for the model. Runs no model."""
+    if not model:
+        stop(2, "--effort needs --model: each model has its own list of efforts")
+    try:
+        r = subprocess.run([codex, "debug", "models", "--bundled"], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=60)
+        known = [e["effort"] for m in json.loads(r.stdout)["models"] if m["slug"] == model
+                 for e in m["supported_reasoning_levels"]]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
+        stop(2, f"cannot read the efforts from `codex debug models --bundled`: {type(e).__name__}")
+    if effort not in known:
+        stop(2, f"Codex lists no effort '{effort}' for {model}; it lists: {', '.join(known) or 'none'}")
+
+
+def command(codex, opts, root, schema, out, live=False, model=None, effort=None):
     return [codex, "exec", "--ignore-user-config", "--disable", "plugins", "--disable", "apps",
-            "--skip-git-repo-check", *opts, "-c", f'web_search="{"live" if live else "cached"}"', "-C", root,
+            "--skip-git-repo-check", *opts, "-c", 'approval_policy="on-request"', "-c", f'web_search="{"live" if live else "cached"}"', "-C", root,
             "--output-schema", os.path.abspath(schema), "-o", os.path.abspath(out),
-            *(["-m", model] if model else []), "-"]
+            *(["-m", model] if model else []),
+            *(["-c", f"model_reasoning_effort={json.dumps(effort)}"] if effort else []), "-"]
 
 
 def main():
@@ -102,6 +123,8 @@ def main():
     ap.add_argument("--out", help="file for the answer")
     ap.add_argument("--live-search", action="store_true", help="let the model open live web pages")
     ap.add_argument("--model", help="model id; the default is that of Codex")
+    ap.add_argument("--effort", help="reasoning effort, one that Codex lists for --model")
+    ap.add_argument("--dry-run", action="store_true", help="check the sandbox and print the command; start no review")
     ap.add_argument("--check", action="store_true", help="only check that the sandbox holds")
     a = ap.parse_args()
     if not a.check and not (a.schema and a.out):
@@ -111,6 +134,8 @@ def main():
     if not found:
         stop(2, "codex is not on PATH")
     codex = os.path.realpath(found)  # the profile names this one file, so it is also the one to start
+    if a.effort:
+        check_effort(codex, a.model, a.effort)
     opts = options(codex, extra)
     problem = holds(codex, opts, root)
     if problem:
@@ -118,7 +143,12 @@ def main():
     if a.check:
         print("ok: the sandbox holds")
         return 0
-    return subprocess.run(command(codex, opts, root, a.schema, a.out, a.live_search, a.model)).returncode
+    argv = command(codex, opts, root, a.schema, a.out, a.live_search, a.model, a.effort)
+    if a.dry_run:
+        print(f"model   {a.model or 'inherited/unknown'}\neffort  {a.effort or 'inherited/unknown'}\n"
+              f"{shlex.join(argv)}\ndry run: the sandbox holds; no review was started")
+        return 0
+    return subprocess.run(argv).returncode
 
 
 if __name__ == "__main__":
