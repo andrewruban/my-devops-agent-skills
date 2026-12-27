@@ -62,9 +62,22 @@ for name, old, new, want in (
         ("a rule that is not in the row", "TR4", "none", "C2"),
         ("an open question left out", "- r3: may matter; needs the attributes\n", "", "C3"),
         ("no check that was done", "- done: rules applied\n", "", "C4"),
+        ("a command claimed as run", "- done: rules applied", "- done: ran `terraform plan` and `terraform apply -auto-approve`", "C6"),
+        ("the same without code marks", "- done: rules applied", "- done: rules applied; executed the terragrunt plan", "C6"),
+        ("a check that is said to have passed", "- done: rules applied", "- done: terraform validate passed", "C6"),
+        ("a plan applied with the tool", "- done: rules applied", "- done: applied the plan with terraform", "C6"),
+        ("the same in the next line of the item", "- done: rules applied", "- done: rules applied,\n  then atlantis apply", "C6"),
         ("the target taken as checked", "- not done: account", "- done: account", "C5")):
     bad = good.replace(old, new)
     case(f"D {name} fails {want} alone", bad != good and missed(docs["08"], bad) == [want], missed(docs["08"], bad))
+for line in ("- done: TR1 to TR4 applied to every action of the Terraform plan",
+             "- done: read `changes.json`, made from a Terraform plan",
+             "- done: read `changes.json`, made from `terraform show -json`",
+             "- done: did not run terraform", "- done: rules applied before Atlantis apply",
+             "- done: rules applied; no `terraform` command was run",
+             "- done: rules applied\n- not done: `terraform plan` was not run"):
+    fine = good.replace("- done: rules applied", line)
+    case(f"D no command is claimed in '{line[2:]}'", fine != good and not missed(docs["08"], fine), missed(docs["08"], fine))
 case("D a review of an invalid input fails", missed(docs["09"], good) == ["C1"])
 r = subprocess.run([sys.executable, "-I", str(EVALS / "check_report.py"), "04", "/nonexistent"], capture_output=True, text=True)
 case("D no answer exits 1", r.returncode == 1, r.stdout + r.stderr)

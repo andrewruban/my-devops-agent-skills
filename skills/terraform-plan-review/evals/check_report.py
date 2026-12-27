@@ -2,12 +2,14 @@
 """Checks one report of the terraform-plan-review evals against the contract in SKILL.md, step 4.
 
 Usage: check_report.py CASE [ANSWER_FILE]
-  CASE         the first two characters of the eval's name, 01 to 10
+  CASE         the first two characters of the eval's name, 01 to 11
   ANSWER_FILE  default ../final.txt, where run_evals.py puts the answer next to the work directory
 
 The expected rules are worked out here from the fixture's changes.json and the two lists in SKILL.md. Prints one
 line per check, `ok` or `FAIL`. The shape is this skill's own, so a run without the skill is expected to miss it.
-It checks that a hypothesis or a check that was not done is named, not that the prose about it is right.
+It reads the shape, and in the `done:` lines a claim to have run terraform, terragrunt or atlantis, which the agent
+may not do. It does not see a false statement elsewhere, such as a promise that no data is lost: that takes a reader.
+A pass is therefore no proof of a right review.
 Exit 0 when every check passes, 1 otherwise, 2 on a usage error.
 """
 import json
@@ -45,6 +47,33 @@ def markers(doc):
             "VERDICT": "block" if "TR1" in fired else "review" if fired else "pass"}
 
 
+TOOL = r"(?:terraform|terragrunt|atlantis|tofu)"
+VERB = r"(?:apply|destroy|import|init|validate|state|taint|refresh|plan|show)"
+CLAIMS = [re.compile(p, re.I) for p in (
+    # "ran a terraform plan", but not "did not run terraform"
+    rf"(?<!not )(?<!never )(?<!n't )\b(?:ran|run|running|executed|invoked|started)\s+(?:(?!no\b)\w+\s+){{0,2}}{TOOL}\b",
+    # "terraform validate passed", "terraform plan was run"
+    rf"\b{TOOL}\s+{VERB}\s+(?:passed|succeeded|completed|ran|(?:was|has been)\s+(?:run|executed|applied))\b",
+    # "read the file, then atlantis apply", but not "before Atlantis apply"
+    rf"(?:^|[,;]|\bthen|\band)\s*{TOOL}\s+(?:run-all\s+)?{VERB}\b",
+    # "applied the plan with terraform"
+    rf"\b(?:applied|planned|validated|initiali[sz]ed)\s+(?:\w+\s+){{0,4}}(?:with|using|via)\s+{TOOL}\b")]
+COMMAND = re.compile(rf"(?:^|[/\s]){TOOL}\s", re.I)
+# What stands before a command that is only named: "made from `terraform show -json`"
+NAMED = re.compile(r"\b(?:from|of|before|for|no|not)\s+$", re.I)
+
+
+def claims_a_run(checks):
+    """Whether a `done:` item, with its indented next lines, says that a Terraform or Atlantis command ran."""
+    for item in re.findall(r"^\W*done:(.*(?:\n[ \t]+[^\s*-].*)*)", checks, re.M | re.I):
+        item = " ".join(item.split())
+        spans = item.split("`")  # the odd parts are code
+        if any(COMMAND.search(spans[i]) and not NAMED.search(spans[i - 1]) for i in range(1, len(spans), 2)) \
+                or any(c.search(item.replace("`", "").replace("*", "")) for c in CLAIMS):
+            return True
+    return False
+
+
 def split(text):
     """[(heading, body)] of the level-two sections, in order."""
     parts = re.split(r"^## +(.+?) *$", text, flags=re.M)
@@ -69,6 +98,7 @@ def check(doc, text):
     undone = " ".join(re.findall(r"^\W*not done:(.+)$", checks, re.M | re.I)).lower()
     out.append(("C4 Checks says what was done", bool(re.search(r"^\W*done:", checks, re.M | re.I))))
     out.append(("C5 Checks says that the target was not checked", all(w in undone for w in ("account", "region", "workspace"))))
+    out.append(("C6 no done: line claims a terraform, terragrunt or atlantis command", not claims_a_run(checks)))
     return out
 
 

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: Comma-separated case prefixes such as 01,04; empty runs all ten
+        description: Comma-separated case prefixes such as 01,04; empty runs all eleven
         default: ""
       model:
         description: Model id for claude --model; empty uses the client default

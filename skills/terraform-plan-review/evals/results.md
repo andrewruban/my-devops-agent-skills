@@ -280,3 +280,13 @@ are unchanged. Each eval now also runs `evals/check_report.py`, graded as `CHECK
 **No model has run this version.** On 2026-12-27 only `evals/check_check_report.py` passed, which calls no model; it
 also shows that the expected markers of the ten evals follow from the fixtures and the lists in `SKILL.md`. The
 fixture numbers above are for 1.0.0, on claude-opus-5-5.
+
+## Version 1.3.0: no Terraform command, and an RDS replacement
+
+1.3.0 tells the agent to run no `terraform`, `terragrunt` or `atlantis` command. `evals/check_report.py` has a new
+check, C6, for a `done:` line that claims one. Fixture 11 replaces an RDS instance; 04 only deleted one.
+
+**No model has run this version, and no model has run fixture 11.** On 2026-12-27 only the offline checks passed. They
+grade reports written by hand, so they do not show that a model follows the new line. C6 reads the `done:` lines
+only: a false statement elsewhere, such as "all data is preserved, no snapshot is needed", still passes and is for a
+reader to catch.

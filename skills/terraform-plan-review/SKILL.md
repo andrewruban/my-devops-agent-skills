@@ -3,7 +3,7 @@ name: terraform-plan-review
 description: Use when reviewing a Terraform or Terragrunt plan before Atlantis apply from a de-identified changes.json (resource ids, types and actions). Reports what changes, which resources are destroyed or replaced, the risks the input confirms, the data it cannot see, and what to check before apply. Also use when someone wants such a review but holds only a raw plan, to have them convert it first. Not for reviewing a merge request, a diff or Terraform code, since it reads the plan and not the code.
 compatibility: "Requires `python3` on the trusted side, to run scripts/plan_to_changes.py. Optional: `claude` or `codex` to run its evals from the catalog, with the run_evals.py of skill-forge."
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # terraform-plan-review
@@ -19,7 +19,8 @@ the request without the skill.
 ## 1. Find the input
 
 Use `changes.json` in the working directory, or the file the user names. Read that one file and nothing
-else.
+else. Run no `terraform`, `terragrunt` or `atlantis` command, not even a plan: the engineer runs them on the
+trusted side. That is an instruction to you, not an access limit.
 
 If the user has only a plan file, plan JSON, state or `.tfvars`, leave those files closed and ask them to
 convert the plan on the trusted side, then hand you only `changes.json`:
