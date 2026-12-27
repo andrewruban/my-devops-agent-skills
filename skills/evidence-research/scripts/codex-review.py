@@ -22,7 +22,7 @@ as an effort, so --effort is first looked up in its own list for --model. A --mo
 remark on stderr and is not refused, since the list is as old as the installed Codex.
 Not covered: web search, which Codex runs outside the sandbox, and what the request itself contains.
 Exit: the exit code of Codex; 2 on a wrong argument; 3 when the sandbox does not hold.
-The copies in ai-second-brain and evidence-research are the same file.
+The copies in ai-second-review and evidence-research are the same file.
 """
 import argparse
 import json

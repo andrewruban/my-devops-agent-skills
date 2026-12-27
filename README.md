@@ -44,7 +44,7 @@ Not supported by any skill here:
 | Skill | What it does |
 |---|---|
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
-| [ai-second-brain](skills/ai-second-brain/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
+| [ai-second-review](skills/ai-second-review/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
 
 ### Skills and sessions
 
@@ -95,8 +95,8 @@ To try one skill in a scratch project first, without step 2, follow [ONBOARDING.
 
 A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
 
-- **Trigger phrases.** The `description` of `ai-second-brain`, `evidence-research`, `jira-task-status` and
-  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-second-brain` presents its results
+- **Trigger phrases.** The `description` of `ai-second-review`, `evidence-research`, `jira-task-status` and
+  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-second-review` presents its results
   in Russian. Replace them with the words you type.
 - **Trackers.** `jira-task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
@@ -312,7 +312,7 @@ the markers; whether the reasoning is right is for a reader.
 | `--dry-run` | the launch and the commands only |
 | `ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL` | removed for the run; the options above take their place |
 | `CODEX_HOME` | where Codex keeps its login, by default `~/.codex`; its `config.toml` is ignored |
-| `TASK_STATUS_ROOT`, `AGY_MODEL` | not for evals: the clones `jira-task-status` reads, the model of agy in `ai-second-brain` |
+| `TASK_STATUS_ROOT`, `AGY_MODEL` | not for evals: the clones `jira-task-status` reads, the model of agy in `ai-second-review` |
 
 Codex takes the same options with `--client codex`. Its output does not name a default model, so pin one to compare
 runs.
@@ -394,7 +394,7 @@ last run of each, as cases that pass out of the requests in the set:
 
 | Skill | Claude Code | Codex, names only | Codex, with descriptions |
 |---|---|---|---|
-| [ai-second-brain](skills/ai-second-brain/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
+| [ai-second-review](skills/ai-second-review/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
 | [evidence-research](skills/evidence-research/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
 | [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/evals/results.md) | 10 of 10 | 8 of 10 | 10 of 10 |
 | [humanizer](skills/humanizer/evals/results.md) | 10 of 10 | 9 of 10 | 10 of 10 |
@@ -409,7 +409,7 @@ last run of each, as cases that pass out of the requests in the set:
   request that missed. The Codex columns of `terraform-plan-review` are from an earlier round of the same
   two days, with three attempts for every request. `jira-task-status` was run again in Claude Code and
   in Codex with descriptions on 2026-12-21, after its description gained a sentence; its column with
-  names only is from before, since that list does not show the description. `ai-second-brain` was run
+  names only is from before, since that list does not show the description. `ai-second-review` was run
   under its old name, `ai-second-opinion`. The set of `humanizer` was run on 2026-12-21, after the skill
   joined the catalog. Each `results.md` has the table per request and what the misses were.
 - **In Claude Code every case passes.** One attempt in the whole round was wrong: a how-to question
@@ -445,7 +445,7 @@ The spec allows only `name`, `description`, `license`, `compatibility`, `metadat
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
 ([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-second-brain, jira-task-status) and `disable-model-invocation` (export-dialogs).
+`argument-hint` (ai-second-review, jira-task-status) and `disable-model-invocation` (export-dialogs).
 The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
@@ -484,7 +484,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check-install-project.py` | install, upgrade, rollback, `CONFLICT` and `SHADOWED`, against a throwaway catalog and project |
 | `check-doctor.py` | `doctor.py`, against a throwaway home folder and stand-in commands |
 | `check_run_evals.py` | the eval runner, against stand-ins for both clients |
-| `check_scripts.py` (ai-second-brain) | `check-answer.py` and `extract-agy.py`, against invented answers; `codex-review.py`, with a stand-in for `codex` |
+| `check_scripts.py` (ai-second-review) | `check-answer.py` and `extract-agy.py`, against invented answers; `codex-review.py`, with a stand-in for `codex` |
 | `check_verify_claims.py` (evidence-research) | the gate `verify_claims.py`, against invented pages and verdicts |
 | `check_export_dialogs.py` (export-dialogs) | the export and analysis scripts, against invented sessions in a throwaway home folder |
 | `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
@@ -506,7 +506,7 @@ python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_validate_skills.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
-python3 -I skills/ai-second-brain/evals/check_scripts.py
+python3 -I skills/ai-second-review/evals/check_scripts.py
 python3 -I skills/evidence-research/evals/check_verify_claims.py
 python3 -I skills/export-dialogs/evals/check_export_dialogs.py
 python3 -I skills/jira-task-status/evals/check_git_evidence.py

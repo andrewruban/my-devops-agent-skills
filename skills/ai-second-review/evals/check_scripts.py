@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the two scripts of ai-second-brain and the files they and the run commands read.
+"""Checks the two scripts of ai-second-review and the files they and the run commands read.
 
-Usage: python3 -I skills/ai-second-brain/evals/check_scripts.py
+Usage: python3 -I skills/ai-second-review/evals/check_scripts.py
 check-answer.py: the line and exit code for a valid answer and for each way an answer can be wrong.
 extract-agy.py: each shape of `agy --output-format json` output it accepts or rejects, and that a failed
 run never leaves an older answer behind. response-schema.json, agy-settings-ro.json and
@@ -236,7 +236,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 twin = SKILL.parent / "evidence-research" / "scripts" / "codex-review.py"
 check("R12 the copy in evidence-research is the same file", twin.is_file() and twin.read_bytes() == REVIEW.read_bytes())
-for name, path in (("ai-second-brain", SKILL), ("evidence-research", SKILL.parent / "evidence-research")):
+for name, path in (("ai-second-review", SKILL), ("evidence-research", SKILL.parent / "evidence-research")):
     blocks = "".join(re.findall(r"^```bash\n(.*?)^```", (path / "SKILL.md").read_text(encoding="utf-8"), re.M | re.S))
     check(f"R13 {name} starts Codex only through codex-review.py",
           "codex-review.py" in blocks and not re.search(r"\bcodex\s+(?:--?\w\S*\s+)*exec\b", blocks))

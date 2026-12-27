@@ -36,7 +36,7 @@
     }
   },
   "skills": {
-    "ai-second-brain": {
+    "ai-second-review": {
       "formerly": ["ai-second-opinion"],
       "level": "L2",
       "explicit_only": false,

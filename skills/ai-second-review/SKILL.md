@@ -1,11 +1,11 @@
 ---
-name: ai-second-brain
-description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-second-brain. Not for deciding on your own that something needs an outside review.
+name: ai-second-review
+description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-second-review. Not for deciding on your own that something needs an outside review.
 compatibility: "Requires `python3`, GNU `timeout`, and `codex` 0.172+ (codex-cli) or `agy`, tested with agy 1.5.29. Optional: `git` for the diff case, `glab` for the mr case."
 argument-hint: "[plan|diff|mr <id>|questions|tests|status|answer] [codex|agy|both] [cmd] [path or topic]"
 ---
 
-# ai-second-brain
+# ai-second-review
 
 Second opinions from outside models, read-only, one round at a time: the local Codex CLI (`codex exec`) and the
 Google Antigravity CLI (`agy -p`). Every participant gets the same request (`request-template.md`) and answers in the
@@ -30,7 +30,7 @@ they disagree.
 
 ## Pick the case
 
-The `/ai-second-brain` argument or the user's words pick one row. If neither makes the case clear, ask in one line which case.
+The `/ai-second-review` argument or the user's words pick one row. If neither makes the case clear, ask in one line which case.
 
 | Case | User says | Under review (request §4) |
 |---|---|---|
