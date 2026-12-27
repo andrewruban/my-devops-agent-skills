@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the two scripts of ai-second-opinion and the files they and the run commands read.
+"""Checks the two scripts of ai-second-review and the files they and the run commands read.
 
-Usage: python3 -I skills/ai-second-opinion/evals/check_scripts.py
+Usage: python3 -I skills/ai-second-review/evals/check_scripts.py
 check-answer.py: the line and exit code for a valid answer and for each way an answer can be wrong.
 extract-agy.py: each shape of `agy --output-format json` output it accepts or rejects, and that a failed
 run never leaves an older answer behind. response-schema.json, agy-settings-ro.json and
@@ -164,6 +164,7 @@ sandbox)
     leaky*/bin/cat*) cat "$last" ;;
     *"/bin/cat"*) echo "Operation not permitted" >&2; exit 1 ;;
   esac ;;
+debug) echo '{"models": [{"slug": "example-model", "supported_reasoning_levels": [{"effort": "low"}, {"effort": "high"}]}]}' ;;
 exec) shift; printf '%s\\n' "$@" > "$CALLS"; cat > "$CALLS.stdin"; exit 7 ;;
 esac
 """
@@ -217,10 +218,25 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"R10 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
     r, argv = review("good", *full, path="/nonexistent")
     check("R11 no codex on PATH: exit 2", r.returncode == 2 and "not on PATH" in r.stderr, r.stderr)
+    r, argv = review("good", *full, "--model", "example-model", "--effort", "high")
+    check("R14 the approval policy is explicit and a listed effort is passed on",
+          argv is not None and {'approval_policy="on-request"', 'model_reasoning_effort="high"'} <= set(argv), str(argv))
+    for name, args in (("an effort Codex does not list", ("--model", "example-model", "--effort", "turbo")),
+                       ("an effort without a model", ("--effort", "high"))):
+        r, argv = review("good", *full, *args)
+        check(f"R15 {name} is refused with exit 2", r.returncode == 2 and argv is None, f"exit {r.returncode}: {r.stderr}")
+    for model, told in (("example-model", False), ("other-model", True)):
+        r, argv = review("good", *full, "--model", model, "--dry-run")
+        check(f"R17 --model {model}: {'said to be missing from' if told else 'found in'} the list of Codex",
+              r.returncode == 0 and ("is not in the list" in r.stderr) is told, r.stdout + r.stderr)
+    r, argv = review("good", *full, "--dry-run")
+    check("R16 --dry-run prints the command and what is inherited, and starts no review",
+          r.returncode == 0 and argv is None and "--ignore-user-config" in r.stdout
+          and r.stdout.count("inherited/unknown") == 2, r.stdout + r.stderr)
 
 twin = SKILL.parent / "evidence-research" / "scripts" / "codex-review.py"
 check("R12 the copy in evidence-research is the same file", twin.is_file() and twin.read_bytes() == REVIEW.read_bytes())
-for name, path in (("ai-second-opinion", SKILL), ("evidence-research", SKILL.parent / "evidence-research")):
+for name, path in (("ai-second-review", SKILL), ("evidence-research", SKILL.parent / "evidence-research")):
     blocks = "".join(re.findall(r"^```bash\n(.*?)^```", (path / "SKILL.md").read_text(encoding="utf-8"), re.M | re.S))
     check(f"R13 {name} starts Codex only through codex-review.py",
           "codex-review.py" in blocks and not re.search(r"\bcodex\s+(?:--?\w\S*\s+)*exec\b", blocks))

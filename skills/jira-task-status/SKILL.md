@@ -38,7 +38,7 @@ A Jira comment that says the work was done is not evidence: without an MR or a c
 
 Before ❓ or ❌, read the current config on the default branch (`git -C <repo> grep <setting> origin/<default>`): others commit without the key.
 
-Merged is not the same as working in the environment. When a requirement is runtime state (pods, replication, alerts), give the exact read-only command that proves it, and run it only if this session already knows the context or kubeconfig.
+Merged is not the same as working in the environment. When a requirement is runtime state (pods, replication, alerts), give the exact read-only command that proves it, with its target in it: `--context` and `-n` for `kubectl`, the profile and `--region` for `aws`. Run it only when the user named that target in this session and it is the one the command reaches (`kubectl config get-contexts <context>`, `aws sts get-caller-identity`). Otherwise hand the command over and leave the row ❓.
 
 ## Report, in Russian, in this order
 
@@ -53,7 +53,7 @@ The report is these six parts and nothing else: no line before part 1, no answer
 
 For several keys: the same per key, then a comparison table `Аспект | KEY-1 | KEY-2` (scope, environments, what is done, overlap).
 
-Stop after the report. A Jira transition, comment or worklog, and any fetch, go through the approval gate.
+Stop after the report. Before a Jira transition, comment or worklog, and before any fetch, show the exact action and wait for the user's yes to it.
 
 ## Common mistakes
 

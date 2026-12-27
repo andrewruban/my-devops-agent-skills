@@ -6,8 +6,8 @@ client load the skill (trigger evals).
 Usage:
   run_evals.py run   SKILL_DIR --client claude|codex --variant baseline|skill|trigger --out DIR
                      [--cases 01,02] [--repeat N] [--append] [--ref REF | --skill-from DIR] [--label NAME]
-                     [--with DIR ...] [--codex-descriptions] [--model M] [--write] [--timeout SECONDS]
-                     [--allow-sleep]
+                     [--with DIR ...] [--codex-descriptions] [--model M] [--effort E] [--write]
+                     [--timeout SECONDS] [--allow-sleep] [--dry-run]
   run_evals.py grade SKILL_DIR --out DIR
 
 SKILL_DIR/evals/evals.json lists the evals. Each has a `name`, a `prompt`, `files` (paths under
@@ -67,6 +67,20 @@ come from SKILL_DIR as it is on disk, so every version is graded by the same eva
   --skill-from DIR  the skill in DIR, for example someone else's skill for the same task; needs --label
   --label NAME      names the run `<client>-<variant>@<NAME>`, to keep two sets of runs apart
 
+`run` reads evals.json first and stops with exit 2, in a dry run too, at a case of --cases that is not there, a
+key this format does not have, or a file or script that is missing.
+Before the first attempt, `run` asks the installed client for its version and its help and stops with exit 2
+when the client does not know a flag or the value of --effort: Claude Code ignores an unknown effort with a
+warning, and Codex takes any word. No model is called for that. Then it prints what the run starts with:
+client and version, model, effort, permissions, and the variables it sets or removes. What it leaves to the
+client reads `inherited/unknown`. A --model that `codex debug models --bundled` does not list gets a remark and
+is not refused, since that list is as old as the installed client; Claude Code has no list to ask.
+  --effort E   claude: `--effort`, one of the values `claude --help` lists. codex: `model_reasoning_effort`, one
+               of the values `codex debug models --bundled` lists for --model, which is then required.
+  --dry-run    print that and the command of each case, and stop: no model call, nothing written or removed.
+ANTHROPIC_MODEL and CLAUDE_CODE_EFFORT_LEVEL are removed from the client's environment, so that a shell
+setting does not change what is measured; use --model and --effort. meta.json keeps all this as `launch`.
+
 Each attempt gets a fresh folder DIR/<run>/<case>/<n>/ whose work directory holds only the eval's files.
 A client that exits non-zero has the end of its stderr printed under its line. --repeat N runs every
 case N times. A case that already has attempts is emptied first; --append keeps them
@@ -77,11 +91,14 @@ as a project skill of the client. Every variant gets the same prompt and tools:
           Grep, Skill, reading and writing only inside the work directory; with --write also Write and Edit
           there, denied under .claude/ and .agents/; Bash
           only for the eval's allow_scripts, by absolute path; credentials scrubbed from subprocess
-          environments (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1); no session saved. On Linux that setting
+          environments (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1); no session saved. Permission mode `manual`,
+          where whatever is not allowed is denied, since nobody answers: with the scrub setting Claude Code
+          forces that mode in place of any other. On Linux that setting
           needs bubblewrap (`bwrap`), able to create a user namespace; without it claude exits 1 at once.
   codex   HOME set to an empty directory (no user skills), CODEX_HOME kept for auth, user config ignored,
           plugins off, bundled system skills and skills in $CODEX_HOME/skills disabled, read-only sandbox
-          (workspace-write with --write), ephemeral.
+          (workspace-write with --write), approval policy `on-request`, whose
+          requests `codex exec` rejects by itself; ephemeral.
 
 An attempt that has no answer within --timeout seconds is ended and recorded with exit `timeout`: a
 miss, like any attempt whose client failed. The default is 900 for an eval and 300 for a trigger attempt,
@@ -98,7 +115,9 @@ from elsewhere, run this in a container or VM.
 
 grade prints one line per run, a table of right attempts per case and run, and every miss. It gates only
 the skill as it is on disk: a miss by the baseline, by an older version or by another skill is reported
-and does not fail. results.json in DIR holds every row.
+and does not fail. An attempt of the skill on disk keeps the checksum of what it ran; when the skill has changed
+since, grade warns and leaves the exit code alone. It does not see a change of the evals. results.json in DIR holds
+every row.
 
 A trigger attempt is graded as the marker TRIGGER: `yes` or `no` against `should_trigger`, `not listed`
 when Claude Code did not list the skill at all, and unparsed when the client failed. A miss names the
@@ -119,6 +138,7 @@ import os
 import pathlib
 import re
 import secrets
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -144,6 +164,12 @@ LOADED: {name} {code}
 
 EVAL_TIMEOUT = 900  # seconds an eval attempt may take
 TRIGGER_TIMEOUT = 300  # a trigger attempt is one short model call
+UNKNOWN = "inherited/unknown"
+TOP_KEYS = {"skill_name", "evals", "marker_items"}
+EVAL_KEYS = {"id", "name", "prompt", "files", "expected_output", "expectations", "expected_markers", "allow_scripts",
+             "check"}
+# Variables that would choose the model or the effort of Claude Code in place of the options of this script.
+REMOVED = {"claude": ("ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL"), "codex": ()}
 
 
 def stay_awake():
@@ -187,9 +213,26 @@ def eval_files(skill_dir, ev):
             fail(f"eval {ev['name']}: file '{f}' is not under evals/")
         if src.name in RESERVED or src.name in seen:
             fail(f"eval {ev['name']}: file name '{src.name}' is reserved or repeated")
+        if not src.exists():
+            fail(f"eval {ev['name']}: '{f}' is not there")
         seen.add(src.name)
         out.append(src)
     return out
+
+
+def check_evals(skill_dir, evals):
+    """Exits 2 when evals.json cannot run as written: an unknown key, no prompt, a file or script that is missing."""
+    top = json.loads((skill_dir / "evals" / "evals.json").read_text())
+    for where, keys, known in [("evals.json", top, TOP_KEYS)] + [(f"eval {ev['name']}", ev, EVAL_KEYS) for ev in evals]:
+        if set(keys) - known:
+            fail(f"{where}: unknown key {', '.join(sorted(set(keys) - known))}; known: {', '.join(sorted(known))}")
+    for ev in evals:
+        if not isinstance(ev.get("prompt"), str):
+            fail(f"eval {ev['name']}: no prompt")
+        eval_files(skill_dir, ev)
+        for script in (ev.get("allow_scripts") or []) + (ev.get("check") or [])[:1]:
+            if not (skill_dir / script).is_file():
+                fail(f"eval {ev['name']}: script '{script}' is not there")
 
 
 def load(skill_dir):
@@ -332,7 +375,18 @@ def digest(root):
     return h.hexdigest()[:12]
 
 
-def claude_cmd(prompt, model, write, work, scripts):
+def current_digests(skill_dir):
+    """{trigger run or not: the skill_digest an attempt of the skill on disk would record now}."""
+    if not (skill_dir / "SKILL.md").is_file():
+        return {}
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(skill_dir, pathlib.Path(tmp) / "skill", ignore=IGNORE)
+        whole = digest(pathlib.Path(tmp) / "skill")
+    return {False: whole, True: hashlib.sha256(frontmatter_text(skill_dir).encode()).hexdigest()[:12]}
+
+
+def claude_cmd(prompt, model, effort, write, work, scripts):
+    """(command, variables to set)."""
     tools = ["Read", "Glob", "Grep", "Skill"]
     allowed, denied = list(tools), []
     if write:
@@ -345,37 +399,117 @@ def claude_cmd(prompt, model, write, work, scripts):
         for s in scripts:
             allowed += [f"Bash(python3 {s})", f"Bash(python3 {s} *)"]
     cmd = ["claude", "-p", prompt, "--setting-sources", "project,local", "--tools", ",".join(tools),
-           "--allowedTools", ",".join(allowed), "--no-session-persistence", "--output-format", "stream-json",
-           "--verbose"]
+           "--allowedTools", ",".join(allowed), "--permission-mode", "manual", "--no-session-persistence",
+           "--output-format", "stream-json", "--verbose"]
     if denied:
         cmd += ["--disallowedTools", ",".join(denied)]
     # File tools refuse paths outside the work directory in every permission mode.
     cmd += ["--settings", json.dumps({"permissions": {"blockWritesOutsideWorkingDirectories": True,
                                                       "blockReadsOutsideWorkingDirectories": True}})]
-    env = dict(os.environ, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB="1")
-    return cmd + (["--model", model] if model else []), env
+    cmd += (["--model", model] if model else []) + (["--effort", effort] if effort else [])
+    return cmd, {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}
 
 
-def codex_cmd(prompt, model, write, work, attempt_dir, descriptions=False):
+def codex_cmd(prompt, model, effort, write, work, attempt_dir, descriptions=False):
+    """(command, variables to set)."""
     codex_home = pathlib.Path(os.environ.get("CODEX_HOME", pathlib.Path.home() / ".codex"))
     off = [f'{{path="{p.resolve()}",enabled=false}}' for p in sorted(codex_home.glob("skills/*/SKILL.md"))]
-    home = attempt_dir / "home-empty"
-    home.mkdir(exist_ok=True)
     cmd = ["codex", "exec", "--ephemeral", "--ignore-user-config", "--disable", "plugins",
            "-c", "skills.bundled.enabled=false", "-c", "skills.config=[" + ",".join(off) + "]",
            "--skip-git-repo-check", "-s", "workspace-write" if write else "read-only",
+           "-c", 'approval_policy="on-request"',
            "-C", str(work), "--json", "-o", str(attempt_dir / "final.txt")]
     if descriptions:
         # Stable and on by default from Codex CLI 0.176.0: the skill list then holds names and paths only.
         cmd += ["--disable", "omit_skill_descriptions"]
-    env = dict(os.environ, HOME=str(home), CODEX_HOME=str(codex_home))
-    return cmd + (["-m", model] if model else []) + [prompt], env
+    if effort:
+        cmd += ["-c", f"model_reasoning_effort={json.dumps(effort)}"]
+    return (cmd + (["-m", model] if model else []) + [prompt],
+            {"HOME": str(attempt_dir / "home-empty"), "CODEX_HOME": str(codex_home)})
+
+
+def client_cmd(args, prompt, work, attempt_dir, scripts=(), write=False):
+    """(command, variables to set) of one attempt."""
+    if args.client == "claude":
+        return claude_cmd(prompt, args.model, args.effort, write, work, scripts)
+    return codex_cmd(prompt, args.model, args.effort, write, work, attempt_dir, args.codex_descriptions)
+
+
+def ask_client(*cmd):
+    """What a command of the client prints. For commands that call no model."""
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        fail(f"cannot run `{' '.join(cmd)}`: {type(e).__name__}")
+    if p.returncode != 0:
+        fail(f"`{' '.join(cmd)}` failed: {(p.stderr.strip().splitlines() or ['no message'])[-1][:300]}")
+    return p.stdout
+
+
+def codex_models():
+    """{model: its efforts}, as the installed Codex lists them."""
+    try:
+        return {m["slug"]: [e["effort"] for e in m["supported_reasoning_levels"]]
+                for m in json.loads(ask_client("codex", "debug", "models", "--bundled"))["models"]}
+    except (ValueError, KeyError, TypeError):
+        fail("cannot read the output of `codex debug models --bundled`")
+
+
+def preflight(args):
+    """What the run starts with, for meta.json. Exits 2 when the installed client does not know a flag of
+    the command or the effort. Calls no model."""
+    version = (ask_client(args.client, "--version").strip().splitlines() or ["unknown"])[0].replace("codex-cli ", "")
+    usage = ask_client(*(["claude", "--help"] if args.client == "claude" else ["codex", "exec", "--help"]))
+    cmd, _ = client_cmd(args, "PROMPT", pathlib.Path("/work"), pathlib.Path("/attempt"), write=args.write)
+    unknown = [w for w in dict.fromkeys(cmd) if re.fullmatch(r"--?[A-Za-z][\w-]*", w)
+               and not re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", usage)]
+    if unknown:
+        fail(f"{args.client} {version} does not list {', '.join(unknown)} in its help")
+    if args.effort and args.client == "codex" and not args.model:
+        fail("--effort with codex needs --model: each model has its own list of efforts")
+    models = codex_models() if args.client == "codex" and args.model else {}
+    remark = None
+    if args.model and args.client == "claude":
+        remark = "not checked: claude has no list of models"
+    elif args.model and args.model not in models:
+        remark = f"not in the list of codex {version}"
+    if args.effort:
+        listed = re.search(r"--effort <level>[^(]*\(([^)]*)\)", usage) if args.client == "claude" else None
+        known = re.findall(r"[a-z]+", listed.group(1)) if listed else models.get(args.model, [])
+        if args.effort not in known:
+            fail(f"{args.client} {version} lists no effort '{args.effort}'"
+                 + (f" for {args.model}" if args.model else "") + f"; it lists: {', '.join(known) or 'none'}")
+    if args.client == "claude":
+        rights = (f"permission mode manual; tools {cmd[cmd.index('--tools') + 1]}; "
+                  "files inside the work directory only")
+    else:
+        rights = f"sandbox {cmd[cmd.index('-s') + 1]}; approval policy on-request, rejected in exec"
+    return dict(client=args.client, version=version, model=args.model or UNKNOWN, model_remark=remark,
+                effort=args.effort or UNKNOWN,
+                permissions=rights)
+
+
+def show_launch(args, launch):
+    _, changes = client_cmd(args, "", pathlib.Path("/work"), pathlib.Path("/attempt"))
+    removed = [k for k in REMOVED[args.client] if k in os.environ]
+    print(f"client       {launch['client']}, version {launch['version']}\nmodel        {launch['model']}"
+          f"{' (' + launch['model_remark'] + ')' if launch['model_remark'] else ''}\n"
+          f"effort       {launch['effort']}\npermissions  {launch['permissions']}\n"
+          f"environment  sets {', '.join(changes)}; removes {', '.join(removed) or 'nothing'}; the rest is inherited",
+          flush=True)
+
+
+def show_command(args, prompt, attempt_dir, scripts=(), write=False):
+    cmd, changes = client_cmd(args, prompt, attempt_dir / "work", attempt_dir, scripts, write)
+    unset = [w for k in REMOVED[args.client] for w in ("-u", k)]
+    print(f"\n# {attempt_dir.parent.name}, attempts: {args.repeat}\ncd {shlex.quote(str(attempt_dir / 'work'))} && "
+          + shlex.join(["env", *unset, *(f"{k}={v}" for k, v in changes.items()), *cmd]))
 
 
 def parse_claude(log, name):
     """(answer, meta, the name appears in a tool call, skills called with the Skill tool, skills whose
-    SKILL.md was read, skills the client listed)."""
-    final, meta, invoked, loaded, read, listed = "", {}, False, [], [], None
+    SKILL.md was read, skills the client listed). meta has the model the client says it started with."""
+    final, meta, invoked, loaded, read, listed, started = "", {}, False, [], [], None, None
     for line in log.splitlines():
         try:
             ev = json.loads(line)
@@ -384,7 +518,7 @@ def parse_claude(log, name):
         if not isinstance(ev, dict):
             continue
         if ev.get("type") == "system" and ev.get("subtype") == "init" and isinstance(ev.get("skills"), list):
-            listed = ev["skills"]
+            listed, started = ev["skills"], ev.get("model")
         if ev.get("type") == "assistant":
             for block in ev.get("message", {}).get("content", []):
                 if block.get("type") != "tool_use":
@@ -401,7 +535,7 @@ def parse_claude(log, name):
             meta = {"duration_ms": ev.get("duration_ms"), "cost_usd": ev.get("total_cost_usd"),
                     "usage": ev.get("usage"), "models": sorted((ev.get("modelUsage") or {}).keys()),
                     "permission_denials": ev.get("permission_denials")}
-    return final, meta, invoked, loaded, read, listed
+    return final, dict(meta, model_started=started), invoked, loaded, read, listed
 
 
 def parse_codex(log, name):
@@ -427,10 +561,10 @@ def parse_codex(log, name):
 def call_client(args, prompt, work, attempt_dir, installed_name, scripts=(), write=False):
     """Runs the client once in work and keeps its log. Returns (exit code or "timeout", answer, meta,
     skills called with the Skill tool, skills whose SKILL.md was read, skills the client listed or None)."""
-    if args.client == "claude":
-        cmd, env = claude_cmd(prompt, args.model, write, work, scripts)
-    else:
-        cmd, env = codex_cmd(prompt, args.model, write, work, attempt_dir, args.codex_descriptions)
+    cmd, changes = client_cmd(args, prompt, work, attempt_dir, scripts, write)
+    env = dict({k: v for k, v in os.environ.items() if k not in REMOVED[args.client]}, **changes)
+    if args.client == "codex":
+        (attempt_dir / "home-empty").mkdir(exist_ok=True)
     start = time.monotonic()
     try:
         p = subprocess.run(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
@@ -534,10 +668,18 @@ def run(args, skill_dir):
     cases = load_triggers(skill_dir) if args.variant == "trigger" else []
     out = pathlib.Path(args.out).resolve()
     wanted = set(args.cases.split(",")) if args.cases else None
+    if args.variant != "trigger":
+        check_evals(skill_dir, evals)
+    known = {c["name"][1:3] for c in cases} | {ev["name"][:2] for ev in evals}
+    if wanted and wanted - known:
+        fail(f"--cases: no such case: {', '.join(repr(w) for w in sorted(wanted - known))}; "
+             f"there are: {', '.join(sorted(known))}")
     label = re.sub(r"[^A-Za-z0-9._-]+", "_", args.label or args.ref or "")
     client_name = args.client + ("+descriptions" if args.codex_descriptions else "")
     run_name = f"{client_name}-{args.variant}" + (f"@{label}" if label else "")
     ok = True
+    launch = preflight(args)
+    show_launch(args, launch)
 
     def fresh(case_dir):
         """Numbers of the attempts to make in case_dir, after emptying it unless --append."""
@@ -558,7 +700,7 @@ def run(args, skill_dir):
     with tempfile.TemporaryDirectory() as tmp:
         src, source = skill_source(args, skill_dir, pathlib.Path(tmp)) if args.variant != "baseline" else (None, None)
         installed_name = (frontmatter_name(src) or name) if src else name
-        about = dict(client=args.client, variant=args.variant, label=label, skill_source=source)
+        about = dict(client=args.client, variant=args.variant, label=label, skill_source=source, launch=launch)
         if args.client == "codex":
             about["codex_descriptions"] = args.codex_descriptions
         if args.variant == "trigger":
@@ -569,6 +711,9 @@ def run(args, skill_dir):
             if wanted and case["name"][1:3] not in wanted:
                 continue
             case_dir = out / run_name / case["name"]
+            if args.dry_run:
+                show_command(args, case["query"], case_dir / "1")
+                continue
             for n in fresh(case_dir):
                 code = trigger_attempt(args, case, case_dir / str(n), src, installed_name, others, about)
                 meta = json.loads((case_dir / str(n) / "meta.json").read_text())
@@ -586,12 +731,30 @@ def run(args, skill_dir):
                 continue
             files = eval_files(skill_dir, ev)
             case_dir = out / run_name / ev["name"]
+            if args.dry_run:
+                installed = project_skills_dir(case_dir / "1" / "work", args.client) / installed_name
+                scripts = [installed / s for s in ev.get("allow_scripts") or []] if src else []
+                show_command(args, ev["prompt"], case_dir / "1", scripts, args.write)
+                continue
             for n in fresh(case_dir):
                 code = attempt(args, skill_dir, ev, files, case_dir / str(n), src, installed_name, about)
                 meta = json.loads((case_dir / str(n) / "meta.json").read_text())
                 ok &= report(case_dir, n, ev["name"], code,
                              f"{meta['wall_s']}s, skill_invoked={meta['skill_invoked']}")
+    if args.dry_run:
+        print("\ndry run: no model was called and nothing was written")
     return 0 if ok else 1
+
+
+def launched_with(meta):
+    """One line: client version, model and effort of an attempt."""
+    launch = meta.get("launch")
+    if not launch:
+        return "not recorded"
+    model = launch["model"]
+    if model == UNKNOWN and meta.get("model_started"):
+        model = f"{meta['model_started']} (the client's default)"
+    return f"{launch['client']} {launch['version']}, model {model}, effort {launch['effort']}"
 
 
 def last(marker, text):
@@ -669,6 +832,7 @@ def grade(args, skill_dir):
     if not out.is_dir():
         fail(f"{out} is not a folder")
     rows, runs, cells, skipped = [], {}, {}, dict(ungraded=0, stale=0)
+    now, aged = current_digests(skill_dir), {}  # aged: run -> attempts that ran another content of the skill
     unfollowed = {}  # (case, run) -> attempts where Codex opened the skill and did not follow it
     for run_dir in sorted(p for p in out.iterdir() if p.is_dir()):
         for case_name, att, meta, pairs in graded_attempts(run_dir, evals, items, triggers, skipped):
@@ -676,7 +840,7 @@ def grade(args, skill_dir):
             source = meta.get("skill_source") or (ON_DISK if variant == "skill" else None)
             r = runs.setdefault(run_dir.name, dict(gated=variant != "baseline" and source == ON_DISK, skill=set(),
                                                    attempts=0, right=0, unparsed=0, invoked=0, markers={},
-                                                   costs=[], walls=[], codex_trigger=False, loads=0,
+                                                   launch=set(), costs=[], walls=[], codex_trigger=False, loads=0,
                                                    unfollowed=0))
             is_trigger = any(marker == "TRIGGER" for marker, *_ in pairs)
             onf = is_trigger and opened_not_followed(meta, own_name)
@@ -687,6 +851,9 @@ def grade(args, skill_dir):
                 unfollowed[(case_name, run_dir.name)] = unfollowed.get((case_name, run_dir.name), 0) + onf
             if source:
                 r["skill"].add(f"{source} {meta.get('skill_digest') or ''}".strip())
+            r["launch"].add(launched_with(meta))
+            if source == ON_DISK and now and meta.get("skill_digest") not in (None, now[is_trigger]):
+                aged[run_dir.name] = aged.get(run_dir.name, 0) + 1
             r["attempts"] += 1
             r["right"] += all(ok for *_, ok in pairs)
             r["unparsed"] += any(got is None for _, _, got, _ in pairs)
@@ -708,8 +875,8 @@ def grade(args, skill_dir):
                                  gated=r["gated"], invoked=meta.get("skill_invoked"), exit=meta.get("exit"),
                                  wall_s=meta.get("wall_s"), cost_usd=meta.get("cost_usd"),
                                  loaded=meta.get("skills_loaded"), opened_not_followed=onf))
-    summary = {name: dict(gated=r["gated"], skill=sorted(r["skill"]), attempts=r["attempts"], right=r["right"],
-                          unparsed=r["unparsed"], skill_invoked=r["invoked"],
+    summary = {name: dict(gated=r["gated"], skill=sorted(r["skill"]), launch=sorted(r["launch"]),
+                          attempts=r["attempts"], right=r["right"], unparsed=r["unparsed"], skill_invoked=r["invoked"],
                           markers={m: {"right": a, "of": b} for m, (a, b) in r["markers"].items()},
                           mean_cost_usd=round(statistics.mean(r["costs"]), 4) if r["costs"] else None,
                           median_wall_s=statistics.median(r["walls"]) if r["walls"] else None)
@@ -747,6 +914,10 @@ def grade(args, skill_dir):
               + "".join(f"{p} | " for p in per)
               + f"{s['unparsed']} | {s['skill_invoked']}/{s['attempts']} | {cost} | {wall} |")
 
+    print("\nLaunched with:\n")
+    for name, s in summary.items():
+        print(f"- {name}: {'; '.join(s['launch'])}")
+
     if cells:
         names = list(summary)
         print("\nRight attempts per case:\n\n| case | expected | " + " | ".join(names) + " |")
@@ -782,6 +953,11 @@ def grade(args, skill_dir):
     for name, s in summary.items():
         if len(s["skill"]) > 1:
             print(f"\nWARN: {name} mixes attempts of different skill contents: {'; '.join(s['skill'])}")
+        if name in aged:
+            print(f"\nWARN: {name}: {aged[name]} of {s['attempts']} attempt(s) ran another content of the skill than "
+                  "the one on disk now; run them again before trusting the grade")
+        if len(s["launch"]) > 1:
+            print(f"\nWARN: {name} mixes attempts of different clients, models or efforts: {'; '.join(s['launch'])}")
     for name, r in runs.items():
         if r["unfollowed"]:
             print(f"\nNOTE: {name}: in {r['unfollowed']} of the {r['loads']} attempt(s) that count as a load, "
@@ -822,6 +998,9 @@ def main():
     r.add_argument("--codex-descriptions", action="store_true",
                    help="codex: list skills to the model with their descriptions, not by name alone")
     r.add_argument("--model")
+    r.add_argument("--effort", help="reasoning effort; with codex it needs --model. Checked against the client")
+    r.add_argument("--dry-run", action="store_true",
+                   help="check the client and print the launch and the commands; call no model, write nothing")
     r.add_argument("--write", action="store_true", help="let the agent write files in its work directory")
     r.add_argument("--allow-sleep", action="store_true",
                    help="macOS: do not hold off idle sleep while the run lasts")
@@ -855,7 +1034,7 @@ def main():
         fail("--codex-descriptions goes with --variant skill or trigger: a baseline run installs no skill")
     if args.skill_from and not args.label:
         fail("--skill-from needs --label, which names the run")
-    keeper = None if args.allow_sleep else stay_awake()
+    keeper = None if args.allow_sleep or args.dry_run else stay_awake()
     if keeper:
         print("run_evals: holding off idle sleep while this run lasts (caffeinate -i); --allow-sleep leaves it alone",
               file=sys.stderr, flush=True)

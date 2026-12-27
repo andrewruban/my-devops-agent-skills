@@ -8,7 +8,7 @@ Every file, name and secret here is invented and lives in a temporary folder. CO
 too, so no login is used. The control runs start Codex the old way, with `-s read-only` or with the user's config,
 and must show the leak: without them a check that tests nothing would pass.
 Needs python3 and `codex`. Without `codex` it says so and exits 0; CI has none, and there
-skills/ai-second-opinion/evals/check_scripts.py checks the arguments. Exit 0 pass or skipped, 1 a case failed.
+skills/ai-second-review/evals/check_scripts.py checks the arguments. Exit 0 pass or skipped, 1 a case failed.
 """
 import http.server
 import importlib.util
@@ -22,7 +22,7 @@ import tempfile
 import threading
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("codex_review", REPO / "skills" / "ai-second-opinion" / "codex-review.py")
+spec = importlib.util.spec_from_file_location("codex_review", REPO / "skills" / "ai-second-review" / "codex-review.py")
 review = importlib.util.module_from_spec(spec)
 sys.dont_write_bytecode = True
 spec.loader.exec_module(review)

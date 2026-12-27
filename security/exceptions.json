@@ -4,8 +4,8 @@
   "exceptions": [
     {
       "rule": "SEC202",
-      "path": "skills/ai-second-opinion/SKILL.md",
-      "fingerprint": "ee118acd573eb549",
+      "path": "skills/ai-second-review/SKILL.md",
+      "fingerprint": "53bd9c4972ba99a0",
       "added": "2026-12-22",
       "reason": "A row of \"Common mistakes\": the flag is named to forbid it. The word \"Never\" stands after the flag, in the next cell."
     },

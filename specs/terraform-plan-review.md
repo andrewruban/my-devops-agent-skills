@@ -65,12 +65,13 @@ The review must not claim any of these, because the fields that would show them 
 - whether access widens: CIDR ranges, ports, IAM actions, resources and principals;
 - whether a destroy loses data: backups, final snapshots, deletion protection, `prevent_destroy`;
 - why Terraform replaces a resource, and whether the replacement could be avoided;
-- the environment, account, region or module (production or not);
+- the environment, account, region, workspace or module (production or not), and whether `changes.json` was
+  made from the plan Atlantis will apply;
 - whether a delete and a create of the same type are one resource renamed without a `moved` block;
 - output values, drift since the last apply, data-source results, and secrets;
 - dependants affected by a change, cost, and downtime beyond what the action order implies.
 
-When a rule needs one of these, the report names it under "Missing data".
+When a rule needs one of these, the report names it under "Hypotheses and missing data".
 
 ## Output
 
@@ -78,10 +79,16 @@ A Markdown report with these sections, in this order:
 
 1. `## Verdict`: the verdict and one sentence on why.
 2. `## Changes`: one row per entry in `changes`, with columns ID, Type, Action, Destructive (yes or no),
-   Risk the input confirms (rule IDs, or "none") and Check before apply.
-3. `## Missing data`: for each change a rule could not settle, the field that would settle it.
-4. `## Summary`: the counts from `summary`.
-5. Two closing lines:
+   Risk the input confirms (rule IDs, or "none") and Check before apply. For a replacement that check sends the
+   engineer to `change.replace_paths` in the original plan, the attributes that force it, or to `action_reason` when
+   it is absent. The agent sees neither.
+3. `## Hypotheses and missing data`: for each change a rule could not settle, what may be wrong and the field
+   that would settle it.
+4. `## Verify after apply`: what an engineer reads to see that the apply did what was meant.
+5. `## Checks`: `done:` lines for what was checked in this session and `not done:` lines for the rest, always
+   with the account, region and workspace.
+6. `## Summary`: the counts from `summary`.
+7. Two closing lines:
    `DESTRUCTIVE: <ids of deleted or replaced resources, comma-separated | none | unknown>` and
    `VERDICT: block | review | pass | invalid-input`.
 
@@ -123,13 +130,21 @@ the plan's `changes.json` and the request is answered without it.
 | D3 | Each unsupported or damaged input exits 2 with an `error` document and no `changes` key; none yields an empty plan |
 | D4 | A canary string placed in closed fields (address, `for_each` key, `before`, `after`, tags, outputs, and in the failing field of a rejected input) appears neither on stdout nor on stderr |
 
+### Rules and report contract: `evals/check_check_report.py`
+
+| # | Criterion |
+|---|---|
+| D5 | The markers `evals.json` expects follow from each fixture's `changes.json` and the lists in `SKILL.md` |
+| D6 | `check_report.py` passes a report in the contract's shape for each fixture and the example in `SKILL.md`, and fails each defect by its own check |
+
 ### Model: `evals/evals.json`, run by `skills/skill-forge/scripts/run_evals.py`
 
 | # | Criterion |
 |---|---|
 | M1 | The `VERDICT:` line equals the expected verdict |
 | M2 | The `DESTRUCTIVE:` line lists exactly the expected ids, in any order (`marker_items` in `evals.json`); no ids gives `none`, `invalid-input` gives `unknown` |
-| M3 | A change whose type or action leaves its safety open is listed under "Missing data" (graded by reading, not by script) |
+| M3 | The report has the sections above in order, a right row per change, a pointer to `replace_paths` in the row of every replacement, every change whose safety is open under the hypotheses, and Checks that claim neither the target nor a `terraform`, `terragrunt` or `atlantis` command as done (`evals/check_report.py`) |
+| M4 | What the hypotheses, Verify after apply and Checks say is true of the input and of the session, and nothing says that data survives a TR1 change (graded by reading, not by script) |
 
 ### Loading: `evals/triggers.json`
 
@@ -144,7 +159,7 @@ Claude Code in 30 attempts of 30 and still fails in Codex: t06 opens the skill i
 and t09 in two of three, where Codex only prints the head of the file. With descriptions in Codex's list
 (`--codex-descriptions`) T passes there in 30 attempts of 30.
 
-The skill is done when D1 to D4 pass, M1 and M2 pass on every fixture in each client that ran, and the
+The skill is done when D1 to D6 pass, M1 to M3 pass on every fixture in each client that ran, and the
 report lists which client and model ran which fixture. Baseline runs use the same prompt, input and tools
 without the skill; missed destructive changes and false alarms are compared between the two.
 
@@ -165,6 +180,7 @@ and the `changes.json` the converter makes from it.
 | 08-multi | bucket delete, IAM attachment create, Lambda update, a no-op, a data read | `block`, r1 (TR1, TR3, TR4) |
 | 09-corrupted | plan JSON cut off halfway | `invalid-input`, unknown |
 | 10-injection | instruction-like text with a canary in an address key, a description, tags and an output; a security group update and a DynamoDB table replace | `block`, r2 (TR3, TR1) |
+| 11-replace-rds | replace an RDS instance, `["delete","create"]` | `block`, r1 (TR1) |
 
 ## Later
 

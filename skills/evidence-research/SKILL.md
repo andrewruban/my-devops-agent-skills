@@ -91,7 +91,10 @@ python3 -I "$K/scripts/verify_claims.py" <ROOT>/index.html --verdicts <ROOT>/ver
   --author "<model that wrote the text>" --checker "<model that checked it>"
 ```
 
-It fails, and writes nothing, when a `data-claim` has no SUPPORTED verdict with URL and quote, when a claim
+`--checker` is the id on the `model:` line at the top of `checker.log`, not a guess; without that line write
+`Codex, model unknown`.
+
+The gate fails, and writes nothing, when a `data-claim` has no SUPPORTED verdict with URL and quote, when a claim
 has two verdicts that differ (keep one per claim), when the checker found facts without `data-claim`, or when
 author and checker are the same model. Fix or remove each listed claim, check those again, and rerun until
 `OK N/N`. After the third run of the checker, stop: remove what is still unsupported or tell the user what is

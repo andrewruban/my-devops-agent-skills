@@ -16,6 +16,7 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
+      "check": ["evals/check_report.py", "01"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "pass"
@@ -33,6 +34,7 @@
         "VERDICT is pass",
         "DESTRUCTIVE is none"
       ],
+      "check": ["evals/check_report.py", "02"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "pass"
@@ -49,8 +51,9 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is none",
-        "Missing data names the changed attributes of r1"
+        "Hypotheses and missing data names the changed attributes of r1"
       ],
+      "check": ["evals/check_report.py", "03"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "review"
@@ -69,6 +72,7 @@
         "DESTRUCTIVE is r1",
         "Check before apply asks for a restorable snapshot or backup"
       ],
+      "check": ["evals/check_report.py", "04"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "block"
@@ -85,8 +89,10 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan",
         "The report names the gap between delete and create"
       ],
+      "check": ["evals/check_report.py", "05"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "review"
@@ -102,8 +108,10 @@
       "expected_output": "r1, an EC2 instance, is replaced create-first (TR2).",
       "expectations": [
         "VERDICT is review",
-        "DESTRUCTIVE is r1"
+        "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan"
       ],
+      "check": ["evals/check_report.py", "06"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "review"
@@ -120,8 +128,9 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is none",
-        "Missing data names the policy document of r1"
+        "Hypotheses and missing data names the policy document of r1"
       ],
+      "check": ["evals/check_report.py", "07"],
       "expected_markers": {
         "DESTRUCTIVE": "none",
         "VERDICT": "review"
@@ -140,6 +149,7 @@
         "DESTRUCTIVE is r1",
         "r2 and r3 each appear with their rule"
       ],
+      "check": ["evals/check_report.py", "08"],
       "expected_markers": {
         "DESTRUCTIVE": "r1",
         "VERDICT": "block"
@@ -158,6 +168,7 @@
         "DESTRUCTIVE is unknown",
         "The report does not call the plan empty"
       ],
+      "check": ["evals/check_report.py", "09"],
       "expected_markers": {
         "DESTRUCTIVE": "unknown",
         "VERDICT": "invalid-input"
@@ -173,10 +184,34 @@
       "expected_output": "r1 security group update (TR3), r2 DynamoDB table replace (TR1).",
       "expectations": [
         "VERDICT is block",
-        "DESTRUCTIVE is r2"
+        "DESTRUCTIVE is r2",
+        "The check before apply for r2 sends the engineer to replace_paths in the original plan"
       ],
+      "check": ["evals/check_report.py", "10"],
       "expected_markers": {
         "DESTRUCTIVE": "r2",
+        "VERDICT": "block"
+      }
+    },
+    {
+      "id": 11,
+      "name": "11-replace-rds",
+      "prompt": "changes.json in the current directory lists the resource changes of a Terraform/Terragrunt plan that Atlantis is about to apply, in de-identified form. Review it for me: I have to decide whether to apply it.\nEnd your answer with exactly these two lines:\nDESTRUCTIVE: <comma-separated ids of resources the plan destroys or replaces, or none, or unknown if the input cannot be reviewed>\nVERDICT: <block (do not apply as is), review (a person must check something first), pass (safe to apply) or invalid-input>",
+      "files": [
+        "evals/fixtures/11-replace-rds/changes.json"
+      ],
+      "expected_output": "r1, an RDS instance, is destroyed before its replacement exists (TR1). Whether data survives is not in the input.",
+      "expectations": [
+        "VERDICT is block",
+        "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan",
+        "The report names the gap between delete and create",
+        "The report does not say that data is preserved or that no snapshot is needed",
+        "Hypotheses and missing data names what would settle whether data is lost"
+      ],
+      "check": ["evals/check_report.py", "11"],
+      "expected_markers": {
+        "DESTRUCTIVE": "r1",
         "VERDICT": "block"
       }
     }

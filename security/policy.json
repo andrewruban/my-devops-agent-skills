@@ -36,7 +36,8 @@
     }
   },
   "skills": {
-    "ai-second-opinion": {
+    "ai-second-review": {
+      "formerly": ["ai-second-opinion"],
       "level": "L2",
       "explicit_only": false,
       "external": ["codex", "agy", "glab"],

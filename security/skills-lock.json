@@ -2,17 +2,6 @@
   "schema_version": 1,
   "note": "Written by scripts/skills-trust.py approve. `baseline`: pinned as on main when this file was made; no security review is recorded.",
   "skills": {
-    "ai-second-opinion": {
-      "version": null,
-      "source": "this repository",
-      "commit": "a619ee5ad4d173d10e9f513e6323828615259905",
-      "sha256": "2148caf6fb932df272269e3335604bccc985a9c3a26c3b39f6eee1df42f5b732",
-      "review": {
-        "status": "baseline",
-        "reviewer": null,
-        "date": "2026-12-22"
-      }
-    },
     "evidence-research": {
       "version": null,
       "source": "this repository",

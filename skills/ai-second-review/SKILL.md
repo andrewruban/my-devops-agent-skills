@@ -1,11 +1,11 @@
 ---
-name: ai-second-opinion
-description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-second-opinion. Not for deciding on your own that something needs an outside review.
+name: ai-second-review
+description: Use when the user asks to involve outside models - an AI consilium of Codex and/or Google Antigravity (agy) - to review a plan, diff, MR, runbook, test bundle or open question ("консилиум", "AI консилиум", "отдай кодексу", "спроси антигравити", "отдай agy", "codex review"), asks whether they have seen the current version ("кодекс видел изменения?", "антигравити проверял?"), or asks what they answered ("что ответил кодекс", "что ответил антигравити", "check answer"). Also run directly as /ai-second-review. Not for deciding on your own that something needs an outside review.
 compatibility: "Requires `python3`, GNU `timeout`, and `codex` 0.172+ (codex-cli) or `agy`, tested with agy 1.5.29. Optional: `git` for the diff case, `glab` for the mr case."
 argument-hint: "[plan|diff|mr <id>|questions|tests|status|answer] [codex|agy|both] [cmd] [path or topic]"
 ---
 
-# ai-second-opinion
+# ai-second-review
 
 Second opinions from outside models, read-only, one round at a time: the local Codex CLI (`codex exec`) and the
 Google Antigravity CLI (`agy -p`). Every participant gets the same request (`request-template.md`) and answers in the
@@ -16,8 +16,9 @@ they disagree.
 
 - Only after the user asks for it in this conversation. Approval of a change is not a request for a review.
 - Ask «Отдать на консилиум?» (or «Отдать Codex на ревью?» for Codex alone) in its own message, after the change is
-  done and reported — never in the same message as an approval gate.
-- A GO from any participant is not the user's approval. Any following change still goes through the approval gate.
+  done and reported — never in the same message that asks the user to approve a change.
+- A GO from any participant is not the user's approval. Before any following change, show it and wait for the
+  user's yes to that change.
 
 ## Pick participants
 
@@ -29,7 +30,7 @@ they disagree.
 
 ## Pick the case
 
-The `/ai-second-opinion` argument or the user's words pick one row. If neither makes the case clear, ask in one line which case.
+The `/ai-second-review` argument or the user's words pick one row. If neither makes the case clear, ask in one line which case.
 
 | Case | User says | Under review (request §4) |
 |---|---|---|
@@ -86,8 +87,11 @@ newer default is picked up without a change here. A model is named in two cases.
 passes `--model` when the environment variable `AGY_MODEL` is set: the user exports it to pin a model for
 every round, or you set it for one round when the user asks, to an id from `agy models` (some models need
 `GEMINI_API_KEY`, ADC (`AGY_ADC_AUTH`) or an enterprise gateway). For Codex, add `--model <id>` when the user
-asks: `codex-review.py` leaves the user's `config.toml` out, so a model set there is not used. Report a named
-model next to that participant's verdict.
+asks, and `--effort <level>` with it: `codex-review.py` leaves the user's `config.toml` out, so a model set there
+is not used. A model that the installed Codex does not list gets a note on stderr and is still tried.
+`--dry-run` prints the Codex command and starts no review. Next to each verdict report the CLI version,
+the model and the effort: for Codex from the top of its log, for agy from `agy --version` and `AGY_MODEL`. What
+neither shows is `inherited/unknown`.
 
 **Directories given to participants** (`--root`, `--read`, `--add-dir`): only the repos the review needs. Never a
 directory that holds live secrets (`kubeconfigs/`, `.env`, `*.tfstate`, credentials files): name the narrowest
@@ -167,7 +171,8 @@ python3 -I "$K/extract-agy.py" "$S/$R.agy-raw.json" "$S/$R.agy.json"
 |---|---|---|---|---|
 | **1. <question>** | **(а)** recommended · (б) … | `choice` and `reason` | `choice` and `reason` | **choice** + one-line reason |
 
-3. Stop. Anything that changes a repo or infra goes through the approval gate.
+3. Stop. Before anything that changes a repo or infra, show the exact change and its target and wait for the
+   user's yes.
 
 ## Common mistakes
 

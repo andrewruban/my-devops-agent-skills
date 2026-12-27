@@ -1,4 +1,8 @@
-# ai-second-opinion: measured results
+# ai-second-review: measured results
+
+Up to 2026-12-27 the skill was named `ai-second-opinion`. Everything below was measured under that name. The new name has not
+been run on a model. Codex with names only matches a request against the name alone, and "second review" may also draw a
+request for a plain code review, so run the trigger evals there before trusting the numbers.
 
 ## Trigger evals, first run
 

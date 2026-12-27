@@ -271,3 +271,31 @@ description went to `writing-mr-descriptions`. Claude Code reported $0.98: its o
 which counted against the plan's limits on the subscription login. Codex was not run again for this set;
 its numbers are in the two sections above.
 
+## Version 1.2.0: the report contract
+
+1.2.0 renames "Missing data" to "Hypotheses and missing data" and adds "Verify after apply" and "Checks", which
+says that the account, region and workspace were not compared. The rules, the lists, the input and the marker values
+are unchanged. Each eval now also runs `evals/check_report.py`, graded as `CHECK`.
+
+**No model has run this version.** On 2026-12-27 only `evals/check_check_report.py` passed, which calls no model; it
+also shows that the expected markers of the ten evals follow from the fixtures and the lists in `SKILL.md`. The
+fixture numbers above are for 1.0.0, on claude-opus-5-5.
+
+## Version 1.3.0: no Terraform command, and an RDS replacement
+
+1.3.0 tells the agent to run no `terraform`, `terragrunt` or `atlantis` command. `evals/check_report.py` has a new
+check, C6, for a `done:` line that claims one. Fixture 11 replaces an RDS instance; 04 only deleted one.
+
+**No model has run this version, and no model has run fixture 11.** On 2026-12-27 only the offline checks passed. They
+grade reports written by hand, so they do not show that a model follows the new line. C6 reads the `done:` lines
+only: a false statement elsewhere, such as "all data is preserved, no snapshot is needed", still passes and is for a
+reader to catch.
+
+## Version 1.4.0: why a resource is replaced
+
+The input does not show why Terraform replaces a resource. For every replacement the report now sends the engineer to
+`replace_paths` in the original plan, and to `action_reason` when that is absent. `changes.json` and its schema are
+unchanged: the agent still sees no attribute, not even a name. The new check C7 looks for `replace_paths` in the row
+of each replacement, in fixtures 05, 06, 10 and 11.
+
+**No model has run this version.** On 2026-12-27 only the offline checks passed, on reports written by hand.

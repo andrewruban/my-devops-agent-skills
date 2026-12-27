@@ -22,6 +22,14 @@ path `skills/<name>`.
 | [terraform-plan-review](skills/terraform-plan-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
 | [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 
+Not supported by any skill here:
+
+- **What an IAM policy allows.** `changes.json` holds the type and the action of a change and no attributes, so
+  `terraform-plan-review` flags that a policy changes (TR3) and cannot see a `"Resource": "*"` in it. Read the
+  policy in the original plan.
+- **Whether a Kubernetes workload is ready.** `flux-helmrelease-debugging` reads the status of a HelmRelease and its
+  source; a Deployment or a Pod alone is an invalid input to it.
+
 ### Tasks and descriptions
 
 | Skill | What it does |
@@ -36,7 +44,7 @@ path `skills/<name>`.
 | Skill | What it does |
 |---|---|
 | [evidence-research](skills/evidence-research/SKILL.md) | Research where every fact has a source URL and a verbatim quote, a model from another family (Codex) checks each fact against the live page, and the result is a local HTML report |
-| [ai-second-opinion](skills/ai-second-opinion/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
+| [ai-second-review](skills/ai-second-review/SKILL.md) | Sends a plan, diff, MR or open question to Codex CLI and/or Google Antigravity for a read-only second opinion, then compares their answers |
 
 ### Skills and sessions
 
@@ -87,8 +95,8 @@ To try one skill in a scratch project first, without step 2, follow [ONBOARDING.
 
 A fork works as it is. These parts are the maintainer's, and a fork usually changes them:
 
-- **Trigger phrases.** The `description` of `ai-second-opinion`, `evidence-research`, `jira-task-status` and
-  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-second-opinion` presents its results
+- **Trigger phrases.** The `description` of `ai-second-review`, `evidence-research`, `jira-task-status` and
+  `skill-forge` quotes phrases in Russian next to the English ones, and `ai-second-review` presents its results
   in Russian. Replace them with the words you type.
 - **Trackers.** `jira-task-status` expects Jira and GitLab MCP tools. `jira-ticket-writer` writes for Jira.
 - **Names.** The owner in [PILOT.md](PILOT.md), the clone URL above and in [ONBOARDING.md](ONBOARDING.md).
@@ -261,6 +269,54 @@ settings, plugins and user skills switched off, and grades the last `MARKER:` li
 `expected_markers`. `--variant baseline` runs the same prompt without the skill, for comparison. Every skill
 with evals uses this one runner and this one format.
 
+### Run one eval and read its result
+
+From the root of this repo, with `python3` 3.9 or newer and the client you name, logged in. First what costs nothing:
+
+```bash
+R=skills/skill-forge/scripts/run_evals.py; S=skills/flux-helmrelease-debugging; O=/tmp/evals-flux
+python3 -I $S/evals/check_check_report.py                       # the report contract, no model
+python3 $R run $S --client claude --variant skill --cases 02 --model claude-opus-5-6 --effort high --out $O --dry-run
+```
+
+The dry run asks the installed client for its version and help, prints the launch and the full command, and writes
+nothing. It exits 2 when the client does not know a flag or the effort, when `--cases` names a case that is not there,
+and when `evals.json` has an unknown key or names a missing file. A model that the installed Codex does not list gets
+a remark on its line and is not refused:
+
+```text
+client       claude, version 2.1.355 (Claude Code)
+model        claude-opus-5-6 (not checked: claude has no list of models)
+effort       high
+permissions  permission mode manual; tools Read,Glob,Grep,Skill; files inside the work directory only
+environment  sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB; removes nothing; the rest is inherited
+```
+
+The same command without `--dry-run` calls the model: it is billed on an API key and counts against the plan's
+limits on a subscription. Then:
+
+```bash
+python3 $R grade $S --out $O                                    # no model; exit 1 on a miss
+cat $O/claude-skill/02-*/1/final.txt $O/claude-skill/02-*/1/check.txt
+```
+
+`grade` compares the `CAUSE:` and `NEXT_CHECK:` lines and `CHECK`, the exit code of `evals/check_report.py`, and names
+the client, model and effort of every run. It warns when the skill on disk is no longer the one an attempt ran, but
+not when a fixture, a prompt or `check_report.py` changed since: run the case again then. `check.txt` has a line per check of the report. Both look at the shape and
+the markers; whether the reasoning is right is for a reader.
+
+| Option or variable | Effect |
+|---|---|
+| `--model <id>` | the model; without it the client's default, shown as `inherited/unknown` |
+| `--effort <level>` | Claude Code: a value `claude --help` lists. Codex: needs `--model`, a value `codex debug models --bundled` lists for it |
+| `--dry-run` | the launch and the commands only |
+| `ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL` | removed for the run; the options above take their place |
+| `CODEX_HOME` | where Codex keeps its login, by default `~/.codex`; its `config.toml` is ignored |
+| `TASK_STATUS_ROOT`, `AGY_MODEL` | not for evals: the clones `jira-task-status` reads, the model of agy in `ai-second-review` |
+
+Codex takes the same options with `--client codex`. Its output does not name a default model, so pin one to compare
+runs.
+
 ### Is a new version better?
 
 The evals on disk are the judge. Run them against the skill without it, as it is on disk, and as it was at
@@ -338,7 +394,7 @@ last run of each, as cases that pass out of the requests in the set:
 
 | Skill | Claude Code | Codex, names only | Codex, with descriptions |
 |---|---|---|---|
-| [ai-second-opinion](skills/ai-second-opinion/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
+| [ai-second-review](skills/ai-second-review/evals/results.md) | 11 of 11 | 11 of 11 | 11 of 11 |
 | [evidence-research](skills/evidence-research/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
 | [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/evals/results.md) | 10 of 10 | 8 of 10 | 10 of 10 |
 | [humanizer](skills/humanizer/evals/results.md) | 10 of 10 | 9 of 10 | 10 of 10 |
@@ -349,13 +405,13 @@ last run of each, as cases that pass out of the requests in the set:
 | [writing-mr-descriptions](skills/writing-mr-descriptions/evals/results.md) | 10 of 10 | 10 of 10 | 10 of 10 |
 
 - Measured on 2026-12-20 and 2026-12-21 with Claude Code 2.1.345 and Codex CLI 0.178.0, each on its
-  default model, with the rest of the catalog as neighbours. One attempt per request and two more for a
+  default model of that day (claude-opus-5-5 in Claude Code; Codex did not name its own), with the rest of the catalog as neighbours. One attempt per request and two more for a
   request that missed. The Codex columns of `terraform-plan-review` are from an earlier round of the same
   two days, with three attempts for every request. `jira-task-status` was run again in Claude Code and
   in Codex with descriptions on 2026-12-21, after its description gained a sentence; its column with
-  names only is from before, since that list does not show the description. The set of `humanizer` was
-  run on 2026-12-21, after the skill joined the catalog. Each `results.md` has the table per request and
-  what the misses were.
+  names only is from before, since that list does not show the description. `ai-second-review` was run
+  under its old name, `ai-second-opinion`. The set of `humanizer` was run on 2026-12-21, after the skill
+  joined the catalog. Each `results.md` has the table per request and what the misses were.
 - **In Claude Code every case passes.** One attempt in the whole round was wrong: a how-to question
   about `kubectl` loaded `evidence-research` once in three.
 - **Codex as it installs shows the model the names of the skills, and the misses are requests that share
@@ -389,7 +445,7 @@ The spec allows only `name`, `description`, `license`, `compatibility`, `metadat
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
 ([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-second-opinion, jira-task-status) and `disable-model-invocation` (export-dialogs).
+`argument-hint` (ai-second-review, jira-task-status) and `disable-model-invocation` (export-dialogs).
 The spec validator reports these fields as unexpected; that is expected.
 
 ## Validate
@@ -428,7 +484,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check-install-project.py` | install, upgrade, rollback, `CONFLICT` and `SHADOWED`, against a throwaway catalog and project |
 | `check-doctor.py` | `doctor.py`, against a throwaway home folder and stand-in commands |
 | `check_run_evals.py` | the eval runner, against stand-ins for both clients |
-| `check_scripts.py` (ai-second-opinion) | `check-answer.py` and `extract-agy.py`, against invented answers; `codex-review.py`, with a stand-in for `codex` |
+| `check_scripts.py` (ai-second-review) | `check-answer.py` and `extract-agy.py`, against invented answers; `codex-review.py`, with a stand-in for `codex` |
 | `check_verify_claims.py` (evidence-research) | the gate `verify_claims.py`, against invented pages and verdicts |
 | `check_export_dialogs.py` (export-dialogs) | the export and analysis scripts, against invented sessions in a throwaway home folder |
 | `check_git_evidence.py` (jira-task-status) | `git-evidence.sh`, against throwaway repos and stand-ins for GNU and BSD `stat` |
@@ -436,6 +492,7 @@ python3, git and bash and no secrets, and a step that exits non-zero fails the r
 | `check_check_description.py` (writing-mr-descriptions) | the grader `check_description.py`, against answers written by hand |
 | `check_check_humanized.py` (humanizer) | the grader `check_humanized.py`, against answers written by hand |
 | `check_plan_to_changes.py`, `check_regressions.py` (terraform-plan-review) | the plan converter and the regression cases |
+| `check_check_report.py` (terraform-plan-review, flux-helmrelease-debugging) | the report graders, against reports written by hand and the example in `SKILL.md`; for Terraform also that the expected markers follow from the fixtures |
 
 The same commands, locally:
 
@@ -449,7 +506,7 @@ python3 -I scripts/check-install-project.py
 python3 -I scripts/check-doctor.py
 python3 -I skills/skill-forge/evals/check_validate_skills.py
 python3 -I skills/skill-forge/evals/check_run_evals.py
-python3 -I skills/ai-second-opinion/evals/check_scripts.py
+python3 -I skills/ai-second-review/evals/check_scripts.py
 python3 -I skills/evidence-research/evals/check_verify_claims.py
 python3 -I skills/export-dialogs/evals/check_export_dialogs.py
 python3 -I skills/jira-task-status/evals/check_git_evidence.py
@@ -458,6 +515,8 @@ python3 -I skills/writing-mr-descriptions/evals/check_check_description.py
 python3 -I skills/humanizer/evals/check_check_humanized.py
 python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
 python3 -I skills/terraform-plan-review/evals/check_regressions.py
+python3 -I skills/terraform-plan-review/evals/check_check_report.py
+python3 -I skills/flux-helmrelease-debugging/evals/check_check_report.py
 ```
 
 `scripts/check-anon.sh` stays in the pre-commit hook, because its denylist is private.
@@ -476,7 +535,7 @@ changes the gate's own files also needs the label `security-reviewed` from a mai
 `.github/workflows/llm-evals.yml` runs the terraform-plan-review evals in Claude Code, with and without the
 skill, and only when someone with write access starts it from the Actions tab. Each run gets a work directory
 holding only the fixture's de-identified `changes.json`, and Claude may read nothing outside it. The grade step
-fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line; baseline misses are reported, not
+fails when a skill run misses the expected `VERDICT:` or `DESTRUCTIVE:` line or a check of the report; baseline misses are reported, not
 gated. Answers, `meta.json`, `stderr.txt` and `results.json` are kept as an artifact for 14 days. The job
 installs bubblewrap first: the runner has Claude Code scrub credentials from subprocesses, and on Linux Claude
 Code refuses to start that way without it. The `repeat` input runs every fixture that many times, at that many
@@ -490,7 +549,7 @@ It runs only after these repository settings exist:
    step sees it.
 3. A protected `main`, so that only reviewed code runs with the key.
 
-A full run is 20 runs. On 2026-12-20 it cost $1.00 (run 50609487953, claude-opus-5-5): about $0.056 per run
+A full run is 22 runs: eleven fixtures, with and without the skill. On 2026-12-20, with ten fixtures, it cost $1.00 (run 50609487953, claude-opus-5-5): about $0.056 per run
 with the skill and $0.044 without. Local runs cost about $0.23 each; a local run starts with about 23,500
 cache-creation tokens, a CI run with about 4,900. Codex runs only locally, because it needs a Codex login.
 The same evals, locally:
@@ -516,25 +575,18 @@ appears in them.
 1. **Draft outside the repo.** Create the skill in `~/.claude/skills/<name>`, with this repo's `skill-forge` or
    Anthropic's `skill-creator`, and test it on real work there. Its eval workspace (`<name>-workspace/`, real
    prompts and outputs) stays there.
-2. **Decide whether it can come here.** If it was written for an employer's task and its value is the
-   employer's specifics, it stays private: removing the specifics removes the skill. If someone else wrote
-   it, it comes here only under a licence that allows it, or rewritten in your own words.
-3. **Copy** `SKILL.md`, `scripts/`, `references/`, `assets/` and `evals/` into `skills/<name>/`, never the
-   workspace.
-4. **De-identify by hand** what a term search cannot catch:
-   - examples and evals: invent them in another domain; use placeholders such as `PROJ-1234`, `!123`,
-     `example.com`, `service-a`;
-   - internal structure: module layout, file lists, shared variables, initiative names;
-   - "real example" stories and lines such as "from the repo this was written in".
-5. **Check:** `scripts/check-anon.sh`, then `scripts/validate.sh` and the spec validator above.
-6. **List it** in the table of its group under "Skills" and run `scripts/install.sh`: the draft moves to
-   `<skills-dir>.trash` and a symlink to this repo takes its place. From then on, edit only here.
-   `skill-creator` run against the symlink writes its workspace under `skills/`; `.gitignore` excludes it.
-7. **Classify and approve it.** Give the skill a risk level in `security/policy.json`, run
-   `scripts/scan-skills.py <name>`, read the skill, then run `scripts/skills-trust.py approve <name>` yourself and
-   commit `security/skills-lock.json` with it. Every later change to the skill needs a new approval; without one
-   both required checks fail ([SECURITY.md](SECURITY.md), "Provenance and integrity"). `security/policy.json` is a
-   file of the gate, so the pull request of a new skill also needs the label `security-reviewed`.
+2. **Decide whether it can come here.** If its value is an employer's specifics, it stays private: removing the
+   specifics removes the skill. If someone else wrote it, it comes here only under a licence that allows it, or
+   rewritten in your own words.
+3. **Follow [AGENTS.md](AGENTS.md), "Add a skill"**, from the copy to the pull request. The steps are kept there
+   alone, for a person and an agent alike. De-identify by hand: a term search does not see an internal module
+   layout or a "real example" story.
+4. **Do what only you can:** read the skill, run `scripts/skills-trust.py approve <name>` and commit
+   `security/skills-lock.json` with it. The pull request of a new skill also needs the label `security-reviewed`,
+   because `security/policy.json` is a file of the gate ([SECURITY.md](SECURITY.md)).
+
+After `scripts/install.sh` the draft is in `<skills-dir>.trash` and a symlink to this repo takes its place, so edit
+only here. `skill-creator` run against the symlink writes its workspace under `skills/`; `.gitignore` excludes it.
 
 ### check-anon.sh
 

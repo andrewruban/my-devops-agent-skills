@@ -40,7 +40,7 @@ jobs:
       - run: python3 -I scripts/check-doctor.py
       - run: python3 -I skills/skill-forge/evals/check_validate_skills.py
       - run: python3 -I skills/skill-forge/evals/check_run_evals.py
-      - run: python3 -I skills/ai-second-opinion/evals/check_scripts.py
+      - run: python3 -I skills/ai-second-review/evals/check_scripts.py
       - run: python3 -I skills/evidence-research/evals/check_verify_claims.py
       - run: python3 -I skills/export-dialogs/evals/check_export_dialogs.py
       - run: python3 -I skills/jira-task-status/evals/check_git_evidence.py
@@ -49,3 +49,5 @@ jobs:
       - run: python3 -I skills/humanizer/evals/check_check_humanized.py
       - run: python3 -I skills/terraform-plan-review/evals/check_plan_to_changes.py
       - run: python3 -I skills/terraform-plan-review/evals/check_regressions.py
+      - run: python3 -I skills/terraform-plan-review/evals/check_check_report.py
+      - run: python3 -I skills/flux-helmrelease-debugging/evals/check_check_report.py

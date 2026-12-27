@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: Comma-separated case prefixes such as 01,04; empty runs all ten
+        description: Comma-separated case prefixes such as 01,04; empty runs all eleven
         default: ""
       model:
         description: Model id for claude --model; empty uses the client default
@@ -57,7 +57,7 @@ jobs:
               --variant "$variant" --repeat "${REPEAT:-1}" --out "$RUNNER_TEMP/llm-evals" \
               ${CASES:+--cases "$CASES"} ${MODEL:+--model "$MODEL"}
           done
-      - name: Grade; fails when a skill run misses VERDICT or DESTRUCTIVE
+      - name: Grade; fails when a skill run misses VERDICT, DESTRUCTIVE or a check of the report
         run: |
           python3 -I skills/skill-forge/scripts/run_evals.py grade skills/terraform-plan-review \
             --out "$RUNNER_TEMP/llm-evals" | tee -a "$GITHUB_STEP_SUMMARY"

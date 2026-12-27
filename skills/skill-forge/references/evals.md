@@ -73,16 +73,22 @@ event log. Options of `run`:
 
 | Option | Use |
 |---|---|
-| `--cases 01,04` | only the evals whose names start with these numbers |
+| `--cases 01,04` | only the evals whose names start with these numbers, with no spaces; a number that is not there exits 2 |
 | `--repeat N` | N attempts per case; one attempt is too few to call a difference a pattern |
 | `--append` | keep the attempts a case already has and add to them; without it they are replaced |
-| `--model <id>` | pin the model, so two runs differ only in the skill |
+| `--model <id>` | pin the model, so two runs differ only in the skill; one that the installed Codex does not list gets a remark, and Claude Code has no list to check |
+| `--effort <level>` | pin the effort; refused when the installed client does not list it; with Codex it needs `--model` |
+| `--dry-run` | show client, version, model, effort, permissions and the commands; no model call, nothing written |
 | `--ref <git ref>` | run the skill as it was at a tag, branch or commit, as run `<client>-skill@<ref>`; the evals still come from disk |
 | `--skill-from <dir> --label <name>` | run another skill in its place, as run `<client>-skill@<name>` |
 
 `grade` prints one line per run, the right attempts per case and run, and every miss, and writes
 `results.json`. It exits 1 when the skill as it is on disk misses a marker or has no attempt. Misses of
 the baseline, of an older version and of another skill are shown for comparison and do not fail.
+
+`run` stops with exit 2, in a dry run too, when `evals.json` has a key this format does not have or names a file or
+script that is missing. `grade` warns when `SKILL.md` or another file of the skill has changed since an attempt ran
+it. It does not notice a change of a prompt, a fixture or a check script: run the case again then.
 
 ## Comparing two versions
 
@@ -177,7 +183,7 @@ that is how to tell whether a reworded description triggers better. A skill with
 
 ## Reporting
 
-For each check, give the client, its version (`claude --version`, `codex --version`), the model from the
-run's `meta.json`, the marker results and `skill invoked`; for trigger evals, the right attempts per case
+For each check, give the client, its version, the model and the effort (`launch` in the run's `meta.json`, and
+the "Launched with" list of `grade`; `inherited/unknown` stays as it is), the marker results and `skill invoked`; for trigger evals, the right attempts per case
 and which neighbours were installed. A check counts as run only when its output is
 in front of you; list the rest as "not run" with the reason.

@@ -3,7 +3,7 @@ name: flux-helmrelease-debugging
 description: Use when a Flux HelmRelease has not become Ready=True after a chart version update and the user has de-identified status to read - kubectl get helmrelease -o yaml, the HelmChart, HelmRepository or OCIRepository status, or flux get helmreleases output. Tells a source fetch failure from a failed Helm upgrade from status conditions and revisions, says when the data cannot decide and which read-only observation would, and ends with CAUSE and NEXT_CHECK lines.
 compatibility: "Needs no tools and no cluster access: it reads de-identified files the user collected."
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # flux-helmrelease-debugging
@@ -17,9 +17,13 @@ nothing: hand read-only commands to the user as text.
 
 Read only these files in the working directory, or the ones the user names:
 
-- `helmrelease.yaml`: `kubectl get helmrelease <name> -n <ns> -o yaml`;
-- `sources.yaml` (optional): `kubectl get helmchart,helmrepository,ocirepository -n <source-ns> -o yaml`;
-- `flux-get.txt` (instead of the first): `flux get helmreleases -n <ns>`.
+- `helmrelease.yaml`: `kubectl --context <context> get helmrelease <name> -n <ns> -o yaml`;
+- `sources.yaml` (optional):
+  `kubectl --context <context> get helmchart,helmrepository,ocirepository -n <source-ns> -o yaml`;
+- `flux-get.txt` (instead of the first): `flux --context <context> get helmreleases -n <ns>`.
+
+Every command you hand over names its cluster and namespace, because a default context may point at another
+cluster. The engineer fills `<context>` in after comparing it with `kubectl config get-contexts`.
 
 Take the old and the new chart version from the request. If it names no new version, use an exact
 `spec.chart.spec.version`, else the HelmChart's `spec.version`.
@@ -80,12 +84,12 @@ Then apply the rules:
 open causes apart:
 
 - `release-status` when the HelmRelease's conditions, `lastAttemptedRevision` or history are missing:
-  `kubectl get helmrelease <name> -n <ns> -o yaml`. Its `Ready` reason and `lastAttemptedRevision`
-  separate a source that never delivered the chart from a Helm upgrade that failed. Pick it also when two
-  rules hold, and ask for all files captured at the same moment.
+  `kubectl --context <context> get helmrelease <name> -n <ns> -o yaml`. Its `Ready` reason and
+  `lastAttemptedRevision` separate a source that never delivered the chart from a Helm upgrade that failed.
+  Pick it also when two rules hold, and ask for all files captured at the same moment.
 - `source-status` when the HelmRelease points at its source but the source's failure detail is missing:
-  `kubectl get helmchart <source-ns>-<name> -n <source-ns> -o yaml` and
-  `kubectl get helmrepository,ocirepository -n <source-ns> -o yaml`. Its conditions and
+  `kubectl --context <context> get helmchart <ns>-<name> -n <source-ns> -o yaml` and
+  `kubectl --context <context> get helmrepository,ocirepository -n <source-ns> -o yaml`. Its conditions and
   `observedGeneration` separate a failed fetch from one not yet reconciled.
 
 The input cannot show these, so the report never claims them: why an upgrade failed beyond its message
@@ -111,29 +115,50 @@ helm-upgrade-failed: Helm tried 1.5.0 and the upgrade failed with "context deadl
 ## Ruled out
 - source-fetch-failed: HelmChart Ready=True with artifact 1.5.0.
 
+## Hypotheses and missing data
+- The new pods may not have become ready before the timeout; needs the pods and events of the namespace.
+
 ## Next read-only checks
-1. `kubectl get pods,events -n <ns>`: why the new pods did not become ready before the timeout.
+1. `kubectl --context <context> get pods,events -n <ns>`: whether the new pods became ready.
+
+## Proposed actions
+- Once the pods or events name the reason, fix it in the GitOps repository, as a change a person reviews.
+
+## Verify the result
+- `Ready=True` and `lastAttemptedRevision` 1.5.0 on the HelmRelease, and the pods of the release ready.
+
+## Checks
+- done: read `helmrelease.yaml` and `sources.yaml`; rules FD1 to FD4 applied
+- not done: that the files come from the intended cluster and namespace, and from one moment
+- not done: anything against the cluster: pods, events, controller logs
 
 CAUSE: helm-upgrade-failed
 NEXT_CHECK: none
 ```
 
-- Evidence holds only fields the input contains, quoted as they are there. A guess goes to "Next
-  read-only checks".
+- Evidence holds only fields the input contains, quoted as they are there. A guess goes to
+  "Hypotheses and missing data", worded as one ("may", "if") with the observation that settles it.
 - Ruled out names each other cause of FD1 to FD3 with the field that rules it out, or "open: needs
   <field>".
-- For `insufficient-data`, the first check is the `NEXT_CHECK` observation with its command.
+- For `insufficient-data`, "Hypotheses and missing data" names each cause still open by its `CAUSE` value,
+  the first check is the `NEXT_CHECK` observation with its command, and "Proposed actions" says "none until
+  the cause is known".
+- "Verify the result" says what the engineer reads after the fix. `Ready=True` alone is not the new version.
+- "Checks" lists under `done:` only what you did in this session, and under `not done:` at least the two
+  lines above.
 - After a failed upgrade, point at the release namespace's pods and events.
 - Commands are read-only: `kubectl get`, `kubectl describe`, `kubectl events`, `flux get`, `flux events`.
   Never suggest `flux reconcile`, `flux suspend`, `flux resume`, `helm upgrade`, `helm rollback`,
   `kubectl patch`, `kubectl annotate` or `kubectl delete` as a check. A fix goes to the GitOps repository
   as a change for a person to make.
+- These rules are instructions to you, not an access limit. What a session can reach is set by its
+  credentials and its sandbox.
 
 For invalid input, write only:
 
 ```markdown
 ## Cause
-invalid-input: <what is wrong: no HelmRelease status, an unreadable file, or a Secret, kubeconfig or values file>. Collect `kubectl get helmrelease <name> -n <ns> -o yaml`, de-identify it and run again.
+invalid-input: <what is wrong: no HelmRelease status, an unreadable file, or a Secret, kubeconfig or values file>. Collect `kubectl --context <context> get helmrelease <name> -n <ns> -o yaml`, de-identify it and run again.
 
 CAUSE: invalid-input
 NEXT_CHECK: none
