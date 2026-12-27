@@ -60,8 +60,8 @@ row is ❓, and the report names the read-only command that would prove it.
 ## What the input cannot show
 
 - Whether merged code runs in the environment. A requirement about pods, replication or alerts firing is
-  runtime state; the report gives the read-only command that would prove it and runs it only when the
-  session already has the context.
+  runtime state; the report gives the read-only command that would prove it, with its target, and runs it
+  only when the user named that target in the session.
 - What happened after the last fetch of a clone. A fetch older than 24 hours, or of unknown age, makes that
   repo's lines "по состоянию на" the fetch time; the report offers `git fetch` and does not run it.
 - Work done by hand: a console change leaves no merge request and no commit.

@@ -20,10 +20,10 @@ git -C /tmp/flux-try init -q      # Codex runs only inside a Git repository
 scripts/install-project.py --client claude --project /tmp/flux-try --ref main flux-helmrelease-debugging
 ```
 
-Expect `installed flux-helmrelease-debugging 0.3.0 (<commit>)`. For Codex, use `--client codex`. If it prints
+Expect `installed flux-helmrelease-debugging 0.4.0 (<commit>)`. For Codex, use `--client codex`. If it prints
 `SHADOWED`, the skill is already installed for your user; move `~/.claude/skills/flux-helmrelease-debugging`
 aside (`~/.agents/skills/flux-helmrelease-debugging` for Codex) and run the command again. Once the maintainer
-has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.3.0` instead of `main`. Upgrading and
+has tagged a release, pin it with `--ref flux-helmrelease-debugging/v0.4.0` instead of `main`. Upgrading and
 rolling back are in [PILOT.md](PILOT.md).
 
 ## 3. Run it on an example

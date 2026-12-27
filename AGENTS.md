@@ -37,6 +37,8 @@ Installed skills are symlinks into this clone: `git pull` updates them, and ever
 - `disable-model-invocation: true` (export-dialogs): run the skill only when the user names it. For Codex,
   `agents/openai.yaml` of the skill says the same.
   `argument-hint` lists the arguments the skill expects.
+- `disallowed-tools` (terraform-plan-review, flux-helmrelease-debugging): Claude Code denies these tools while the
+  skill is active. Other clients do not read the field, so there run no command and open no web page for that task.
 - What a skill needs besides a shell is in the `compatibility` field of its `SKILL.md`. `scripts/doctor.py`
   checks the commands named there; MCP tools, web access and other skills it names are yours to check before
   you start.
@@ -100,8 +102,8 @@ Every skill here is for general use, free of any employer, client, colleague, in
    you expect.
 5. **Check.** `scripts/check-anon.sh` exits 0 (exit 2 means the private denylist is missing: ask the user for
    it). `scripts/validate.sh skills/<name>` exits 0. `uvx --from skills-ref agentskills validate skills/<name>`
-   reports nothing beyond `argument-hint` and `disable-model-invocation`, which Claude Code reads at the top
-   level of the frontmatter.
+   reports nothing beyond `argument-hint`, `disable-model-invocation` and `disallowed-tools`, which Claude Code
+   reads at the top level of the frontmatter.
 6. **List and install.** Add a row to the table of the skill's group under "Skills" in `README.md` (add a
    group only when none fits), then run `scripts/install.sh`. A skill
    in `PILOT.md` also bumps `metadata.version` in its `SKILL.md` with every change to a file the installer

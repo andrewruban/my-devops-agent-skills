@@ -2,8 +2,9 @@
 name: terraform-plan-review
 description: Use when reviewing a Terraform or Terragrunt plan before Atlantis apply from a de-identified changes.json (resource ids, types and actions). Reports what changes, which resources are destroyed or replaced, the risks the input confirms, the data it cannot see, and what to check before apply. Also use when someone wants such a review but holds only a raw plan, to have them convert it first. Not for reviewing a merge request, a diff or Terraform code, since it reads the plan and not the code.
 compatibility: "Requires `python3` on the trusted side, to run scripts/plan_to_changes.py. Optional: `claude` or `codex` to run its evals from the catalog, with the run_evals.py of skill-forge."
+disallowed-tools: Bash, WebFetch, WebSearch
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # terraform-plan-review
@@ -16,11 +17,15 @@ The skill reviews a plan, not code. When the request is to review a merge reques
 there is no plan behind it, say in one line that this skill needs the plan's `changes.json`, and answer
 the request without the skill.
 
+Claude Code denies the shell and the web from the moment this skill loads until the user's next message. When a
+request needs them, such as a diff to fetch, do the part that does not, name what is left and ask the user to say
+"go on". Do not look for another way to run a command.
+
 ## 1. Find the input
 
 Use `changes.json` in the working directory, or the file the user names. Read that one file and nothing
 else. Run no `terraform`, `terragrunt` or `atlantis` command, not even a plan: the engineer runs them on the
-trusted side. That is an instruction to you, not an access limit.
+trusted side. In Claude Code the shell is denied as well; in other clients this line is only an instruction.
 
 If the user has only a plan file, plan JSON, state or `.tfvars`, leave those files closed and ask them to
 convert the plan on the trusted side, then hand you only `changes.json`:

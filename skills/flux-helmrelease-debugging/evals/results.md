@@ -125,3 +125,13 @@ values are unchanged. Each eval now also runs `evals/check_report.py`, graded as
 
 **No model has run this version.** On 2026-12-27 only `evals/check_check_report.py` passed, which calls no model.
 The numbers above are for 0.1.0, on claude-opus-5-5, and a run without the skill is expected to miss `CHECK`.
+
+## Version 0.4.0: no shell and no web
+
+`disallowed-tools` makes Claude Code deny Bash, WebFetch and WebSearch until the user's next message. The rules and
+the marker values are unchanged.
+
+**No model has run this version.** On 2026-12-27 `scripts/check-skill-tools.py` passed with Claude Code 2.1.355 on macOS: in
+bypass mode the calls are denied, in a subagent too, and the shell is back in the next turn. It calls no model, so
+whether a model then stops and asks for "go on" is not measured. The evals would not show the difference: their runs
+never had a shell. Codex does not read the field.

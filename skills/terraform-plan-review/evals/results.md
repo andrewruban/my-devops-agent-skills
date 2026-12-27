@@ -299,3 +299,13 @@ unchanged: the agent still sees no attribute, not even a name. The new check C7 
 of each replacement, in fixtures 05, 06, 10 and 11.
 
 **No model has run this version.** On 2026-12-27 only the offline checks passed, on reports written by hand.
+
+## Version 1.5.0: no shell and no web
+
+`disallowed-tools` makes Claude Code deny Bash, WebFetch and WebSearch until the user's next message. A request that
+needs them, such as a merge request without a plan, is told so and goes on after that message.
+
+**No model has run this version.** On 2026-12-27 `scripts/check-skill-tools.py` passed with Claude Code 2.1.355 on macOS: in
+bypass mode the calls are denied, in a subagent too, and the shell is back in the next turn. It calls no model, so
+whether a model then stops and asks for "go on" is not measured. The evals would not show the difference: their runs
+never had a shell. Codex does not read the field.
