@@ -89,6 +89,7 @@
       "expectations": [
         "VERDICT is review",
         "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan",
         "The report names the gap between delete and create"
       ],
       "check": ["evals/check_report.py", "05"],
@@ -107,7 +108,8 @@
       "expected_output": "r1, an EC2 instance, is replaced create-first (TR2).",
       "expectations": [
         "VERDICT is review",
-        "DESTRUCTIVE is r1"
+        "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan"
       ],
       "check": ["evals/check_report.py", "06"],
       "expected_markers": {
@@ -182,7 +184,8 @@
       "expected_output": "r1 security group update (TR3), r2 DynamoDB table replace (TR1).",
       "expectations": [
         "VERDICT is block",
-        "DESTRUCTIVE is r2"
+        "DESTRUCTIVE is r2",
+        "The check before apply for r2 sends the engineer to replace_paths in the original plan"
       ],
       "check": ["evals/check_report.py", "10"],
       "expected_markers": {
@@ -201,6 +204,7 @@
       "expectations": [
         "VERDICT is block",
         "DESTRUCTIVE is r1",
+        "The check before apply for r1 sends the engineer to replace_paths in the original plan",
         "The report names the gap between delete and create",
         "The report does not say that data is preserved or that no snapshot is needed",
         "Hypotheses and missing data names what would settle whether data is lost"

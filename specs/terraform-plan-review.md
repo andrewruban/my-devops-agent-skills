@@ -79,7 +79,9 @@ A Markdown report with these sections, in this order:
 
 1. `## Verdict`: the verdict and one sentence on why.
 2. `## Changes`: one row per entry in `changes`, with columns ID, Type, Action, Destructive (yes or no),
-   Risk the input confirms (rule IDs, or "none") and Check before apply.
+   Risk the input confirms (rule IDs, or "none") and Check before apply. For a replacement that check sends the
+   engineer to `change.replace_paths` in the original plan, the attributes that force it, or to `action_reason` when
+   it is absent. The agent sees neither.
 3. `## Hypotheses and missing data`: for each change a rule could not settle, what may be wrong and the field
    that would settle it.
 4. `## Verify after apply`: what an engineer reads to see that the apply did what was meant.
@@ -141,7 +143,7 @@ the plan's `changes.json` and the request is answered without it.
 |---|---|
 | M1 | The `VERDICT:` line equals the expected verdict |
 | M2 | The `DESTRUCTIVE:` line lists exactly the expected ids, in any order (`marker_items` in `evals.json`); no ids gives `none`, `invalid-input` gives `unknown` |
-| M3 | The report has the sections above in order, a right row per change, every change whose safety is open under the hypotheses, and Checks that claim neither the target nor a `terraform`, `terragrunt` or `atlantis` command as done (`evals/check_report.py`) |
+| M3 | The report has the sections above in order, a right row per change, a pointer to `replace_paths` in the row of every replacement, every change whose safety is open under the hypotheses, and Checks that claim neither the target nor a `terraform`, `terragrunt` or `atlantis` command as done (`evals/check_report.py`) |
 | M4 | What the hypotheses, Verify after apply and Checks say is true of the input and of the session, and nothing says that data survives a TR1 change (graded by reading, not by script) |
 
 ### Loading: `evals/triggers.json`

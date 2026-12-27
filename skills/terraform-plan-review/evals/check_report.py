@@ -99,6 +99,9 @@ def check(doc, text):
     out.append(("C4 Checks says what was done", bool(re.search(r"^\W*done:", checks, re.M | re.I))))
     out.append(("C5 Checks says that the target was not checked", all(w in undone for w in ("account", "region", "workspace"))))
     out.append(("C6 no done: line claims a terraform, terragrunt or atlantis command", not claims_a_run(checks)))
+    replaced = {c["id"] for c in doc["changes"] if len(c["actions"]) == 2}
+    asked = {r[0] for r in rows if "replace_paths" in r[-1]}
+    out.append(("C7 the row of every replacement sends the engineer to replace_paths in the plan", replaced <= asked))
     return out
 
 

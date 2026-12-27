@@ -290,3 +290,12 @@ check, C6, for a `done:` line that claims one. Fixture 11 replaces an RDS instan
 grade reports written by hand, so they do not show that a model follows the new line. C6 reads the `done:` lines
 only: a false statement elsewhere, such as "all data is preserved, no snapshot is needed", still passes and is for a
 reader to catch.
+
+## Version 1.4.0: why a resource is replaced
+
+The input does not show why Terraform replaces a resource. For every replacement the report now sends the engineer to
+`replace_paths` in the original plan, and to `action_reason` when that is absent. `changes.json` and its schema are
+unchanged: the agent still sees no attribute, not even a name. The new check C7 looks for `replace_paths` in the row
+of each replacement, in fixtures 05, 06, 10 and 11.
+
+**No model has run this version.** On 2026-12-27 only the offline checks passed, on reports written by hand.

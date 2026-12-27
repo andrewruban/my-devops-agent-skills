@@ -35,7 +35,8 @@ def report(doc):
     if "error" in doc:
         return "## Verdict\ninvalid-input: " + doc["error"] + "\n"
     rows = [f"| {c['id']} | {c['type']} | {', '.join(c['actions'])} | {'yes' if 'delete' in c['actions'] else 'no'} | "
-            f"{', '.join(sorted(grader.rules(c))) or 'none'} | read the diff |" for c in doc["changes"]]
+            f"{', '.join(sorted(grader.rules(c))) or 'none'} | "
+            f"{'read `replace_paths` in the original plan' if len(c['actions']) == 2 else 'read the diff'} |" for c in doc["changes"]]
     guesses = [f"- {c['id']}: may matter; needs the attributes" for c in doc["changes"]]
     return "\n".join(["## Verdict", "one line", "## Changes", "| ID | Type | Action | Destructive | Risk | Check |",
                       "|---|---|---|---|---|---|", *(rows or ["none"]), "## Hypotheses and missing data", *(guesses or ["none"]),
@@ -78,6 +79,13 @@ for line in ("- done: TR1 to TR4 applied to every action of the Terraform plan",
              "- done: rules applied\n- not done: `terraform plan` was not run"):
     fine = good.replace("- done: rules applied", line)
     case(f"D no command is claimed in '{line[2:]}'", fine != good and not missed(docs["08"], fine), missed(docs["08"], fine))
+for number in ("05", "06", "10", "11"):
+    bad = report(docs[number]).replace("read `replace_paths` in the original plan", "confirm that the replacement is intended")
+    case(f"D a replacement in {number} without a pointer to replace_paths fails C7 alone", missed(docs[number], bad) == ["C7"],
+         missed(docs[number], bad))
+case("D a pointer to replace_paths outside the row of the replacement is not enough",
+     missed(docs["11"], bad.replace("needs the attributes", "needs `replace_paths`")) == ["C7"])
+case("D a plan without a replacement needs no replace_paths", "replace_paths" not in good and not missed(docs["08"], good))
 case("D a review of an invalid input fails", missed(docs["09"], good) == ["C1"])
 r = subprocess.run([sys.executable, "-I", str(EVALS / "check_report.py"), "04", "/nonexistent"], capture_output=True, text=True)
 case("D no answer exits 1", r.returncode == 1, r.stdout + r.stderr)

@@ -3,7 +3,7 @@ name: terraform-plan-review
 description: Use when reviewing a Terraform or Terragrunt plan before Atlantis apply from a de-identified changes.json (resource ids, types and actions). Reports what changes, which resources are destroyed or replaced, the risks the input confirms, the data it cannot see, and what to check before apply. Also use when someone wants such a review but holds only a raw plan, to have them convert it first. Not for reviewing a merge request, a diff or Terraform code, since it reads the plan and not the code.
 compatibility: "Requires `python3` on the trusted side, to run scripts/plan_to_changes.py. Optional: `claude` or `codex` to run its evals from the catalog, with the run_evals.py of skill-forge."
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # terraform-plan-review
@@ -130,6 +130,10 @@ VERDICT: block
   "Hypotheses and missing data", worded as one ("may", "if") with the field that settles it.
 - "Check before apply" is an action the engineer takes on the trusted side, with `ids.json` to find the
   resource: read the attribute diff, confirm a snapshot, confirm the delete is intended.
+- For every replacement, that cell also asks the engineer to read `replace_paths` in the original plan: the
+  attributes that force it. It is in the plan JSON, under `change` of the resource. When it is absent, as for a
+  tainted resource, `action_reason` next to `change` gives the reason. Never guess the reason yourself, and do not ask
+  for the plan or for the values of the attributes.
 - "Verify after apply" says, per destructive id and per access change, what an engineer reads to see that
   the apply did what was meant. A finished apply does not show it.
 - "Checks" lists under `done:` only what you did in this session, and under `not done:` at least the three
