@@ -104,6 +104,11 @@ with tempfile.TemporaryDirectory() as tmp:
     ), 8):
         accepts(f"V{n} {label}", front, tmp)
 
+    # A known Claude Code field gives no warning; an unknown key does, or the first half would prove nothing.
+    for key, warned in (("disallowed-tools", False), ("disallowed-tool", True)):
+        code, out = validate(skill(tmp / key, front=head + f"{key}: Bash, WebFetch, WebSearch\n"))
+        check(f"W1 {key} {'gives a' if warned else 'gives no'} warning", code == 0 and ("warn " in out) == warned, out)
+
     # Frontmatter that is not the YAML it looks like. The reference validator (skills-ref) rejects each of
     # these but Y3, which is valid YAML that loses the rest of the description without a word.
     quote = "put the value in double quotes"

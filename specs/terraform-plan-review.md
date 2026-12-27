@@ -18,6 +18,8 @@ keeps the allowed fields below, and writes `changes.json`. With `--map ids.json`
 from each opaque id back to its resource address, for the engineer; that file stays on the trusted side.
 The agent is started in a directory that holds `changes.json` and nothing from the trusted side: no plan
 files, plan JSON, state, `.tfvars`, `.terraform/`, Atlantis working directories, credentials or `ids.json`.
+In Claude Code the field `disallowed-tools` also denies the shell and the web from the moment the skill loads until
+the user's next message. It does not deny reading files or MCP tools, and Codex does not read the field.
 
 ## Input: `changes.json`
 

@@ -37,8 +37,8 @@ import re
 import sys
 
 SPEC_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
-CLAUDE_KEYS = {"argument-hint", "disable-model-invocation", "user-invocable", "model", "context", "agent",
-               "hooks", "when_to_use", "paths", "shell", "effort"}
+CLAUDE_KEYS = {"argument-hint", "disable-model-invocation", "disallowed-tools", "user-invocable", "model", "context",
+               "agent", "hooks", "when_to_use", "paths", "shell", "effort"}
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 KEY_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*):(.*)$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)")

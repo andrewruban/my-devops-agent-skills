@@ -443,10 +443,17 @@ neither client lists two skills under one name.
 
 The spec allows only `name`, `description`, `license`, `compatibility`, `metadata` and `allowed-tools` in the
 frontmatter. `compatibility` holds what a skill needs besides a shell, in the form `scripts/doctor.py` reads
-([AGENTS.md](AGENTS.md), "Add a skill", step 4). Three skills also set Claude Code fields at the top level,
+([AGENTS.md](AGENTS.md), "Add a skill", step 4). Five skills also set Claude Code fields at the top level,
 as Anthropic's own skills do:
-`argument-hint` (ai-second-brain, jira-task-status) and `disable-model-invocation` (export-dialogs).
+`argument-hint` (ai-second-brain, jira-task-status), `disable-model-invocation` (export-dialogs) and
+`disallowed-tools` (terraform-plan-review, flux-helmrelease-debugging).
 The spec validator reports these fields as unexpected; that is expected.
+
+`disallowed-tools: Bash, WebFetch, WebSearch` makes Claude Code deny the shell and the web from the moment the skill
+loads until your next message, in every permission mode and in subagents. So one request that asks for a plan review
+and then for something that needs the shell stops halfway: say "go on". A `claude -p` run is one turn, so split it
+in two. The field does not cover reading files, MCP tools or hooks. Do not give it to a skill that another skill
+calls midway, such as `humanizer`: the caller would lose its shell too.
 
 ## Validate
 
@@ -524,6 +531,11 @@ python3 -I skills/flux-helmrelease-debugging/evals/check_check_report.py
 `python3 -I scripts/check-codex-review.py` needs an installed `codex`, so it runs only locally: after a change to
 `codex-review.py` and after an update of Codex. It starts the real `codex exec` against a stand-in for the API on
 localhost, so it calls no model, and checks what a command inside a review can read, write and reach.
+
+`python3 -I scripts/check-skill-tools.py` does the same with an installed `claude`: after a change to
+`disallowed-tools` of a skill and after an update of Claude Code. It loads each skill that has the field in bypass
+mode and checks that the shell and the web are denied, that the input stays readable, and that the shell is back in
+the next turn.
 
 `.github/workflows/security-gate.yml` judges each pull request again with the scanner and rules of `main`.
 Both `offline-checks` and `security-gate` are required: `main` takes no merge until they pass. A pull request that
