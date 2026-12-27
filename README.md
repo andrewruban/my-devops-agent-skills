@@ -22,6 +22,14 @@ path `skills/<name>`.
 | [terraform-plan-review](skills/terraform-plan-review/SKILL.md) | Reviews a Terraform/Terragrunt plan before Atlantis apply from a de-identified list of changes: what changes, what is destroyed or replaced, what the input cannot show, what to check first |
 | [flux-helmrelease-debugging](skills/flux-helmrelease-debugging/SKILL.md) | Tells why a Flux HelmRelease is not Ready after a chart update, from de-identified status: source fetch failure, failed Helm upgrade, or not enough data and the read-only check that would decide |
 
+Not supported by any skill here:
+
+- **What an IAM policy allows.** `changes.json` holds the type and the action of a change and no attributes, so
+  `terraform-plan-review` flags that a policy changes (TR3) and cannot see a `"Resource": "*"` in it. Read the
+  policy in the original plan.
+- **Whether a Kubernetes workload is ready.** `flux-helmrelease-debugging` reads the status of a HelmRelease and its
+  source; a Deployment or a Pod alone is an invalid input to it.
+
 ### Tasks and descriptions
 
 | Skill | What it does |
@@ -272,11 +280,13 @@ python3 $R run $S --client claude --variant skill --cases 02 --model claude-opus
 ```
 
 The dry run asks the installed client for its version and help, prints the launch and the full command, and writes
-nothing. It exits 2 when the client does not know a flag or the effort:
+nothing. It exits 2 when the client does not know a flag or the effort, when `--cases` names a case that is not there,
+and when `evals.json` has an unknown key or names a missing file. A model that the installed Codex does not list gets
+a remark on its line and is not refused:
 
 ```text
 client       claude, version 2.1.355 (Claude Code)
-model        claude-opus-5-6
+model        claude-opus-5-6 (not checked: claude has no list of models)
 effort       high
 permissions  permission mode manual; tools Read,Glob,Grep,Skill; files inside the work directory only
 environment  sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB; removes nothing; the rest is inherited
@@ -291,7 +301,8 @@ cat $O/claude-skill/02-*/1/final.txt $O/claude-skill/02-*/1/check.txt
 ```
 
 `grade` compares the `CAUSE:` and `NEXT_CHECK:` lines and `CHECK`, the exit code of `evals/check_report.py`, and names
-the client, model and effort of every run. `check.txt` has a line per check of the report. Both look at the shape and
+the client, model and effort of every run. It warns when the skill on disk is no longer the one an attempt ran, but
+not when a fixture, a prompt or `check_report.py` changed since: run the case again then. `check.txt` has a line per check of the report. Both look at the shape and
 the markers; whether the reasoning is right is for a reader.
 
 | Option or variable | Effect |
@@ -538,7 +549,7 @@ It runs only after these repository settings exist:
    step sees it.
 3. A protected `main`, so that only reviewed code runs with the key.
 
-A full run is 20 runs. On 2026-12-20 it cost $1.00 (run 50609487953, claude-opus-5-5): about $0.056 per run
+A full run is 22 runs: eleven fixtures, with and without the skill. On 2026-12-20, with ten fixtures, it cost $1.00 (run 50609487953, claude-opus-5-5): about $0.056 per run
 with the skill and $0.044 without. Local runs cost about $0.23 each; a local run starts with about 23,500
 cache-creation tokens, a CI run with about 4,900. Codex runs only locally, because it needs a Codex login.
 The same evals, locally:
